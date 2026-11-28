@@ -125,7 +125,7 @@ class SiluetNumberLiteralTest {
     @Test
     fun `custom filter receives integer argument as Int`() {
         var received: Any? = null
-        val filters = mapOf("probe" to Filter { value, args, _ ->
+        val filters = mapOf("probe" to Filter { value, args, _, _ ->
             received = args.single()
             value
         })

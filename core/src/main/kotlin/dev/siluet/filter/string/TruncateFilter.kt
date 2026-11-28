@@ -4,7 +4,7 @@ import dev.siluet.filter.Filter
 import dev.siluet.render.RenderContext
 
 internal class TruncateFilter : Filter {
-    override fun apply(value: Any?, args: List<Any?>, renderContext: RenderContext): Any {
+    override fun apply(value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext): Any {
         if (args.isEmpty()) {
             throw IllegalArgumentException("requires a 'length' argument, e.g. truncate(20)")
         }

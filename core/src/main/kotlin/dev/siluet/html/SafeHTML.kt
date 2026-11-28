@@ -42,7 +42,7 @@ class SafeHTML internal constructor(private val content: String) : CharSequence 
  *
  * ### Example:
  * ```kotlin
- * filter("bold") { value, _, _ ->
+ * filter("bold") { value, _, _, _ ->
  *     "<b>${HTMLEscape.escape(value)}</b>".asSafeHTML()
  * }
  * ```

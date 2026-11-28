@@ -62,19 +62,43 @@ internal class SiluetParser(
 
         while(match(TokenType.PIPE)) {
             val filterNameIdentifier = consume(TokenType.IDENTIFIER, "Expected a filter name after '|'.")
-            val args = mutableListOf<ExpressionNode>()
 
-            if(match(TokenType.LPAREN)) {
+            val args = mutableListOf<ExpressionNode>()
+            val namedArgs = mutableMapOf<String, ExpressionNode>()
+
+            if(match(TokenType.LPAREN)){
                 if(!check(TokenType.RPAREN)) {
                     do {
-                        args.add(parseExpression())
-                    } while(match(TokenType.COMMA))
+                        if(check(TokenType.IDENTIFIER) && peek(1).type == TokenType.ASSIGN) {
+                            val nameToken = advance()
+                            advance() // consume ASSIGN
+                            val valueExpression = parseExpression()
+                            if(namedArgs.containsKey(nameToken.value)) {
+                                throw ParseException(
+                                    "Duplicate named argument '${nameToken.value}' in filter '${filterNameIdentifier.value}'.",
+                                    sourceLocation = nameToken.sourceLocation
+                                )
+                            }
+                            namedArgs[nameToken.value] = valueExpression
+                        } else {
+                            if (namedArgs.isNotEmpty()) {
+                                val currentToken = peek()
+                                throw ParseException(
+                                    "Positional arguments must come before named arguments in filter '${filterNameIdentifier.value}'.",
+                                    sourceLocation = currentToken.sourceLocation
+                                )
+                            }
+                            args.add(parseExpression())
+                        }
+                    } while (match(TokenType.COMMA))
                 }
                 consume(TokenType.RPAREN, "Expected ')' to close the arguments of filter '${filterNameIdentifier.value}'.")
             }
+
             filters.add(FilterCallNode(
                 name = filterNameIdentifier.value,
                 arguments = args,
+                namedArguments = namedArgs,
                 sourceLocation = filterNameIdentifier.sourceLocation
             ))
         }

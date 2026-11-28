@@ -18,7 +18,7 @@ The engine holds everything that is the same for every theme. Each theme brings 
 ```kotlin
 val siluet = Siluet {
     strictMode = true
-    filter("initials") { value, _, _ -> /* ... */ }
+    filter("initials") { value, _, _, _ -> /* ... */ }
 }
 
 val theme = siluet.theme {

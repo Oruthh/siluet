@@ -31,7 +31,7 @@ class SiluetReservedNamesTest {
     fun `every built-in filter name is rejected`() {
         builtInFilters.forEach { name ->
             val exception = assertFailsWith<IllegalArgumentException>("No error for filter '$name'") {
-                build { filter(name) { value, _, _ -> value } }
+                build { filter(name) { value, _, _, _ -> value } }
             }
 
             assertEquals("Filter '$name' is built in and cannot be replaced.", exception.message)
@@ -41,7 +41,7 @@ class SiluetReservedNamesTest {
     @Test
     fun `built-in filter name is rejected when the filter is registered as an instance`() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            build { filter("date", dev.siluet.filter.Filter { value, _, _ -> value }) }
+            build { filter("date", dev.siluet.filter.Filter { value, _, _, _ -> value }) }
         }
 
         assertEquals("Filter 'date' is built in and cannot be replaced.", exception.message)
@@ -66,7 +66,7 @@ class SiluetReservedNamesTest {
     fun `plugin registering a built-in filter name is rejected`() {
         val plugin = object : SiluetPlugin<Unit> {
             override fun install(builder: SiluetConfig, configure: Unit.() -> Unit) {
-                builder.filter("truncate") { value, _, _ -> value }
+                builder.filter("truncate") { value, _, _, _ -> value }
             }
         }
 
@@ -97,7 +97,7 @@ class SiluetReservedNamesTest {
     @Test
     fun `guard - custom filter and directive names are accepted`() {
         build {
-            filter("money") { value, _, _ -> value }
+            filter("money") { value, _, _, _ -> value }
             directive("alert", noop)
         }
     }
@@ -105,8 +105,8 @@ class SiluetReservedNamesTest {
     @Test
     fun `guard - names are case-sensitive`() {
         build {
-            filter("Date") { value, _, _ -> value }
-            filter("UPPERCASE") { value, _, _ -> value }
+            filter("Date") { value, _, _, _ -> value }
+            filter("UPPERCASE") { value, _, _, _ -> value }
             directive("If", noop)
         }
     }
@@ -114,7 +114,7 @@ class SiluetReservedNamesTest {
     @Test
     fun `guard - a filter and a directive may share a custom name`() {
         build {
-            filter("alert") { value, _, _ -> value }
+            filter("alert") { value, _, _, _ -> value }
             directive("alert", noop)
         }
     }

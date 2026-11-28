@@ -41,6 +41,15 @@ Filters transform a value before it is printed. Apply them with `|` and chain as
 <time datetime="{{ order.createdAt | date("iso") }}">{{ order.createdAt | date("long") }}</time>
 ```
 
+Filters can also take named arguments, written as `name = expression`. Positional arguments come first, named ones after them, and each name can be used only once in a call:
+
+```html
+<p>{{ product.price | money(currency = order.currency, display = "code") }}</p>
+<p>{{ post.body | excerpt(80, suffix = "…") }}</p>
+```
+
+A single `=` names an argument, `==` compares: `money(currency == "EUR")` passes one positional `true` or `false`. Arguments are evaluated before the filter runs, in the scope where the filter is used, so they can refer to loop variables or component parameters. The built-in filters take positional arguments only; named arguments are meant for [custom filters](/reference/extending#named-arguments).
+
 See [Built-in Filters](/reference/filters) for the full list, and [Extending Siluet](/reference/extending#custom-filters) to add your own.
 
 ---

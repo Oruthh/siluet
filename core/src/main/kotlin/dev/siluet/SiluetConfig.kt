@@ -23,7 +23,7 @@ import kotlin.time.TimeSource
  * val siluet = Siluet {
  *     maxLoopIterations = 5_000
  *
- *     filter("reverse") { value, _, _ ->
+ *     filter("reverse") { value, _, _, _ ->
  *         value?.toString()?.reversed()
  *     }
  *
@@ -193,19 +193,21 @@ class SiluetConfig {
      *
      * ### Example:
      * ```kotlin
-     * filter("prefix") { value, args, _ ->
+     * filter("prefix") { value, args, namedArgs, _ ->
      *     val prefix = args.firstOrNull()?.toString() ?: ""
-     *     "$prefix$value"
+     *     val separator = namedArgs["separator"]?.toString() ?: ""
+     *     "$prefix$separator$value"
      * }
      * ```
      *
      * @param name The filter name used within template expressions.
-     * @param filterFn Lambda receiving the piped value, argument list args, and current [RenderContext].
+     * @param filterFn Lambda receiving the piped value, the positional arguments, the named arguments
+     * (in template order, empty when none are given) and the current [RenderContext].
      * @throws IllegalArgumentException if [name] is a built-in filter name or is already registered;
      * see the [Filter] overload of this function.
      */
-    fun filter(name: String, filterFn: (value: Any?, args: List<Any?>, renderContext: RenderContext) -> Any?) {
-        filter(name, Filter { value, args, renderContext -> filterFn(value, args, renderContext) })
+    fun filter(name: String, filterFn: (value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext) -> Any?) {
+        filter(name, Filter { value, args, namedArgs, renderContext -> filterFn(value, args, namedArgs, renderContext) })
     }
 
     /**

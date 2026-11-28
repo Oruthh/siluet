@@ -132,7 +132,7 @@ class SiluetFilterErrorTest {
     fun `custom filter message is used as is`() {
         val exception = renderError(
             "{{ number | money }}",
-            filters = mapOf("money" to Filter { _, _, _ -> throw IllegalStateException("rate service is down") })
+            filters = mapOf("money" to Filter { _, _, _, _ -> throw IllegalStateException("rate service is down") })
         )
 
         assertEquals("Filter 'money' failed: rate service is down", exception.message)
@@ -144,7 +144,7 @@ class SiluetFilterErrorTest {
     fun `exception without a message is reported by its type`() {
         val exception = renderError(
             "{{ number | broken }}",
-            filters = mapOf("broken" to Filter { _, _, _ -> throw IllegalStateException() })
+            filters = mapOf("broken" to Filter { _, _, _, _ -> throw IllegalStateException() })
         )
 
         assertEquals("Filter 'broken' failed: IllegalStateException", exception.message)
@@ -154,7 +154,7 @@ class SiluetFilterErrorTest {
     fun `checked exception from a custom filter is wrapped as well`() {
         val exception = renderError(
             "{{ number | remote }}",
-            filters = mapOf("remote" to Filter { _, _, _ -> throw java.io.IOException("timeout") })
+            filters = mapOf("remote" to Filter { _, _, _, _ -> throw java.io.IOException("timeout") })
         )
 
         assertEquals("Filter 'remote' failed: timeout", exception.message)
@@ -168,7 +168,7 @@ class SiluetFilterErrorTest {
             renderInline(
                 "{{ number | fatal }}",
                 mapOf("number" to 1),
-                filters = mapOf("fatal" to Filter { _, _, _ -> throw FatalError() })
+                filters = mapOf("fatal" to Filter { _, _, _, _ -> throw FatalError() })
             )
         }
     }

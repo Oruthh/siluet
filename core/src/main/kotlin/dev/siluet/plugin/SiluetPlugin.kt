@@ -22,8 +22,8 @@ import dev.siluet.SiluetConfig
  *     override fun install(builder: SiluetConfig, configure: MoneyConfig.() -> Unit) {
  *         val config = MoneyConfig().apply(configure)
  *
- *         builder.filter("currency") { value, args, _ ->
- *             val currency = args.firstOrNull()?.toString() ?: config.defaultCurrency
+ *         builder.filter("currency") { value, _, namedArgs, _ ->
+ *             val currency = namedArgs["currency"]?.toString() ?: config.defaultCurrency
  *             "$value$currency"
  *         }
  *     }

@@ -9,6 +9,7 @@ internal class TranslationFilter: Filter {
     override fun apply(
         value: Any?,
         args: List<Any?>,
+        namedArgs: Map<String, Any?>,
         renderContext: RenderContext
     ): Any {
         val registry = renderContext.localeRegistry

@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 internal class DateFilter : Filter {
-    override fun apply(value: Any?, args: List<Any?>, renderContext: RenderContext): Any? {
+    override fun apply(value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext): Any? {
         if(value == null) {
             return ""
         }

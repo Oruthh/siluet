@@ -23,7 +23,7 @@ class DefaultFilterTest {
     private val filter = DefaultFilter()
     private val renderContext = RenderContext(locale = Locale.ENGLISH, zoneId = ZoneOffset.UTC)
 
-    private fun apply(value: Any?, vararg args: Any?): Any? = filter.apply(value, args.toList(), renderContext)
+    private fun apply(value: Any?, vararg args: Any?): Any? = filter.apply(value, args.toList(), emptyMap(), renderContext)
 
     // --- Missing argument ----------------------------------------------------------------------
 

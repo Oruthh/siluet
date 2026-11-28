@@ -102,7 +102,7 @@ class SiluetRendererTest {
     @Test
     fun `should apply registered single filter without arguments`() {
         val filters = mapOf(
-            "uppercase" to Filter { value, _, _ -> value?.toString()?.uppercase() }
+            "uppercase" to Filter { value, _, _, _ -> value?.toString()?.uppercase() }
         )
         val model = Customer("alice", "alice@example.com", null)
 
@@ -113,7 +113,7 @@ class SiluetRendererTest {
     @Test
     fun `should apply filter with custom arguments`() {
         val filters = mapOf(
-            "currency" to Filter { value, args, _ ->
+            "currency" to Filter { value, args, _, _ ->
                 val symbol = args.firstOrNull()?.toString() ?: "$"
                 val num = (value as? Number)?.toDouble() ?: 0.0
                 String.format(Locale.US, "%s%.2f", symbol, num)

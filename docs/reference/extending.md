@@ -6,11 +6,11 @@ Siluet can be extended from your Kotlin code with custom filters, custom directi
 
 ## Custom Filters
 
-A filter receives the value on the left of `|`, the arguments in parentheses and the current `RenderContext` (locale and time zone). Register it with a lambda:
+A filter receives the value on the left of `|`, the positional arguments, the named arguments and the current `RenderContext` (locale and time zone). Register it with a lambda:
 
 ```kotlin
 val siluet = Siluet {
-    filter("initials") { value, _, _ ->
+    filter("initials") { value, _, _, _ ->
         value?.toString()
             ?.split(" ")
             ?.filter { it.isNotBlank() }
@@ -27,9 +27,9 @@ val siluet = Siluet {
 Arguments are evaluated before the filter is called, so they can be literals or any expression. Filters that depend on the reader's language should use the locale from the render context:
 
 ```kotlin
-filter("money") { value, args, context ->
+filter("money") { value, _, namedArgs, context ->
     val amount = value as? Number ?: return@filter value
-    val currency = args.firstOrNull()?.toString() ?: "EUR"
+    val currency = namedArgs["currency"]?.toString() ?: "EUR"
     NumberFormat.getCurrencyInstance(context.locale)
         .apply { this.currency = Currency.getInstance(currency) }
         .format(amount)
@@ -37,8 +37,21 @@ filter("money") { value, args, context ->
 ```
 
 ```html
-<p class="price">{{ product.price | money("PLN") }}</p>
+<p class="price">{{ product.price | money(currency = "PLN") }}</p>
 ```
+
+### Named arguments
+
+When a filter has several optional settings, take them as named arguments (`name = expression`) instead of guessing the meaning of a positional value from its shape. Positional arguments arrive in `args`, named ones in `namedArgs`:
+
+| Template | `args` | `namedArgs` |
+| :--- | :--- | :--- |
+| <span v-pre>`{{ text \| excerpt }}`</span> | `[]` | `{}` |
+| <span v-pre>`{{ text \| excerpt(80) }}`</span> | `[80]` | `{}` |
+| <span v-pre>`{{ text \| excerpt(80, suffix = "…") }}`</span> | `[80]` | `{suffix=…}` |
+| <span v-pre>`{{ price \| money(currency = order.currency, display = "code") }}`</span> | `[]` | `{currency=EUR, display=code}` |
+
+`namedArgs` keeps the order of the template and is an empty map, never `null`, when no named arguments are given. A name missing from the call is simply absent from the map, so read it with a fallback, e.g. `namedArgs["suffix"] ?: "…"`. Positional arguments must come before named ones, and repeating a name in one call is a parse error.
 
 For larger filters, implement the `Filter` interface and register an instance with `filter("name", MyFilter())`.
 
@@ -50,7 +63,7 @@ A filter that produces markup, such as rendered Markdown or an inline SVG icon, 
 import dev.siluet.html.HTMLEscape
 import dev.siluet.html.asSafeHTML
 
-filter("icon") { value, _, _ ->
+filter("icon") { value, _, _, _ ->
     """<svg class="icon"><use href="#icon-${HTMLEscape.escape(value)}"/></svg>""".asSafeHTML()
 }
 ```
@@ -137,9 +150,9 @@ object MoneyPlugin : SiluetPlugin<MoneyConfig> {
     override fun install(builder: SiluetConfig, configure: MoneyConfig.() -> Unit) {
         val config = MoneyConfig().apply(configure)
 
-        builder.filter("money") { value, args, context ->
+        builder.filter("money") { value, _, namedArgs, context ->
             val amount = value as? Number ?: return@filter value
-            val currency = args.firstOrNull()?.toString() ?: config.defaultCurrency
+            val currency = namedArgs["currency"]?.toString() ?: config.defaultCurrency
             NumberFormat.getCurrencyInstance(context.locale)
                 .apply { this.currency = Currency.getInstance(currency) }
                 .format(amount)

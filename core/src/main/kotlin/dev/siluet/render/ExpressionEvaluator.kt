@@ -154,8 +154,13 @@ internal class ExpressionEvaluator(
             val evaluatedArgs = filterNode.arguments.map {
                 evaluate(it)
             }
+
+            val evaluatedNamedArgs = filterNode.namedArguments.mapValues {
+                evaluate(it.value)
+            }
+
             try {
-                currentValue = filter.apply(currentValue, evaluatedArgs, renderContext)
+                currentValue = filter.apply(currentValue, evaluatedArgs, evaluatedNamedArgs, renderContext)
             } catch (e: Exception) {
                 throw RenderException(
                     "Filter '${filterNode.name}' failed: ${e.message ?: e::class.simpleName}",

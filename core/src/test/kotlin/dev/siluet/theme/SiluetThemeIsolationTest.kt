@@ -123,7 +123,7 @@ class SiluetThemeIsolationTest {
     @Test
     fun `engine filters are available in every theme`() {
         val siluet = Siluet {
-            filter("shout") { value, _, _ -> "$value!" }
+            filter("shout") { value, _, _, _ -> "$value!" }
         }
         val layout = """<p>{{ "hi" | shout }}</p>"""
         val first = siluet.theme { assetLoader = assets(layout) }

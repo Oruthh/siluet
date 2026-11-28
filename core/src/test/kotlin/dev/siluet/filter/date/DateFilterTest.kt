@@ -37,7 +37,7 @@ class DateFilterTest {
         locale: Locale,
         vararg args: Any?,
         zoneId: ZoneId = ZoneOffset.UTC,
-    ): Any? = filter.apply(value, args.toList(), RenderContext(locale = locale, zoneId = zoneId))
+    ): Any? = filter.apply(value, args.toList(), emptyMap(), RenderContext(locale = locale, zoneId = zoneId))
 
     // --- Locale-aware styles (issue #14) -------------------------------------------------------
 

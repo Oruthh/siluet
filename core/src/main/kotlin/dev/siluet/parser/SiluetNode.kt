@@ -98,6 +98,7 @@ internal data class UnaryOpNode(
 internal data class FilterCallNode(
     val name: String,
     val arguments: List<ExpressionNode> = emptyList(),
+    val namedArguments: Map<String, ExpressionNode>,
     val sourceLocation: SourceLocation,
 )
 
