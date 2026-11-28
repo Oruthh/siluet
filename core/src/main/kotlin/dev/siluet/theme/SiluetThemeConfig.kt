@@ -35,8 +35,9 @@ class SiluetThemeConfig {
     /**
      * The theme's default locale: the language its locale files are written in first.
      *
-     * Used for renders without `locale = ...` and as the fallback when the locale file of the
-     * requested locale does not exist. Defaults to the engine's [dev.siluet.SiluetConfig.defaultLocale].
+     * Used for renders without `locale = ...` and as the last step of the translation fallback chain:
+     * a key that no locale file of the requested locale defines (e.g. neither `pt-BR.json` nor `pt.json`)
+     * is taken from the default locale's files. Defaults to the engine's [dev.siluet.SiluetConfig.defaultLocale].
      * One of the two must be set; creating a theme without a default locale throws
      * [IllegalArgumentException], so the output never depends on the JVM default locale.
      */

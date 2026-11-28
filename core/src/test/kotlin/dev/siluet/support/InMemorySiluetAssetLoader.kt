@@ -25,7 +25,7 @@ class InMemorySiluetAssetLoader(assets: Map<String, String> = emptyMap()) : Silu
     override fun loadLayout(name: String) = load("layouts/$name.html")
     override fun loadSection(name: String) = load("sections/$name.html")
     override fun loadComponent(name: String) = load("components/$name.html")
-    override fun loadLocale(locale: Locale) = load("locales/${locale.language}.json")
+    override fun loadLocale(locale: Locale) = load("locales/${locale.toLanguageTag()}.json")
 
     private fun load(key: String): SiluetAsset? =
         assets[key]?.let { SiluetAsset(sourceName = "memory:$key", content = it) }

@@ -120,6 +120,7 @@ class SiluetTheme internal constructor(
      */
     fun clearCache() {
         cache.invalidateAll()
+        translations.clear()
     }
 
     /**
@@ -127,8 +128,9 @@ class SiluetTheme internal constructor(
      * e.g. after the asset was changed in a theme editor or in the database.
      *
      * Only this theme is affected; other themes keep their cached copy. Invalidating an asset that is not cached
-     * does nothing. For [SiluetAssetType.LOCALE] the [name] is a language tag (e.g. `"en"`) and the translations of
-     * every cached locale with that language are removed.
+     * does nothing. For [SiluetAssetType.LOCALE] the [name] is the language tag of one locale file (e.g. `"pt"`):
+     * that file is reloaded on next use, and every locale whose fallback chain includes it (e.g. `pt-BR`) picks up
+     * the change. A newly added locale file is found after invalidating its tag or after [clearCache].
      *
      * ### Example:
      * ```kotlin
@@ -146,8 +148,7 @@ class SiluetTheme internal constructor(
             SiluetAssetType.COMPONENT -> cache.invalidate(CacheKey.Component(name))
             SiluetAssetType.SECTIONS_GROUP -> cache.invalidate(CacheKey.SectionsGroup(name))
             SiluetAssetType.LOCALE -> {
-                val language = Locale.forLanguageTag(name).language
-                cache.invalidateIf { it is CacheKey.Translations && it.locale.language == language }
+                translations.invalidate(Locale.forLanguageTag(name))
             }
         }
     }

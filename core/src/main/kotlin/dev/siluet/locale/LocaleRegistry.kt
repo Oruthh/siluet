@@ -6,6 +6,7 @@ import dev.siluet.exception.SiluetLocaleNotFoundException
 import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.loader.SiluetAssetLoader
 import java.util.Locale
+import java.util.ResourceBundle
 
 internal class LocaleRegistry(
     internal val defaultLocale: Locale,
@@ -13,19 +14,87 @@ internal class LocaleRegistry(
     private val strictMode: Boolean,
     private val cache: ThemeCache,
 ) {
-    fun getTranslation(locale: Locale, translationId: String): String {
-        val translations = cache.computeIfAbsent(CacheKey.Translations(locale)) {
-            val asset = assetLoader.loadLocale(locale)
-                ?: assetLoader.loadLocale(defaultLocale)
-                ?: throw SiluetLocaleNotFoundException(locale)
+    private class Chain(
+        val candidates: List<Locale>,
+        val found: List<Locale>
+    )
 
+    private val control = ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT)
+
+    private val chains = object : LinkedHashMap<Locale, Chain>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Locale, Chain>) = size > MAX_CHAINS
+    }
+
+    fun getTranslation(locale: Locale, translationId: String): String {
+        for(foundLocale in resolveChain(locale).found){
+            file(foundLocale)[translationId]?.let {
+                return it
+            }
+        }
+        return if (strictMode) throw MissingTranslationException(translationId, locale) else translationId
+    }
+
+    fun invalidate(locale: Locale) {
+        synchronized(chains) {
+            chains.values.removeIf {
+                locale in it.candidates
+            }
+        }
+        cache.invalidate(CacheKey.LocaleFile(locale))
+    }
+
+    fun clear() {
+        synchronized(chains) {
+            chains.clear()
+        }
+    }
+
+    private fun resolveChain(locale: Locale): Chain {
+        synchronized(chains) {
+            chains[locale]
+        }?.let {
+            return it
+        }
+
+        val candidates = candidates(locale)
+
+        val found = candidates.filter { candidate ->
+            cache.get(CacheKey.LocaleFile(candidate)) != null ||
+                    assetLoader.loadLocale(candidate)?.also { asset ->
+                        cache.put(CacheKey.LocaleFile(candidate), LocaleParser.parse(asset.content, asset.sourceName))
+                    } != null
+        }
+        if(found.isEmpty()) {
+            throw SiluetLocaleNotFoundException(locale)
+        }
+
+        val chain = Chain(
+            candidates = candidates,
+            found = found
+        )
+
+        synchronized(chains) {
+            chains[locale] = chain
+        }
+
+        return chain
+    }
+
+    private fun candidates(locale: Locale): List<Locale> {
+        return (control.getCandidateLocales("", locale) + control.getCandidateLocales("", defaultLocale))
+            .filter { it != Locale.ROOT }
+            .distinct()
+    }
+
+    private fun file(locale: Locale): Map<String, String> {
+        return cache.computeIfAbsent(CacheKey.LocaleFile(locale)) {
+            val asset = assetLoader.loadLocale(locale)
+                ?: throw SiluetLocaleNotFoundException(locale)
             LocaleParser.parse(asset.content, asset.sourceName)
         }
+    }
 
-        return translations[translationId] ?: if(strictMode){
-            throw MissingTranslationException(translationId, locale)
-        } else {
-            translationId
-        }
+    private companion object {
+        const val MAX_CHAINS = 512
     }
 }

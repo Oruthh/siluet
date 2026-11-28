@@ -187,7 +187,7 @@ class DatabaseAssetLoader(private val themes: ThemeRepository, private val theme
     override fun loadLayout(name: String) = asset("layouts", name)
     override fun loadSection(name: String) = asset("sections", name)
     override fun loadComponent(name: String) = asset("components", name)
-    override fun loadLocale(locale: Locale) = asset("locales", locale.language)
+    override fun loadLocale(locale: Locale) = asset("locales", locale.toLanguageTag())
 
     private fun asset(kind: String, name: String): SiluetAsset? =
         themes.find(themeId, kind, name)?.let { row ->
@@ -201,7 +201,7 @@ class DatabaseAssetLoader(private val themes: ThemeRepository, private val theme
 | `loadTemplate` | JSON template, e.g. `home` |
 | `loadSectionsGroup` | JSON section group, e.g. `footer` |
 | `loadLayout`, `loadSection`, `loadComponent` | HTML views |
-| `loadLocale` | JSON translations for a `Locale` |
+| `loadLocale` | JSON translations for exactly one `Locale`, by language tag (`pt-BR`, `pt`); return `null` instead of falling back, the theme walks the [fallback chain](/reference/i18n#fallback-chain) itself |
 
 The `sourceName` appears in error messages and must be unique per asset. See [Source Names](/reference/errors#source-names).
 

@@ -127,8 +127,8 @@ class SiluetConfig {
      * Default locale of every theme created from this engine that does not set its own
      * [dev.siluet.theme.SiluetThemeConfig.defaultLocale].
      *
-     * A theme uses its default locale for renders without `locale = ...` and as the fallback when
-     * the locale file of the requested locale does not exist. Every theme must get a default locale
+     * A theme uses its default locale for renders without `locale = ...` and as the last step of the
+     * translation fallback chain, for keys that the locale files of the requested locale do not define. Every theme must get a default locale
      * from its own configuration or from here; creating a theme without one throws
      * [IllegalArgumentException], so the output never depends on the JVM default locale.
      *

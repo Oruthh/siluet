@@ -78,15 +78,17 @@ class ResourceSiluetAssetLoader(
     }
 
     /**
-     * Loads localization translation data for the specified [locale] from `locales/<language>.json`.
+     * Loads the translations for exactly the specified [locale] from `locales/<language tag>.json`.
      *
-     * Resolution uses the two-letter ISO 639-1 language code (e.g., `locales/en.json`, `locales/pl.json`).
+     * The file name is the BCP 47 language tag of the locale ([Locale.toLanguageTag]), e.g.
+     * `locales/pt-BR.json`, `locales/zh-Hant.json` or `locales/en.json`. No other file is tried;
+     * the fallback from `pt-BR` to `pt` and to the theme's default locale is done by the theme.
      *
      * @param locale The target [Locale].
      * @return The locale asset, or `null` if the resource does not exist.
      */
     override fun loadLocale(locale: Locale): SiluetAsset? {
-        return load("locales/${locale.language}.json")
+        return load("locales/${locale.toLanguageTag()}.json")
     }
 
     /**

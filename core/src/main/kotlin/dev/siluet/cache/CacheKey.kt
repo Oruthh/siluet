@@ -10,7 +10,7 @@ internal sealed interface CacheKey<V : Any> {
     data class Component(val name: String) : CacheKey<SiluetView>
     data class Section(val name: String) : CacheKey<SiluetSectionView>
     data class SectionsGroup(val name: String) : CacheKey<dev.siluet.blueprint.SectionsGroup>
-    data class Translations(val locale: Locale) : CacheKey<Map<String, String>>
+    data class LocaleFile(val locale: Locale) : CacheKey<Map<String, String>>
 }
 
 @Suppress("UNCHECKED_CAST")

@@ -23,8 +23,10 @@ enum class SiluetAssetType {
     SECTIONS_GROUP,
 
     /**
-     * Translations from `locales/<language>.json`. The name is a language tag such as `"en"`;
-     * invalidating it drops the cached translations of every locale with that language (e.g. `en-US`, `en-GB`).
+     * Translations from `locales/<language tag>.json`. The name is the language tag of one locale file,
+     * such as `"pt-BR"` or `"pt"`. Invalidating it reloads that file and refreshes every locale whose fallback
+     * chain includes it: invalidating `"pt"` also refreshes renders in `pt-BR`, while invalidating `"pt-BR"`
+     * leaves `pt` cached. Invalidating a tag whose file did not exist yet makes a newly added file visible.
      */
     LOCALE,
 }

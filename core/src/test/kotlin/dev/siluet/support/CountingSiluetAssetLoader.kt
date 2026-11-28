@@ -28,7 +28,7 @@ class CountingSiluetAssetLoader(
 
     override fun loadComponent(name: String): SiluetAsset? = count("components/$name") { delegate.loadComponent(name) }
 
-    override fun loadLocale(locale: Locale): SiluetAsset? = count("locales/${locale.language}") { delegate.loadLocale(locale) }
+    override fun loadLocale(locale: Locale): SiluetAsset? = count("locales/${locale.toLanguageTag()}") { delegate.loadLocale(locale) }
 
     /** Number of calls for the given key (`0` if never requested). */
     fun callsFor(key: String): Int = counters[key]?.get() ?: 0

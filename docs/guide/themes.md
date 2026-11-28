@@ -68,7 +68,7 @@ A theme your application no longer references (e.g., after removing it from the 
 
 ## Cache
 
-Every theme compiles its assets on first use and keeps them in its own cache: compiled layouts, sections and components, parsed templates and section groups, and translations for each locale. Each of them counts as one **entry**.
+Every theme compiles its assets on first use and keeps them in its own cache: compiled layouts, sections and components, parsed templates and section groups, and locale files. Each of them counts as one **entry**.
 
 All limits are enabled by default and configured once, on the engine:
 
@@ -118,9 +118,9 @@ theme.clearCache()
 | `SECTION` | `sections/<name>.html` | `featuredProducts` |
 | `COMPONENT` | `components/<name>.html` | `productCard` |
 | `SECTIONS_GROUP` | `sections/groups/<name>.json` | `footer` |
-| `LOCALE` | `locales/<language>.json` | `en` |
+| `LOCALE` | `locales/<language tag>.json` | `pt-BR` |
 
-Only the given theme is affected; other themes keep their cached copies. A section and a component with the same name are separate entries, so invalidating one does not touch the other. For `LOCALE`, the name is a language tag and the translations of every locale with that language (`en`, `en-US`, `en-GB`, ...) are removed.
+Only the given theme is affected; other themes keep their cached copies. A section and a component with the same name are separate entries, so invalidating one does not touch the other. For `LOCALE`, the name is the language tag of one locale file. Every locale whose [fallback chain](/reference/i18n#fallback-chain) includes that file picks up the change: invalidating `pt` also refreshes renders in `pt-BR`, while invalidating `pt-BR` leaves `pt` cached.
 
 ## Cache Statistics
 

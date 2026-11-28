@@ -84,13 +84,18 @@ interface SiluetAssetLoader {
     fun loadComponent(name: String): SiluetAsset?
 
     /**
-     * Loads localization translation data for the given [locale].
+     * Loads the translations written for exactly the given [locale].
      *
-     * Typically maps to a JSON dictionary (e.g., `locales/<language>.json`) containing
-     * key-value translation mappings used by the `t` filter and `t:` properties.
+     * Typically maps to a JSON dictionary named by the locale's BCP 47 language tag
+     * ([Locale.toLanguageTag]), e.g. `locales/pt-BR.json`, `locales/zh-Hant.json` or `locales/pl.json`,
+     * containing the translations used by the `t` filter and `t:` properties.
+     *
+     * Return only the file for this exact locale and `null` when it does not exist; do not fall back to
+     * another locale (e.g. from `pt-BR` to `pt`). The theme asks for every locale of its fallback chain
+     * on its own and merges the results key by key.
      *
      * @param locale The requested [Locale].
-     * @return The locale asset with its JSON translations, or `null` if no translations exist for this locale.
+     * @return The locale asset with its JSON translations, or `null` if no file exists for exactly this locale.
      */
     fun loadLocale(locale: Locale): SiluetAsset?
 }
