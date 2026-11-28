@@ -10,16 +10,20 @@ All rendering errors share the base class `SiluetException`, so a single `catch`
 
 ```text
 SiluetException
-├── SiluetViewException          sourceLocation   HTML views: layouts, sections, components
-├── SiluetBlueprintException     sourceName       JSON blueprints: templates, section groups
-└── SiluetAssetNotFoundException assetType, name  an asset requested by your application does not exist
+├── SiluetViewException               sourceLocation   HTML views: layouts, sections, components
+├── SiluetBlueprintException          sourceName       JSON blueprints: templates, section groups
+├── SiluetLocaleException             sourceName, key  locale files with translations
+└── SiluetAssetNotFoundException      assetType, name  an asset requested by your application does not exist
+    └── SiluetLocaleNotFoundException locale           no locale file for the requested locale
 ```
 
 | Exception | Thrown when | Location |
 | :--- | :--- | :--- |
 | `SiluetViewException` | Syntax errors in an HTML view, including an unclosed `<style>` / `<script>`, attribute value, tag or comment; filter and expression errors, a missing component or section view, undefined variables, properties and translation keys in [strict mode](/guide/getting-started#strict-mode), an unknown section group name in `@sections("...")`, loop and render depth limits | `sourceLocation`: file, line and column in the HTML view |
 | `SiluetBlueprintException` | An invalid template or section group, e.g. a typo or duplicate in `sectionsOrder` / `blocksOrder` | `sourceName`: the JSON file. JSON errors have no line and column. |
+| `SiluetLocaleException` | An invalid [locale file](/reference/i18n#valid-locale-files): not a JSON object, a `null` or array value, or keys that collide after flattening | `sourceName`: the locale file; `key`: the flattened key, or `null` when the whole file is invalid |
 | `SiluetAssetNotFoundException` | The template passed to `theme.render(...)` does not exist | `assetType` and `name`, e.g. `template` / `homee` |
+| `SiluetLocaleNotFoundException` | No locale file exists for the locale of the render, and a translation is needed | `assetType` is `locale`, `name` the language tag, e.g. `pt-BR`; `locale`: the requested `Locale` |
 
 ```kotlin
 try {
@@ -40,7 +44,9 @@ Filter 'date' failed: cannot read 'soon' (String) as a date or time; expected a 
 Unclosed <style> element: missing </style> at /theme/sections/hero.html:4:5
 Undefined variable 'prodcut' at /theme/sections/hero.html:3:12
 'heroo' listed in sectionsOrder is not defined. Defined: 'hero', 'promo'. in /theme/templates/home.json
+Translation 'nav.home' must be text or a nested object, but was null in /theme/locales/en.json
 Could not find template 'homee'
+Could not find locale 'pt-BR'
 ```
 
 Errors raised by a filter, built-in or custom, always start with `Filter '<name>' failed:`, where `<name>` is the name used in the template, followed by the reason:

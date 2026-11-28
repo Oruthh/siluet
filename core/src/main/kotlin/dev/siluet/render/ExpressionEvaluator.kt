@@ -1,5 +1,7 @@
 package dev.siluet.render
 
+import dev.siluet.exception.SiluetLocaleException
+import dev.siluet.exception.SiluetLocaleNotFoundException
 import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.exception.internal.PropertyAccessException
 import dev.siluet.exception.internal.RenderException
@@ -161,6 +163,10 @@ internal class ExpressionEvaluator(
 
             try {
                 currentValue = filter.apply(currentValue, evaluatedArgs, evaluatedNamedArgs, renderContext)
+            } catch (e: SiluetLocaleException){
+                throw e
+            } catch (e: SiluetLocaleNotFoundException){
+                throw e
             } catch (e: Exception) {
                 throw RenderException(
                     "Filter '${filterNode.name}' failed: ${e.message ?: e::class.simpleName}",

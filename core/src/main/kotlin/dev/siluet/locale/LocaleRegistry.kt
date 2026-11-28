@@ -2,6 +2,7 @@ package dev.siluet.locale
 
 import dev.siluet.cache.CacheKey
 import dev.siluet.cache.ThemeCache
+import dev.siluet.exception.SiluetLocaleNotFoundException
 import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.loader.SiluetAssetLoader
 import java.util.Locale
@@ -15,9 +16,9 @@ internal class LocaleRegistry(
         val translations = cache.computeIfAbsent(CacheKey.Translations(locale)) {
             val asset = assetLoader.loadLocale(locale)
                 ?: assetLoader.loadLocale(Locale.getDefault())
-                ?: throw LocaleNotFoundException(locale) //TODO implement something better
+                ?: throw SiluetLocaleNotFoundException(locale) //TODO implement something better
 
-            LocaleParser.parse(asset.content)
+            LocaleParser.parse(asset.content, asset.sourceName)
         }
 
         return translations[translationId] ?: if(strictMode){

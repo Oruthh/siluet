@@ -7,8 +7,10 @@ package dev.siluet.exception
  * Assets referenced from other assets (a component used in a view, a section group used by
  * `@sections`) are reported as [SiluetViewException] at the place where they are referenced.
  *
- * @property assetType Kind of the missing asset, e.g. `template`.
+ * A missing locale file is reported with the subclass [SiluetLocaleNotFoundException].
+ *
+ * @property assetType Kind of the missing asset, e.g. `template` or `locale`.
  * @property name Name of the missing asset as requested by the application.
  */
-class SiluetAssetNotFoundException(val assetType: String, val name: String)
+open class SiluetAssetNotFoundException(val assetType: String, val name: String)
     : SiluetException("Could not find $assetType '$name'")
