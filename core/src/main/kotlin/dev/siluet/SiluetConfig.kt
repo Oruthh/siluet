@@ -9,6 +9,7 @@ import dev.siluet.filter.BuiltInFilter
 import dev.siluet.filter.Filter
 import dev.siluet.plugin.SiluetPlugin
 import dev.siluet.render.RenderContext
+import java.util.Locale
 import kotlin.time.TimeSource
 
 /**
@@ -17,10 +18,12 @@ import kotlin.time.TimeSource
  * Provides options for cache limits, reflection security, iteration guardrails, custom directives,
  * filters, and third-party plugins. Everything configured here is shared by all themes created with
  * [Siluet.theme]; the asset loader is configured per theme in [dev.siluet.theme.SiluetThemeConfig].
+ * The [defaultLocale] set here is used by every theme that does not set its own.
  *
  * ### Example:
  * ```kotlin
  * val siluet = Siluet {
+ *     defaultLocale = Locale.ENGLISH
  *     maxLoopIterations = 5_000
  *
  *     filter("reverse") { value, _, _, _ ->
@@ -119,6 +122,19 @@ class SiluetConfig {
      * Must be greater than `0`. Defaults to `32`.
      */
     var maxRenderDepth: Int = 32
+
+    /**
+     * Default locale of every theme created from this engine that does not set its own
+     * [dev.siluet.theme.SiluetThemeConfig.defaultLocale].
+     *
+     * A theme uses its default locale for renders without `locale = ...` and as the fallback when
+     * the locale file of the requested locale does not exist. Every theme must get a default locale
+     * from its own configuration or from here; creating a theme without one throws
+     * [IllegalArgumentException], so the output never depends on the JVM default locale.
+     *
+     * Defaults to `null`.
+     */
+    var defaultLocale: Locale? = null
 
     /**
      * Fails the render on template expressions that point at data that is not there.

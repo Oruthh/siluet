@@ -27,18 +27,19 @@ class RenderContext internal constructor(
     internal val localeRegistry: LocaleRegistry ?= null
 ) {
     /**
-     * Builder for constructing customized [RenderContext] instances.
+     * Settings of a single render, configured in the trailing block of [dev.siluet.theme.SiluetTheme.render].
      *
-     * Exposes mutable properties pre-populated with system defaults ([Locale.getDefault] and [ZoneId.systemDefault]),
-     * designed to be modified via trailing configuration blocks in render calls.
+     * Siluet builds the [RenderContext] from it; properties that are not set fall back to the defaults
+     * described on each property.
      */
     class Builder {
         /**
-        * The target locale for rendering.
-        *
-        * Defaults to [Locale.getDefault].
-        */
-        var locale: Locale = Locale.getDefault()
+         * The locale of this render, used for translations and locale-aware filters such as `date`.
+         *
+         * `null` (the default) means the default locale of the theme that renders, see
+         * [dev.siluet.theme.SiluetThemeConfig.defaultLocale]. The JVM default locale is never used.
+         */
+        var locale: Locale? = null
 
         /**
          * The target time zone for temporal formatting operations.
@@ -47,22 +48,9 @@ class RenderContext internal constructor(
          */
         var zoneId: ZoneId = ZoneId.systemDefault()
 
-        /**
-         * Constructs a new immutable [RenderContext] using the configured settings.
-         *
-         * @return A populated [RenderContext] instance.
-         */
-        fun build(): RenderContext {
+        internal fun build(localeRegistry: LocaleRegistry, defaultLocale: Locale): RenderContext {
             return RenderContext(
-                locale = locale,
-                zoneId = zoneId,
-                localeRegistry = null
-            )
-        }
-
-        internal fun build(localeRegistry: LocaleRegistry): RenderContext {
-            return RenderContext(
-                locale = locale,
+                locale = locale ?: defaultLocale,
                 zoneId = zoneId,
                 localeRegistry = localeRegistry
             )

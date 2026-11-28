@@ -11,6 +11,7 @@ import dev.siluet.locale.LocaleRegistry
 import dev.siluet.render.SiluetRenderer
 import dev.siluet.theme.SiluetTheme
 import kotlinx.serialization.json.Json
+import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -36,7 +37,7 @@ internal fun testTheme(
         viewsLoader = SiluetViewsLoader(assetLoader = assetLoader, cache = cache),
         sectionsGroupsLoader = SiluetSectionsGroupLoader(assetLoader = assetLoader, json = json, cache = cache),
         templateLoader = SiluetTemplateLoader(assetLoader = assetLoader, json = json, cache = cache),
-        translations = LocaleRegistry(assetLoader = assetLoader, strictMode = false, cache = cache),
+        translations = LocaleRegistry(defaultLocale = Locale.ENGLISH, assetLoader = assetLoader, strictMode = false, cache = cache),
         renderer = renderer,
         cache = cache,
         cacheBudget = budget,

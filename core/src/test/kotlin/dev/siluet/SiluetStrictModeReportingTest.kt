@@ -20,6 +20,7 @@ class SiluetStrictModeReportingTest {
         sectionTitle: String = "",
         configure: SiluetConfig.() -> Unit = {},
     ) = Siluet {
+        defaultLocale = Locale.ENGLISH
         configure()
     }.theme {
         assetLoader = InMemorySiluetAssetLoader(

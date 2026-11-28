@@ -57,6 +57,9 @@ class DefaultSiluet(
         val assetLoader: SiluetAssetLoader = themeConfig.assetLoader
             ?: throw IllegalArgumentException("SiluetAssetLoader must be configured in SiluetThemeConfig.")
 
+        val defaultLocale = themeConfig.defaultLocale ?: config.defaultLocale
+            ?: throw IllegalArgumentException("defaultLocale must be configured in SiluetThemeConfig or SiluetConfig.")
+
         val maxEntries = themeConfig.maxCacheEntries
             ?.also { limit ->
                 require(limit > 0) { "maxCacheEntries must be greater than 0" }
@@ -88,6 +91,7 @@ class DefaultSiluet(
                 cache = themeCache,
             ),
             translations = LocaleRegistry(
+                defaultLocale = defaultLocale,
                 assetLoader = assetLoader,
                 strictMode = config.strictMode,
                 cache = themeCache

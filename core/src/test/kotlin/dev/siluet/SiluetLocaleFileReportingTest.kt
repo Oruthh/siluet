@@ -21,7 +21,7 @@ class SiluetLocaleFileReportingTest {
         locales: Map<String, String> = emptyMap(),
         section: String = "",
         sectionTitle: String = "",
-    ): SiluetTheme = Siluet { }.theme {
+    ): SiluetTheme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
         assetLoader = InMemorySiluetAssetLoader(
             mapOf(
                 "templates/home.json" to """{ "layout": "main" }""",

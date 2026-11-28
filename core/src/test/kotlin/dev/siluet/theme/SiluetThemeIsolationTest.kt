@@ -28,7 +28,7 @@ class SiluetThemeIsolationTest {
 
     @Test
     fun `themes with different loaders render their own assets`() {
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
         val first = siluet.theme { assetLoader = assets("<p>A</p>") }
         val second = siluet.theme { assetLoader = assets("<p>B</p>") }
 
@@ -40,7 +40,7 @@ class SiluetThemeIsolationTest {
     @Test
     fun `t filter uses the translations of the rendering theme`() {
         val layout = """<p>{{ "greeting" | t }}</p>"""
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
         val first = siluet.theme {
             assetLoader = assets(layout, "locales/en.json" to """{ "greeting": "Hello from A" }""")
         }
@@ -70,7 +70,7 @@ class SiluetThemeIsolationTest {
             )
         )
 
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
         val first = siluet.theme { assetLoader = themeAssets("Hello from A") }
         val second = siluet.theme { assetLoader = themeAssets("Hello from B") }
 
@@ -81,7 +81,7 @@ class SiluetThemeIsolationTest {
     @Test
     fun `themes sharing one loader keep separate caches`() {
         val loader = CountingSiluetAssetLoader(assets("<p>shared</p>"))
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
         val first = siluet.theme { assetLoader = loader }
         val second = siluet.theme { assetLoader = loader }
 
@@ -96,7 +96,7 @@ class SiluetThemeIsolationTest {
     fun `rendering one theme does not touch the loader of another theme`() {
         val firstLoader = CountingSiluetAssetLoader(assets("<p>A</p>"))
         val secondLoader = CountingSiluetAssetLoader(assets("<p>B</p>"))
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
         val first = siluet.theme { assetLoader = firstLoader }
         val second = siluet.theme { assetLoader = secondLoader }
 
@@ -114,7 +114,7 @@ class SiluetThemeIsolationTest {
     @Test
     fun `theme without an asset loader is rejected`() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            Siluet { }.theme { }
+            Siluet { defaultLocale = Locale.ENGLISH }.theme { }
         }
 
         assertEquals("SiluetAssetLoader must be configured in SiluetThemeConfig.", exception.message)
@@ -123,6 +123,7 @@ class SiluetThemeIsolationTest {
     @Test
     fun `engine filters are available in every theme`() {
         val siluet = Siluet {
+            defaultLocale = Locale.ENGLISH
             filter("shout") { value, _, _, _ -> "$value!" }
         }
         val layout = """<p>{{ "hi" | shout }}</p>"""
@@ -136,7 +137,10 @@ class SiluetThemeIsolationTest {
     @Test
     fun `engine strict mode applies to every theme`() {
         val layout = """<p>{{ "greeting" | t }}</p>"""
-        val siluet = Siluet { strictMode = true }
+        val siluet = Siluet {
+            defaultLocale = Locale.ENGLISH
+            strictMode = true
+        }
         val complete = siluet.theme {
             assetLoader = assets(layout, "locales/en.json" to """{ "greeting": "Hello" }""")
         }

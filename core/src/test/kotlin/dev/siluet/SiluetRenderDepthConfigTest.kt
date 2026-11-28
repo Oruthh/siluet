@@ -4,6 +4,7 @@ import dev.siluet.exception.SiluetException
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import dev.siluet.theme.SiluetTheme
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -21,6 +22,7 @@ class SiluetRenderDepthConfigTest {
         }!!
 
     private fun theme(maxDepth: Int): SiluetTheme = Siluet {
+        defaultLocale = Locale.ENGLISH
         maxRenderDepth = maxDepth
     }.theme {
         assetLoader = ResourceSiluetAssetLoader("test19")

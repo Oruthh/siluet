@@ -39,7 +39,7 @@ internal class SiluetRenderer(
     private val directives: Map<String, Directive> = emptyMap()
 ) {
     fun render(nodes: List<SiluetNode>, model: Any?, template: Template, theme: SiluetTheme, contextBuilder: RenderContext.Builder.() -> Unit = {}): String {
-        val renderContext = RenderContext.Builder().apply (contextBuilder).build(theme.translations)
+        val renderContext = RenderContext.Builder().apply (contextBuilder).build(theme.translations, theme.translations.defaultLocale)
 
         val buffer = StringBuilder()
         val evaluationContext = EvaluationContext(

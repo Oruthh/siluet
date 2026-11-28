@@ -8,6 +8,7 @@ import dev.siluet.loader.SiluetAssetLoader
 import java.util.Locale
 
 internal class LocaleRegistry(
+    internal val defaultLocale: Locale,
     private val assetLoader: SiluetAssetLoader,
     private val strictMode: Boolean,
     private val cache: ThemeCache,
@@ -15,8 +16,8 @@ internal class LocaleRegistry(
     fun getTranslation(locale: Locale, translationId: String): String {
         val translations = cache.computeIfAbsent(CacheKey.Translations(locale)) {
             val asset = assetLoader.loadLocale(locale)
-                ?: assetLoader.loadLocale(Locale.getDefault())
-                ?: throw SiluetLocaleNotFoundException(locale) //TODO implement something better
+                ?: assetLoader.loadLocale(defaultLocale)
+                ?: throw SiluetLocaleNotFoundException(locale)
 
             LocaleParser.parse(asset.content, asset.sourceName)
         }

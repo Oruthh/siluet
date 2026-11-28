@@ -3,6 +3,7 @@ package dev.siluet
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.support.InMemorySiluetAssetLoader
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -13,6 +14,7 @@ import kotlin.test.assertFailsWith
 class SiluetDirectiveErrorReportingTest {
 
     private fun siluetTheme(layout: String, configure: SiluetConfig.() -> Unit = {}) = Siluet {
+        defaultLocale = Locale.ENGLISH
         configure()
     }.theme {
         assetLoader = InMemorySiluetAssetLoader(

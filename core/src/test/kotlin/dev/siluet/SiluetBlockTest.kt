@@ -9,7 +9,7 @@ class SiluetBlockTest {
 
     @Test
     fun `rendering layout with section properties and blocks`() {
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
 
         val rendered = siluet.theme {
             assetLoader = ResourceSiluetAssetLoader("test14")
@@ -45,7 +45,7 @@ class SiluetBlockTest {
 
     @Test
     fun `rendering layout with blocks custom ordering`() {
-        val siluet = Siluet {}
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
 
         val rendered = siluet.theme {
             assetLoader = ResourceSiluetAssetLoader("test15")

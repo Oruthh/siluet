@@ -96,7 +96,9 @@ Each section is plain HTML with directives and print expressions:
 Render it from Kotlin:
 
 ```kotlin
-val siluet = Siluet {}
+val siluet = Siluet {
+    defaultLocale = Locale.ENGLISH
+}
 
 val theme = siluet.theme {
     assetLoader = ResourceSiluetAssetLoader("theme")

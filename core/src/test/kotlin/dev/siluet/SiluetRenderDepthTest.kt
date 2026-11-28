@@ -4,6 +4,7 @@ import dev.siluet.exception.SiluetException
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -33,6 +34,7 @@ class SiluetComponentDepthTest {
     }
 
     private val siluetTheme = Siluet {
+        defaultLocale = Locale.ENGLISH
 
     }.theme {
         assetLoader = ResourceSiluetAssetLoader("test19")

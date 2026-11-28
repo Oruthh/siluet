@@ -5,6 +5,7 @@ import dev.siluet.directive.Directive
 import dev.siluet.support.InMemorySiluetAssetLoader
 import dev.siluet.theme.SiluetTheme
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -20,6 +21,7 @@ class SiluetReservedNamesTest {
     private val noop = Directive { _, _, _, _, _ -> }
 
     private fun build(configure: SiluetConfig.() -> Unit): SiluetTheme = Siluet {
+        defaultLocale = Locale.ENGLISH
         configure()
     }.theme {
         assetLoader = InMemorySiluetAssetLoader(emptyMap())

@@ -14,9 +14,11 @@ The engine holds everything that is the same for every theme. Each theme brings 
 | Security policy | Compiled layouts, sections and components |
 | `maxLoopIterations`, `maxRenderDepth`, `strictMode` | Parsed templates and section groups |
 | Cache limits (`cache { }`) | Translations |
+| `defaultLocale` for themes that set none | `defaultLocale`, overriding the engine's |
 
 ```kotlin
 val siluet = Siluet {
+    defaultLocale = Locale.ENGLISH
     strictMode = true
     filter("initials") { value, _, _, _ -> /* ... */ }
 }
@@ -45,8 +47,10 @@ class ThemeResolver(private val siluet: Siluet, private val repository: ThemeRep
     private val themes = ConcurrentHashMap<Long, SiluetTheme>()
 
     fun themeFor(themeId: Long): SiluetTheme = themes.computeIfAbsent(themeId) {
+        val stored = repository.findTheme(themeId)
         siluet.theme {
             assetLoader = DatabaseAssetLoader(repository, themeId)
+            defaultLocale = Locale.forLanguageTag(stored.defaultLanguage)
         }
     }
 }
@@ -57,6 +61,8 @@ val html = resolver.themeFor(shop.themeId).render("product", model) {
     locale = request.locale
 }
 ```
+
+Each shop can write its theme in a different language first, so the theme above takes its `defaultLocale` from the stored theme. Without it, the theme would use the engine's `defaultLocale`.
 
 A theme your application no longer references (e.g., after removing it from the map) is released together with its cache. See [Custom Asset Loaders](/reference/extending#custom-asset-loaders) for writing a loader.
 

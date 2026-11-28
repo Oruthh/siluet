@@ -6,6 +6,7 @@ import dev.siluet.exception.SiluetException
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import dev.siluet.support.InMemorySiluetAssetLoader
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -21,7 +22,7 @@ import kotlin.test.assertTrue
  */
 class SiluetSectionsOrderTest {
 
-    private val siluetTheme = Siluet { }.theme {
+    private val siluetTheme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
         assetLoader = ResourceSiluetAssetLoader("test21")
     }
 
@@ -168,7 +169,7 @@ class SiluetSectionsOrderTest {
                 "sections/marker.html" to marker,
             )
         )
-        val siluetTheme = Siluet {  }.theme { assetLoader = loader }
+        val siluetTheme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         val exception = assertFailsWith<SiluetBlueprintException> { siluetTheme.render("home") }
 
@@ -184,7 +185,7 @@ class SiluetSectionsOrderTest {
                 "sections/marker.html" to marker,
             )
         )
-        val siluetTheme = Siluet { }.theme {
+        val siluetTheme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = loader
         }
 
@@ -207,7 +208,7 @@ class SiluetSectionsOrderTest {
                     """{ "sections": { "logo": { "name": "marker", "properties": { "label": "L" } } }, "sectionsOrder": ["logoo"] }""",
             )
         )
-        val siluetTheme = Siluet { }.theme {
+        val siluetTheme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = loader
         }
 

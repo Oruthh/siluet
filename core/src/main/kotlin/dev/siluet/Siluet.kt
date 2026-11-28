@@ -7,12 +7,13 @@ import dev.siluet.theme.SiluetThemeConfig
  * Primary entry point for the Siluet templating engine.
  *
  * The engine holds everything that is shared by all themes: filters, directives, plugins, the security policy,
- * render limits and cache limits. Pages are rendered through a [SiluetTheme], which brings its own asset loader,
+ * render limits, cache limits and the default locale for themes that do not set their own. Pages are rendered through a [SiluetTheme], which brings its own asset loader,
  * compiled views and translations. One engine can serve a single theme or many themes, e.g. one per tenant.
  *
  * Instances are created with the DSL factory method provided by the companion object:
  * ```kotlin
  * val siluet = Siluet {
+ *     defaultLocale = Locale.ENGLISH
  *     strictMode = true
  * }
  *
@@ -20,7 +21,7 @@ import dev.siluet.theme.SiluetThemeConfig
  *     assetLoader = ResourceSiluetAssetLoader("theme")
  * }
  *
- * val html = theme.render("home", model) { locale = Locale.ENGLISH }
+ * val html = theme.render("home", model) { locale = Locale.GERMAN }
  * ```
  *
  * A [Siluet] instance and its themes are thread-safe. Create them once and share them across requests.
@@ -45,7 +46,8 @@ interface Siluet {
      *
      * @param themeConfig Configuration lambda applied to [SiluetThemeConfig].
      * @return A new theme using this engine's filters, directives and settings.
-     * @throws IllegalArgumentException if no [SiluetThemeConfig.assetLoader] is set, or if
+     * @throws IllegalArgumentException if no [SiluetThemeConfig.assetLoader] is set, if neither
+     * [SiluetThemeConfig.defaultLocale] nor [SiluetConfig.defaultLocale] is set, or if
      * [SiluetThemeConfig.maxCacheEntries] is not greater than `0` or exceeds
      * [dev.siluet.cache.CacheConfig.maxTotalEntries].
      */

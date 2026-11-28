@@ -4,6 +4,7 @@ import dev.siluet.Siluet
 import dev.siluet.cache.SiluetCacheStats
 import dev.siluet.support.InMemorySiluetAssetLoader
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 
 /**
@@ -21,14 +22,14 @@ class SiluetThemeCacheStatsTest {
 
     @Test
     fun `new theme has empty statistics`() {
-        val theme = Siluet { }.theme { assetLoader = singlePage() }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = singlePage() }
 
         assertEquals(SiluetCacheStats(hits = 0L, misses = 0L, evictions = 0L, size = 0), theme.cacheStats())
     }
 
     @Test
     fun `first render counts misses`() {
-        val theme = Siluet { }.theme { assetLoader = singlePage() }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = singlePage() }
 
         theme.render("home")
 
@@ -37,7 +38,7 @@ class SiluetThemeCacheStatsTest {
 
     @Test
     fun `cached render counts hits`() {
-        val theme = Siluet { }.theme { assetLoader = singlePage() }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = singlePage() }
 
         theme.render("home")
         theme.render("home")
@@ -47,7 +48,10 @@ class SiluetThemeCacheStatsTest {
 
     @Test
     fun `entries evicted by the theme limit are counted`() {
-        val theme = Siluet { cache { maxEntriesPerTheme = 1 } }.theme { assetLoader = singlePage() }
+        val theme = Siluet {
+            defaultLocale = Locale.ENGLISH
+            cache { maxEntriesPerTheme = 1 }
+        }.theme { assetLoader = singlePage() }
 
         theme.render("home")
 
@@ -57,6 +61,7 @@ class SiluetThemeCacheStatsTest {
     @Test
     fun `entries evicted by the total limit are counted on the evicted theme`() {
         val siluet = Siluet {
+            defaultLocale = Locale.ENGLISH
             cache {
                 maxEntriesPerTheme = 2
                 maxTotalEntries = 2
@@ -76,7 +81,7 @@ class SiluetThemeCacheStatsTest {
 
     @Test
     fun `clearCache empties the cache but keeps the counters`() {
-        val theme = Siluet { }.theme { assetLoader = singlePage() }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = singlePage() }
 
         theme.render("home")
         theme.render("home")
@@ -87,7 +92,7 @@ class SiluetThemeCacheStatsTest {
 
     @Test
     fun `statistics are kept per theme`() {
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
         val first = siluet.theme { assetLoader = singlePage() }
         val second = siluet.theme { assetLoader = singlePage() }
 

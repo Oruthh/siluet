@@ -76,6 +76,7 @@ class SiluetConcurrencyTest {
         }
 
         fun newEngine(configure: SiluetConfig.() -> Unit = {}): SiluetTheme = Siluet {
+            defaultLocale = Locale.ENGLISH
             configure()
         }.theme {
             assetLoader = ResourceSiluetAssetLoader(ASSETS_PREFIX)

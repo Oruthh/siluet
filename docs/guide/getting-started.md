@@ -112,7 +112,11 @@ import java.util.Locale
 fun main() {
     // 1. Create the engine. Everything shared by all themes is configured here:
     //    filters, directives, plugins, the security policy and render limits.
-    val siluet = Siluet {}
+    //    The default locale is used by every theme that does not set its own: for renders
+    //    without a locale and when a locale file is missing.
+    val siluet = Siluet {
+        defaultLocale = Locale.ENGLISH
+    }
 
     // 2. Create a theme pointing to the resources directory.
     //    A theme owns its templates, views and translations together with their caches,
@@ -147,10 +151,13 @@ fun main() {
 
 ### Step 4 (Optional): Tune the Engine
 
-The `Siluet { }` block accepts additional settings. All of them have sensible defaults and apply to every theme created from the engine:
+The `Siluet { }` block accepts additional settings. Apart from `defaultLocale`, which every theme needs (here or in its own `theme { }` block), all of them have sensible defaults and apply to every theme created from the engine:
 
 ```kotlin
 val siluet = Siluet {
+    // Default locale of themes that do not set their own (required here or in theme { })
+    defaultLocale = Locale.ENGLISH
+
     // Maximum number of iterations allowed in a single @for loop (default: 1000)
     maxLoopIterations = 5_000
 

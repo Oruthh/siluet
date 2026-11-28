@@ -5,6 +5,7 @@ import dev.siluet.cache.CacheConfig
 import dev.siluet.support.CountingSiluetAssetLoader
 import dev.siluet.support.InMemorySiluetAssetLoader
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -44,7 +45,10 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `theme keeps at most maxEntriesPerTheme entries`() {
         val loader = threePages()
-        val theme = Siluet { cache { maxEntriesPerTheme = 3 } }.theme { assetLoader = loader }
+        val theme = Siluet {
+            defaultLocale = Locale.ENGLISH
+            cache { maxEntriesPerTheme = 3 }
+        }.theme { assetLoader = loader }
 
         theme.render("t1")
         theme.render("t2")
@@ -59,7 +63,10 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `least recently used entry is evicted even when it was used most often`() {
         val loader = threePages()
-        val theme = Siluet { cache { maxEntriesPerTheme = 3 } }.theme { assetLoader = loader }
+        val theme = Siluet {
+            defaultLocale = Locale.ENGLISH
+            cache { maxEntriesPerTheme = 3 }
+        }.theme { assetLoader = loader }
 
         repeat(10) { theme.render("t1") }
         theme.render("t2")
@@ -76,7 +83,10 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `reading an entry protects it from eviction`() {
         val loader = threePages()
-        val theme = Siluet { cache { maxEntriesPerTheme = 3 } }.theme { assetLoader = loader }
+        val theme = Siluet {
+            defaultLocale = Locale.ENGLISH
+            cache { maxEntriesPerTheme = 3 }
+        }.theme { assetLoader = loader }
 
         theme.render("t1")
         theme.render("t2")
@@ -94,7 +104,7 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `theme can lower its own entry limit`() {
         val loader = singlePage()
-        val theme = Siluet { }.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = loader
             maxCacheEntries = 1
         }
@@ -111,6 +121,7 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `entries of the least recently used theme are evicted when the total limit is exceeded`() {
         val siluet = Siluet {
+            defaultLocale = Locale.ENGLISH
             cache {
                 maxEntriesPerTheme = 2
                 maxTotalEntries = 2
@@ -137,6 +148,7 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `recently rendered theme keeps its entries when another theme needs room`() {
         val siluet = Siluet {
+            defaultLocale = Locale.ENGLISH
             cache {
                 maxEntriesPerTheme = 2
                 maxTotalEntries = 4
@@ -166,6 +178,7 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `eviction never makes a render fail`() {
         val siluet = Siluet {
+            defaultLocale = Locale.ENGLISH
             cache {
                 maxEntriesPerTheme = 1
                 maxTotalEntries = 2
@@ -206,6 +219,7 @@ class SiluetThemeCacheLimitTest {
     fun `per-theme limit cannot exceed the total limit`() {
         assertFailsWith<IllegalArgumentException> {
             Siluet {
+                defaultLocale = Locale.ENGLISH
                 cache {
                     maxEntriesPerTheme = 10
                     maxTotalEntries = 5
@@ -223,7 +237,7 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `theme entry limit must be positive`() {
         assertFailsWith<IllegalArgumentException> {
-            Siluet { }.theme {
+            Siluet { defaultLocale = Locale.ENGLISH }.theme {
                 assetLoader = singlePage()
                 maxCacheEntries = 0
             }
@@ -233,7 +247,10 @@ class SiluetThemeCacheLimitTest {
     @Test
     fun `theme entry limit cannot exceed the total limit`() {
         assertFailsWith<IllegalArgumentException> {
-            Siluet { cache { maxTotalEntries = 10 } }.theme {
+            Siluet {
+                defaultLocale = Locale.ENGLISH
+                cache { maxTotalEntries = 10 }
+            }.theme {
                 assetLoader = singlePage()
                 maxCacheEntries = 11
             }

@@ -36,7 +36,7 @@ class SiluetThemeInvalidationTest {
     @Test
     fun `clearCache reloads every asset on the next render`() {
         val loader = CountingSiluetAssetLoader(source())
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.renderEnglish()
         loader.reset()
@@ -58,7 +58,7 @@ class SiluetThemeInvalidationTest {
     @Test
     fun `changed asset is picked up only after clearCache`() {
         val source = source()
-        val theme = Siluet { }.theme { assetLoader = source }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = source }
 
         theme.renderEnglish()
         source["sections/hero.html"] = "<h1>Hero v2</h1>"
@@ -74,7 +74,7 @@ class SiluetThemeInvalidationTest {
     fun `clearCache of one theme leaves other themes cached`() {
         val firstLoader = CountingSiluetAssetLoader(source())
         val secondLoader = CountingSiluetAssetLoader(source())
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
         val first = siluet.theme { assetLoader = firstLoader }
         val second = siluet.theme { assetLoader = secondLoader }
 
@@ -92,7 +92,7 @@ class SiluetThemeInvalidationTest {
     fun `invalidating a section reloads only that section`() {
         val source = source()
         val loader = CountingSiluetAssetLoader(source)
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.renderEnglish()
         source["sections/hero.html"] = "<h1>Hero v2</h1>"
@@ -109,7 +109,7 @@ class SiluetThemeInvalidationTest {
     fun `invalidating a component reloads only that component`() {
         val source = source()
         val loader = CountingSiluetAssetLoader(source)
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.renderEnglish()
         source["components/badge.html"] = "<b>Badge v2</b>"
@@ -126,7 +126,7 @@ class SiluetThemeInvalidationTest {
     fun `invalidating a layout reloads only that layout`() {
         val source = source()
         val loader = CountingSiluetAssetLoader(source)
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.renderEnglish()
         source["layouts/main.html"] = "<main>Layout v2</main>"
@@ -142,7 +142,7 @@ class SiluetThemeInvalidationTest {
     fun `invalidating a template reloads the template`() {
         val source = source()
         val loader = CountingSiluetAssetLoader(source)
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.renderEnglish()
         source["templates/home.json"] = """{ "layout": "alt" }"""
@@ -167,7 +167,7 @@ class SiluetThemeInvalidationTest {
             )
         )
         val loader = CountingSiluetAssetLoader(source)
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.renderEnglish()
         source["sections/groups/header.json"] =
@@ -184,7 +184,7 @@ class SiluetThemeInvalidationTest {
     fun `invalidating a locale reloads only its translations`() {
         val source = source()
         val loader = CountingSiluetAssetLoader(source)
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.renderEnglish()
         source["locales/en.json"] = """{ "greeting": "Hello v2" }"""
@@ -214,7 +214,7 @@ class SiluetThemeInvalidationTest {
             )
         )
         val loader = CountingSiluetAssetLoader(source)
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.renderEnglish()
         source["sections/banner.html"] = "<section>S2</section>"
@@ -230,7 +230,7 @@ class SiluetThemeInvalidationTest {
     @Test
     fun `invalidating an entry that is not cached does nothing`() {
         val loader = CountingSiluetAssetLoader(source())
-        val theme = Siluet { }.theme { assetLoader = loader }
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme { assetLoader = loader }
 
         theme.invalidate(SiluetAssetType.SECTION, "doesNotExist")
         theme.renderEnglish()
@@ -245,7 +245,7 @@ class SiluetThemeInvalidationTest {
     fun `invalidating an entry in one theme leaves the same entry in other themes`() {
         val firstSource = source()
         val secondSource = source()
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
         val first = siluet.theme { assetLoader = firstSource }
         val second = siluet.theme { assetLoader = secondSource }
 

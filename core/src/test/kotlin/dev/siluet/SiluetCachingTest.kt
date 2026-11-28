@@ -35,6 +35,7 @@ class SiluetCachingTest {
     private fun newEngine(
         configure: SiluetConfig.() -> Unit = {},
     ): Siluet = Siluet {
+        defaultLocale = Locale.ENGLISH
         configure()
     }
 

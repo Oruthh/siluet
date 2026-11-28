@@ -77,7 +77,9 @@ Sections are plain HTML (`sections/banner.html`, `sections/featuredProducts.html
 Render the page from Kotlin:
 
 ```kotlin
-val siluet = Siluet {}
+val siluet = Siluet {
+    defaultLocale = Locale.ENGLISH
+}
 
 val theme = siluet.theme {
     assetLoader = ResourceSiluetAssetLoader("theme")

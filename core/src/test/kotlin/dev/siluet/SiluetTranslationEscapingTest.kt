@@ -26,7 +26,7 @@ class SiluetTranslationEscapingTest {
     }
 
     private val rendered: String by lazy {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test18")
         }
         theme.render("main") {

@@ -34,7 +34,7 @@ class SiluetTranslationFilterTest {
     data class Page(val hintKey: String)
 
     private fun render(layout: String, model: Any? = null, locale: Locale = Locale.ENGLISH): String {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = InMemorySiluetAssetLoader(
                 mapOf(
                     "templates/home.json" to """{ "layout": "main" }""",

@@ -14,7 +14,7 @@ import kotlin.test.assertFailsWith
 class SiluetTest {
     @Test
     fun `rendering layout with layout only`() {
-        val theme = Siluet.invoke {}.theme {
+        val theme = Siluet.invoke { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test1")
         }
 
@@ -33,7 +33,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with main sections`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test2")
         }
 
@@ -52,7 +52,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with multiple main section`() {
-        val theme = Siluet { }.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test3")
         }
 
@@ -71,7 +71,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with multiple main section with ordering`() {
-        val theme = Siluet {}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test4")
         }
 
@@ -90,7 +90,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with multiple main section and sections grouping`() {
-        val theme = Siluet {}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test5")
         }
 
@@ -112,7 +112,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with component`() {
-        val theme = Siluet{ }.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test6")
         }
 
@@ -131,7 +131,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with component with arguments`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test7")
         }
 
@@ -150,7 +150,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with for loop`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test8")
         }
 
@@ -180,7 +180,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with if`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test9")
         }
 
@@ -226,7 +226,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout using lazy property`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test10")
         }
 
@@ -257,7 +257,7 @@ class SiluetTest {
 
     @Test
     fun `rendering layout with list pagination`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test11")
         }
 
@@ -329,7 +329,7 @@ class SiluetTest {
 
     @Test
     fun `layout rendering with paginationSource pagination`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test11")
         }
 
@@ -417,7 +417,7 @@ class SiluetTest {
 
     @Test
     fun `layout rendering with translation`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.forLanguageTag("pl") }.theme {
             assetLoader = ResourceSiluetAssetLoader("test12")
         }
 
@@ -450,7 +450,7 @@ class SiluetTest {
 
     @Test
     fun `layout rendering with date`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.forLanguageTag("pl") }.theme {
             assetLoader = ResourceSiluetAssetLoader("test13")
         }
 
@@ -476,7 +476,7 @@ class SiluetTest {
 
     @Test
     fun `layout rendering with wrong date`() {
-        val theme = Siluet{}.theme {
+        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
             assetLoader = ResourceSiluetAssetLoader("test13")
         }
 
@@ -499,6 +499,7 @@ class SiluetTest {
     @Test
     fun `custom filter returning safe html renders unescaped`() {
         val theme = Siluet {
+            defaultLocale = Locale.ENGLISH
             filter("icon") { value, _, _, _ -> "<svg class=\"icon\">$value</svg>".asSafeHTML() }
             filter("plain") { value, _, _, _ -> "<svg class=\"icon\">$value</svg>" }
         }.theme {

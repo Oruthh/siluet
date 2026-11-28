@@ -4,6 +4,7 @@ import dev.siluet.Siluet
 import dev.siluet.support.CountingSiluetAssetLoader
 import dev.siluet.support.InMemorySiluetAssetLoader
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -22,6 +23,7 @@ class SiluetThemeIdleEvictionTest {
     private val time = TestTimeSource()
 
     private fun engine(idleAfter: Duration = 30.minutes) = Siluet {
+        defaultLocale = Locale.ENGLISH
         timeSource = time
         cache { evictIdleThemesAfter = idleAfter }
     }

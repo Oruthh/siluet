@@ -2,6 +2,7 @@ package dev.siluet
 
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 
 /**
@@ -16,7 +17,7 @@ class SiluetComponentScopeReportingTest {
 
     @Test
     fun `section variable is visible in a component only when passed`() {
-        val siluet = Siluet { }
+        val siluet = Siluet { defaultLocale = Locale.ENGLISH }
 
         assertEquals(
             "<main><section>[-] [Summer sale]</section></main>",
