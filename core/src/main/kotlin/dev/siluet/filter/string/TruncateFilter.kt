@@ -2,6 +2,7 @@ package dev.siluet.filter.string
 
 import dev.siluet.filter.Filter
 import dev.siluet.render.RenderContext
+import java.text.BreakIterator
 
 internal class TruncateFilter : Filter {
     override fun apply(value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext): Any {
@@ -25,6 +26,18 @@ internal class TruncateFilter : Filter {
             )
         }
 
-        return value.take(length)
+        val breakIterator = BreakIterator.getCharacterInstance(renderContext.locale)
+        breakIterator.setText(value)
+
+        var n = 0
+        repeat(length) {
+            val next = breakIterator.next()
+            if(next == BreakIterator.DONE) {
+                return value
+            }
+            n = next
+        }
+
+        return value.substring(0, n)
     }
 }

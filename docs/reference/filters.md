@@ -8,8 +8,10 @@ Siluet comes with a set of default filters out of the box to handle common data 
 
 ## String Formatting
 
+The text filters follow the rules of the render locale. In Turkish and Azerbaijani, for example, `i` and `I` pair with the dotted `İ` and the dotless `ı`, so <span v-pre>`{{ "istanbul" | uppercase }}`</span> renders `İSTANBUL` for `tr` and `ISTANBUL` for `en`. For most languages the result is the same in every locale.
+
 ### `lowercase`
-Converts all characters in the string to lowercase.
+Converts all characters in the string to lowercase, using the casing rules of the render locale.
 ```html
 <!-- If status is "ACTIVE" -->
 <span class="badge">{{ status | lowercase }}</span>
@@ -17,7 +19,7 @@ Converts all characters in the string to lowercase.
 ```
 
 ### `uppercase`
-Converts all characters in the string to uppercase.
+Converts all characters in the string to uppercase, using the casing rules of the render locale.
 ```html
 <!-- If alert is "warning" -->
 <strong>{{ alert | uppercase }}</strong>
@@ -25,7 +27,7 @@ Converts all characters in the string to uppercase.
 ```
 
 ### `capitalize`
-Capitalizes the first letter of the string, leaving the rest unchanged.
+Capitalizes the first letter of the string, leaving the rest unchanged. The letter gets its title case form for the render locale, which differs from the uppercase form for a few characters such as the digraph `ǆ` (`ǅungla`, not `Ǆungla`).
 ```html
 <!-- If name is "jane" -->
 <p>User: {{ name | capitalize }}</p>
@@ -39,6 +41,8 @@ Truncates a string to a specified length. This is useful for product description
 <p>{{ description | truncate(20) }}...</p>
 <!-- Renders: <p>This is a very long ...</p> -->
 ```
+
+The length counts characters as the reader sees them, not code units, so `truncate` never cuts an emoji or a letter in half. An emoji sequence such as 👩‍💻 or a flag such as 🇵🇱 counts as one character, and so does a letter with its accents or vowel signs written as separate marks (`é`, Vietnamese `ệ`, Hindi `कि`).
 
 ---
 
