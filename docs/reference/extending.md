@@ -202,8 +202,18 @@ class DatabaseAssetLoader(private val themes: ThemeRepository, private val theme
 | `loadSectionsGroup` | JSON section group, e.g. `footer` |
 | `loadLayout`, `loadSection`, `loadComponent` | HTML views |
 | `loadLocale` | JSON translations for exactly one `Locale`, by language tag (`pt-BR`, `pt`); return `null` instead of falling back, the theme walks the [fallback chain](/reference/i18n#fallback-chain) itself |
+| `availableLocales` | Optional. The locales the loader has files for, shown by `theme.availableLocales()`; the default empty set means unknown |
 
 The `sourceName` appears in error messages and must be unique per asset. See [Source Names](/reference/errors#source-names).
+
+Override `availableLocales` when your storage can list the locales cheaply, e.g. with one query:
+
+```kotlin
+override fun availableLocales(): Set<Locale> =
+    themes.listNames(themeId, "locales").map(Locale::forLanguageTag).toSet()
+```
+
+The theme then lists them in `theme.availableLocales()` and asks `loadLocale` only for locales on the list. Every listed locale must have a file. See [Available Locales](/reference/i18n#available-locales).
 
 Give each theme its own loader instance and pass it in `siluet.theme { }`:
 

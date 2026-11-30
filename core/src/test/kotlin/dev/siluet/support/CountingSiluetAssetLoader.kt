@@ -17,6 +17,7 @@ class CountingSiluetAssetLoader(
     private val delegate: SiluetAssetLoader,
 ) : SiluetAssetLoader {
     private val counters = ConcurrentHashMap<String, AtomicInteger>()
+    private val availableLocalesCounter = AtomicInteger()
 
     override fun loadTemplate(name: String): SiluetAsset? = count("templates/$name") { delegate.loadTemplate(name) }
 
@@ -30,6 +31,11 @@ class CountingSiluetAssetLoader(
 
     override fun loadLocale(locale: Locale): SiluetAsset? = count("locales/${locale.toLanguageTag()}") { delegate.loadLocale(locale) }
 
+    override fun availableLocales(): Set<Locale> {
+        availableLocalesCounter.incrementAndGet()
+        return delegate.availableLocales()
+    }
+
     /** Number of calls for the given key (`0` if never requested). */
     fun callsFor(key: String): Int = counters[key]?.get() ?: 0
 
@@ -40,7 +46,13 @@ class CountingSiluetAssetLoader(
     fun totalCallsFor(typePrefix: String): Int =
         counters.filterKeys { it.startsWith(typePrefix) }.values.sumOf { it.get() }
 
-    fun reset() = counters.clear()
+    /** Number of [availableLocales] calls; not part of [snapshot]. */
+    fun availableLocalesCalls(): Int = availableLocalesCounter.get()
+
+    fun reset() {
+        counters.clear()
+        availableLocalesCounter.set(0)
+    }
 
     private inline fun count(key: String, load: () -> SiluetAsset?): SiluetAsset? {
         counters.computeIfAbsent(key) { AtomicInteger() }.incrementAndGet()

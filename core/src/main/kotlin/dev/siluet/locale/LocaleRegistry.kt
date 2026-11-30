@@ -25,6 +25,9 @@ internal class LocaleRegistry(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Locale, Chain>) = size > MAX_CHAINS
     }
 
+    @Volatile
+    private var available: Set<Locale>? = null
+
     fun getTranslation(locale: Locale, translationId: String): String {
         for(foundLocale in resolveChain(locale).found){
             file(foundLocale)[translationId]?.let {
@@ -34,6 +37,10 @@ internal class LocaleRegistry(
         return if (strictMode) throw MissingTranslationException(translationId, locale) else translationId
     }
 
+    fun availableLocales(): Set<Locale> {
+        return available ?: assetLoader.availableLocales().toSet().also { available = it }
+    }
+
     fun invalidate(locale: Locale) {
         synchronized(chains) {
             chains.values.removeIf {
@@ -41,12 +48,14 @@ internal class LocaleRegistry(
             }
         }
         cache.invalidate(CacheKey.LocaleFile(locale))
+        available = null
     }
 
     fun clear() {
         synchronized(chains) {
             chains.clear()
         }
+        available = null
     }
 
     private fun resolveChain(locale: Locale): Chain {
@@ -57,13 +66,13 @@ internal class LocaleRegistry(
         }
 
         val candidates = candidates(locale)
-
-        val found = candidates.filter { candidate ->
-            cache.get(CacheKey.LocaleFile(candidate)) != null ||
-                    assetLoader.loadLocale(candidate)?.also { asset ->
-                        cache.put(CacheKey.LocaleFile(candidate), LocaleParser.parse(asset.content, asset.sourceName))
-                    } != null
+        val available = availableLocales()
+        val found = if (available.isEmpty()) {
+            probe(candidates)
+        } else {
+            known(candidates, available)
         }
+
         if(found.isEmpty()) {
             throw SiluetLocaleNotFoundException(locale)
         }
@@ -92,6 +101,21 @@ internal class LocaleRegistry(
                 ?: throw SiluetLocaleNotFoundException(locale)
             LocaleParser.parse(asset.content, asset.sourceName)
         }
+    }
+
+    private fun probe(candidates: List<Locale>): List<Locale> {
+       return candidates.filter { candidate ->
+            cache.get(CacheKey.LocaleFile(candidate)) != null ||
+                    assetLoader.loadLocale(candidate)?.also { asset ->
+                        cache.put(CacheKey.LocaleFile(candidate), LocaleParser.parse(asset.content, asset.sourceName))
+                    } != null
+        }
+    }
+
+    private fun known(candidates: List<Locale>, available: Set<Locale>): List<Locale>{
+        return candidates
+            .filter { it in available }
+            .onEach { file(it) }
     }
 
     private companion object {

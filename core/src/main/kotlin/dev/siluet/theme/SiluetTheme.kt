@@ -116,7 +116,8 @@ class SiluetTheme internal constructor(
      * Removes everything this theme has cached, so the next render loads and compiles every asset again.
      *
      * Only this theme is affected. Use it after many assets of the theme have changed; for a single asset
-     * prefer [invalidate]. The counters in [cacheStats] are kept.
+     * prefer [invalidate]. The list of [availableLocales] is read from the loader again. The counters in
+     * [cacheStats] are kept.
      */
     fun clearCache() {
         cache.invalidateAll()
@@ -130,7 +131,8 @@ class SiluetTheme internal constructor(
      * Only this theme is affected; other themes keep their cached copy. Invalidating an asset that is not cached
      * does nothing. For [SiluetAssetType.LOCALE] the [name] is the language tag of one locale file (e.g. `"pt"`):
      * that file is reloaded on next use, and every locale whose fallback chain includes it (e.g. `pt-BR`) picks up
-     * the change. A newly added locale file is found after invalidating its tag or after [clearCache].
+     * the change. A newly added locale file is found after invalidating its tag or after [clearCache]. Invalidating
+     * a locale also reads the list of [availableLocales] from the loader again.
      *
      * ### Example:
      * ```kotlin
@@ -160,5 +162,24 @@ class SiluetTheme internal constructor(
      */
     fun cacheStats(): SiluetCacheStats {
         return cache.stats()
+    }
+
+    /**
+     * Returns the locales this theme has translation files for, as reported by its asset loader, e.g. to build
+     * a language switcher, `hreflang` links or to match an `Accept-Language` header.
+     *
+     * The set is read from [dev.siluet.loader.SiluetAssetLoader.availableLocales] on first use and kept until
+     * [invalidate] with [SiluetAssetType.LOCALE] or [clearCache]. An empty set means the loader cannot list its
+     * locales; translations still work, the theme only can't tell which locales exist.
+     *
+     * ### Example:
+     * ```kotlin
+     * val languages = theme.availableLocales().map { it.toLanguageTag() }.sorted() // [en, pl, pt-BR]
+     * ```
+     *
+     * @return The locales of this theme, or an empty set if the loader doesn't know them.
+     */
+    fun availableLocales(): Set<Locale> {
+        return translations.availableLocales()
     }
 }

@@ -120,7 +120,7 @@ theme.clearCache()
 | `SECTIONS_GROUP` | `sections/groups/<name>.json` | `footer` |
 | `LOCALE` | `locales/<language tag>.json` | `pt-BR` |
 
-Only the given theme is affected; other themes keep their cached copies. A section and a component with the same name are separate entries, so invalidating one does not touch the other. For `LOCALE`, the name is the language tag of one locale file. Every locale whose [fallback chain](/reference/i18n#fallback-chain) includes that file picks up the change: invalidating `pt` also refreshes renders in `pt-BR`, while invalidating `pt-BR` leaves `pt` cached.
+Only the given theme is affected; other themes keep their cached copies. A section and a component with the same name are separate entries, so invalidating one does not touch the other. For `LOCALE`, the name is the language tag of one locale file. Every locale whose [fallback chain](/reference/i18n#fallback-chain) includes that file picks up the change: invalidating `pt` also refreshes renders in `pt-BR`, while invalidating `pt-BR` leaves `pt` cached. Invalidating a locale and `clearCache()` also read the theme's [available locales](/reference/i18n#available-locales) from the loader again, so a newly added locale file is listed and used.
 
 ## Cache Statistics
 

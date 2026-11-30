@@ -98,4 +98,23 @@ interface SiluetAssetLoader {
      * @return The locale asset with its JSON translations, or `null` if no file exists for exactly this locale.
      */
     fun loadLocale(locale: Locale): SiluetAsset?
+
+    /**
+     * Returns the locales this loader has translation files for, e.g. `[en, pt, pt-BR]`.
+     *
+     * The theme asks for the set once and keeps it until [dev.siluet.theme.SiluetTheme.invalidate] with
+     * [SiluetAssetType.LOCALE] or [dev.siluet.theme.SiluetTheme.clearCache]. It exposes the set as
+     * [dev.siluet.theme.SiluetTheme.availableLocales] and builds the fallback chain from it: [loadLocale] is called
+     * only for the listed locales, and files of locales outside the set are never loaded.
+     *
+     * Return an empty set when the locales cannot be listed. The theme then calls [loadLocale] for every locale
+     * of the fallback chain and skips the ones that return `null`. This is the default, so loaders written before
+     * this method existed keep working.
+     *
+     * Every listed locale must have a file: a listed locale for which [loadLocale] returns `null` fails the render
+     * with [dev.siluet.exception.SiluetLocaleNotFoundException].
+     *
+     * @return The locales with a translation file, or an empty set if they are unknown.
+     */
+    fun availableLocales(): Set<Locale> = emptySet()
 }

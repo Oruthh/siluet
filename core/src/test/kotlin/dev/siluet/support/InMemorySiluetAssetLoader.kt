@@ -12,8 +12,13 @@ import java.util.concurrent.ConcurrentHashMap
  * and can be replaced between renders, e.g. to check that a fixed asset is picked up after a failed compilation.
  * The reported source name is `"memory:<key>"`, so tests can verify that Siluet uses the loader's source name
  * instead of building a file path itself.
+ *
+ * [availableLocales] is returned as is on every call, so a test can pass a mutable set and change it between renders.
  */
-class InMemorySiluetAssetLoader(assets: Map<String, String> = emptyMap()) : SiluetAssetLoader {
+class InMemorySiluetAssetLoader(
+    assets: Map<String, String> = emptyMap(),
+    private val availableLocales: Set<Locale> = emptySet(),
+) : SiluetAssetLoader {
     private val assets = ConcurrentHashMap(assets)
 
     operator fun set(key: String, content: String) {
@@ -26,6 +31,7 @@ class InMemorySiluetAssetLoader(assets: Map<String, String> = emptyMap()) : Silu
     override fun loadSection(name: String) = load("sections/$name.html")
     override fun loadComponent(name: String) = load("components/$name.html")
     override fun loadLocale(locale: Locale) = load("locales/${locale.toLanguageTag()}.json")
+    override fun availableLocales(): Set<Locale> = availableLocales
 
     private fun load(key: String): SiluetAsset? =
         assets[key]?.let { SiluetAsset(sourceName = "memory:$key", content = it) }

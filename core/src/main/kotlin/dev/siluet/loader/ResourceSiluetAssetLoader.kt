@@ -1,5 +1,11 @@
 package dev.siluet.loader
 
+import java.net.URI
+import java.nio.file.FileSystem
+import java.nio.file.FileSystemAlreadyExistsException
+import java.nio.file.FileSystems
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.Locale
 
 /**
@@ -21,11 +27,24 @@ import java.util.Locale
  *
  * The [SiluetAsset.sourceName] of every asset is its absolute classpath path, including the [prefix].
  *
+ * ### Available locales
+ * [availableLocales] lists the `locales/` directory under the [prefix], both on disk (e.g. when running from
+ * an IDE or tests) and inside a JAR. Some builds don't let the directory be listed, e.g. JARs packed without
+ * directory entries or a GraalVM native image. There the set is empty and the theme looks up each locale file
+ * by trying to load it. Pass [locales] to list the locales yourself in such builds:
+ * ```kotlin
+ * val loader = ResourceSiluetAssetLoader("theme", locales = setOf(Locale.ENGLISH, Locale.forLanguageTag("pl")))
+ * ```
+ *
  * @param prefix Root directory path prepended to all asset paths (e.g., `"theme"` or `"templates/v1"`).
  *               Defaults to an empty string (root of classpath).
+ * @param locales The locales of the theme, returned by [availableLocales] instead of listing the `locales/`
+ *                directory. Every locale must have a file. Defaults to an empty set, which means the directory
+ *                is listed.
  */
 class ResourceSiluetAssetLoader(
     private val prefix: String = "",
+    private val locales: Set<Locale> = emptySet(),
 ) : SiluetAssetLoader {
     /**
      * Loads a page orchestration configuration from `templates/<name>.json`.
@@ -92,27 +111,82 @@ class ResourceSiluetAssetLoader(
     }
 
     /**
+     * Returns the configured [locales], or, when none were given, the locales of the `.json` files
+     * in the `locales/` directory under the [prefix].
+     *
+     * Only files named by a language tag in its standard form count: `pt-BR.json` is listed as `pt-BR`,
+     * while `PT-br.json`, `_draft.json` or `notes.txt` are skipped. Returns an empty set when the directory
+     * does not exist or cannot be listed in this build (see [ResourceSiluetAssetLoader]).
+     *
+     * The directory is listed on every call; the theme keeps the result until its cache is cleared.
+     *
+     * @return The locales of the theme, or an empty set if they are unknown.
+     */
+    override fun availableLocales(): Set<Locale> {
+        if(locales.isNotEmpty()) {
+            return locales
+        }
+
+        val url = javaClass.getResource(resourcePath("locales"))
+            ?: return emptySet()
+        return try {
+            when(url.protocol) {
+                "file" -> listLocales(Path.of(url.toURI()))
+                "jar" -> withJarFileSystem(url.toURI()) { fs ->
+                    listLocales(fs.provider().getPath(url.toURI()))
+                }
+                else -> emptySet()
+            }
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    /**
      * Reads a resource from the classpath by its relative [path], normalized with the configured [prefix].
      *
      * @param path The relative resource path (e.g., `"templates/index.json"`).
      * @return The UTF-8 decoded content with its classpath path as source name, or `null` if the resource cannot be found on the classpath.
      */
     private fun load(path: String): SiluetAsset? {
-        val normalized = if(prefix.isEmpty()) {
-            path
-        } else {
-            "$prefix/$path"
-        }
-        val resourcePath = if (normalized.startsWith("/")) {
-            normalized
-        } else {
-            "/$normalized"
-        }
+        val resourcePath = resourcePath(path)
         return javaClass.getResourceAsStream(resourcePath)
             ?.bufferedReader()
             ?.use { SiluetAsset(
                 sourceName = resourcePath,
                 content = it.readText()
             ) }
+    }
+
+    private fun listLocales(directory: Path): Set<Locale> {
+        return Files.list(directory).use { files ->
+            files.map {  it.fileName.toString()  }
+                .filter { it.endsWith(".json") }
+                .map { it.removeSuffix(".json") }
+                .filter { tag -> Locale.forLanguageTag(tag).toLanguageTag() == tag }
+                .map { Locale.forLanguageTag(it) }
+                .toList()
+                .toSet()
+        }
+    }
+
+    private fun <T> withJarFileSystem(uri: URI, block: (FileSystem) -> T): T {
+        val (fs, created) = try {
+            FileSystems.newFileSystem(uri, emptyMap<String, Any>()) to true
+        } catch (_: FileSystemAlreadyExistsException) {
+            FileSystems.getFileSystem(uri) to false
+        }
+        try{
+            return block(fs)
+        } finally {
+            if (created) {
+                fs.close()
+            }
+        }
+    }
+
+    private fun resourcePath(path: String): String {
+        val normalized = if (prefix.isEmpty()) path else "$prefix/$path"
+        return if (normalized.startsWith("/")) normalized else "/$normalized"
     }
 }
