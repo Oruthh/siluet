@@ -9,6 +9,7 @@ import dev.siluet.parser.BinaryOpNode
 import dev.siluet.parser.BinaryOperator
 import dev.siluet.parser.ExpressionNode
 import dev.siluet.parser.FilterCallNode
+import dev.siluet.parser.GlobalVariableNode
 import dev.siluet.parser.LiteralNode
 import dev.siluet.parser.PropertyAccessNode
 import dev.siluet.parser.UnaryOpNode
@@ -24,6 +25,7 @@ internal class ExpressionEvaluator(
     fun evaluate(node: ExpressionNode): Any? {
         return when (node) {
             is LiteralNode -> node.value
+            is GlobalVariableNode -> evaluateGlobalVariable(node)
             is VariableNode -> evaluateVariable(node)
             is PropertyAccessNode -> evaluatePropertyAccess(node)
             is BinaryOpNode -> evaluateBinary(node)
@@ -31,8 +33,33 @@ internal class ExpressionEvaluator(
         }
     }
 
+    private fun evaluateGlobalVariable(node: GlobalVariableNode): Any? {
+        val lookupResult = withPropertyErrorLocation(node) {
+            context.resolveGlobalVariable(node.name)
+        }
+
+        return when (lookupResult) {
+            is PropertyLookup.Found -> {
+                lookupResult.value
+            }
+            PropertyLookup.Missing -> {
+                if(strictMode) {
+                    throw RenderException(
+                        "Undefined global object '$${node.name}'",
+                        sourceLocation = node.sourceLocation
+                    )
+                } else {
+                    null
+                }
+            }
+        }
+    }
+
     private fun evaluateVariable(node: VariableNode): Any? {
-        val lookupResult = withPropertyErrorLocation(node) { context.resolveVariable(node.name) }
+        val lookupResult = withPropertyErrorLocation(node) {
+            context.resolveVariable(node.name)
+        }
+
         return when (lookupResult) {
             is PropertyLookup.Found -> {
                 lookupResult.value

@@ -12,6 +12,7 @@ internal enum class TokenType {
     PIPE,
 
     IDENTIFIER,
+    GLOBAL_IDENTIFIER,
     STRING_LITERAL,
     NUMBER_LITERAL,
     BOOLEAN_LITERAL,

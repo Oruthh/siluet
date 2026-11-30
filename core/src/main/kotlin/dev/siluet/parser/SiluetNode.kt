@@ -71,6 +71,11 @@ internal data class LiteralNode(
     override val sourceLocation: SourceLocation,
 ) : ExpressionNode
 
+internal data class GlobalVariableNode(
+    val name: String,
+    override val sourceLocation: SourceLocation,
+) : ExpressionNode
+
 internal data class VariableNode(
     val name: String,
     override val sourceLocation: SourceLocation,
@@ -120,6 +125,7 @@ internal enum class UnaryOperator {
 
 internal val ExpressionNode.accessPath: String?
     get() = when(this){
+        is GlobalVariableNode -> "$$name"
         is VariableNode -> name
         is PropertyAccessNode -> receiver.accessPath?.let { "$it.${propertyName}" }
         else -> null

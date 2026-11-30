@@ -10,6 +10,9 @@ import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.SectionViewNotFoundException
 import dev.siluet.exception.internal.SectionsGroupLoadingException
 import dev.siluet.filter.Filter
+import dev.siluet.global.GlobalObjects
+import dev.siluet.global.LocalizationInfo
+import dev.siluet.global.toLocaleInfo
 import dev.siluet.html.HTMLEscape
 import dev.siluet.loader.SiluetSectionsGroupLoader
 import dev.siluet.loader.SiluetViewsLoader
@@ -41,9 +44,18 @@ internal class SiluetRenderer(
     fun render(nodes: List<SiluetNode>, model: Any?, template: Template, theme: SiluetTheme, contextBuilder: RenderContext.Builder.() -> Unit = {}): String {
         val renderContext = RenderContext.Builder().apply (contextBuilder).build(theme.translations, theme.translations.defaultLocale)
 
+        val globals = GlobalObjects(
+            localization = LocalizationInfo(
+                locale = renderContext.locale.toLocaleInfo(),
+                defaultLocale = theme.translations.defaultLocale.toLocaleInfo(),
+                availableLocales = theme::availableLocales,
+            )
+        )
+
         val buffer = StringBuilder()
         val evaluationContext = EvaluationContext(
             root = model,
+            globals = globals,
             accessor = accessor,
             filters = filters,
             directives = directives,
@@ -179,6 +191,7 @@ internal class SiluetRenderer(
 
                 val componentEvaluationContext = EvaluationContext(
                     root = properties,
+                    globals = session.evaluationContext.globals,
                     accessor = accessor,
                     filters = filters,
                     directives = directives,

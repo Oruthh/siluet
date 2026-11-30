@@ -6,6 +6,7 @@ import dev.siluet.blueprint.property.TranslationPropertyValue
 import dev.siluet.directive.Directive
 import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.filter.Filter
+import dev.siluet.global.GlobalObjects
 import dev.siluet.locale.LocaleRegistry
 import dev.siluet.reflect.PropertyAccessor
 import dev.siluet.reflect.PropertyLookup
@@ -13,6 +14,7 @@ import java.util.Locale
 
 internal class EvaluationContext(
     val root: Any?,
+    val globals: GlobalObjects,
     private val accessor: PropertyAccessor,
     val filters: Map<String, Filter> = emptyMap(),
     val directives: Map<String, Directive> = emptyMap(),
@@ -34,6 +36,10 @@ internal class EvaluationContext(
         val currentScope = scopeStack.lastOrNull()
             ?: throw IllegalStateException("No active local scope available.")
         currentScope[name] = value
+    }
+
+    fun resolveGlobalVariable(name: String): PropertyLookup {
+        return resolveProperty(globals, name)
     }
 
     fun resolveVariable(name: String): PropertyLookup {

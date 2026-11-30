@@ -504,6 +504,10 @@ internal class SiluetParser(
                 token.value,
                 sourceLocation = token.sourceLocation
             )
+            match(TokenType.GLOBAL_IDENTIFIER) -> GlobalVariableNode(
+                name = token.value,
+                sourceLocation = token.sourceLocation
+            )
             match(TokenType.IDENTIFIER) -> VariableNode(
                 name = token.value,
                 sourceLocation = token.sourceLocation
@@ -577,6 +581,7 @@ internal class SiluetParser(
     private fun describe(token: Token): String = when (token.type) {
         TokenType.EOF -> "end of file"
         TokenType.TEXT -> "text '${token.value.trim().take(20)}'"
+        TokenType.GLOBAL_IDENTIFIER -> "'$${token.value}'"
         else -> "'${token.value}'"
     }
 

@@ -31,6 +31,20 @@ Every printed value is **HTML-escaped**: `<`, `>`, `&`, `"` and `'` are rendered
 
 A `null` value prints nothing. To show a fallback instead, use the [`default`](/reference/filters#default) filter.
 
+### Global Objects
+
+Names that start with `$` are **global objects**: values provided by Siluet itself rather than by your model. They are available in layouts, sections and components without being passed, and they never collide with your data, because a model key cannot start with `$`.
+
+| Global object | Description |
+| :--- | :--- |
+| `$localization` | The render locale, the theme's default locale and its available locales; see [Locale Information in Templates](/reference/i18n#locale-information-in-templates) |
+
+```html
+<html lang="{{ $localization.locale.tag }}" dir="{{ $localization.locale.direction }}">
+```
+
+Global objects work everywhere an expression does: in <span v-pre>`{{ }}`</span>, in directive arguments such as `@if($localization.locale.direction == "rtl")` and as filter input. They are read-only: a `$` name cannot be a loop variable or an argument name. In [strict mode](/guide/getting-started#strict-mode) an unknown name fails with `Undefined global object '$localisation'`; without it, it prints nothing. A `$` outside an expression, or inside a string such as `"costs $5"`, is plain text.
+
 ### Filters
 
 Filters transform a value before it is printed. Apply them with `|` and chain as many as you need. Arguments go in parentheses:

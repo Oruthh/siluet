@@ -486,6 +486,9 @@ internal class SiluetLexer(
             '"', '\'' -> {
                 scanStringLiteral(c, tokenLine, tokenColumn, tokens)
             }
+            '$' -> {
+                scanGlobalIdentifier(tokenLine, tokenColumn, tokens)
+            }
             else -> {
                 when {
                     c.isDigit() -> {
@@ -726,6 +729,36 @@ internal class SiluetLexer(
         tokens.add(
             Token(
                 type = TokenType.NUMBER_LITERAL,
+                value = buffer.toString(),
+                sourceLocation = SourceLocation(
+                    filePath = filePath,
+                    line = tokenLine,
+                    column = tokenColumn
+                )
+            )
+        )
+    }
+
+    private fun scanGlobalIdentifier(tokenLine: Int, tokenColumn: Int, tokens: MutableList<Token>){
+        if(!peek().isLetter()) {
+            throw LexerException(
+                "Expected a global object name after '$', e.g. '\$localization'",
+                sourceLocation = SourceLocation(
+                    filePath = filePath,
+                    line = tokenLine,
+                    column = tokenColumn
+                )
+            )
+        }
+
+        val buffer = StringBuilder()
+        while(!isAtEnd() && (peek().isLetterOrDigit() || peek() == '_')) {
+            buffer.append(advance())
+        }
+
+        tokens.add(
+            Token(
+                type = TokenType.GLOBAL_IDENTIFIER,
                 value = buffer.toString(),
                 sourceLocation = SourceLocation(
                     filePath = filePath,
