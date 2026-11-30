@@ -14,9 +14,13 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
 internal object PropertyValueCompiler {
-    fun compile(value: JsonPrimitive): PropertyValue<*> {
+    fun compile(value: JsonPrimitive, propName: String, sourceName: String): PropertyValue<*> {
         if(value.isString && value.content.startsWith("t:")) {
-            return TranslationPropertyValue(value = value.content.substring(2))
+            return TranslationPropertyValue(
+                value = value.content.substring(2),
+                propertyName = propName,
+                sourceName = sourceName,
+            )
         } else {
             value.intOrNull?.let {
                 return IntPropertyValue(value = it)

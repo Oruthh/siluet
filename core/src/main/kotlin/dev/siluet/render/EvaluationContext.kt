@@ -4,6 +4,7 @@ import dev.siluet.blueprint.Template
 import dev.siluet.blueprint.property.PropertyValue
 import dev.siluet.blueprint.property.TranslationPropertyValue
 import dev.siluet.directive.Directive
+import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.filter.Filter
 import dev.siluet.locale.LocaleRegistry
 import dev.siluet.reflect.PropertyAccessor
@@ -54,7 +55,16 @@ internal class EvaluationContext(
 
         return when (val value = lookup.value){
             is TranslationPropertyValue -> {
-                PropertyLookup.Found(localeRegistry.getTranslation(locale, value.value))
+                try{
+                    PropertyLookup.Found(localeRegistry.getTranslation(locale, value.value))
+                } catch (e: MissingTranslationException) {
+                    throw MissingTranslationException(
+                        key = e.key,
+                        locale = e.locale,
+                        searched = e.searched,
+                        origin = "in property '${value.propertyName}' of ${value.sourceName}"
+                    )
+                }
             }
             is PropertyValue<*> -> PropertyLookup.Found(value.value)
             else -> lookup

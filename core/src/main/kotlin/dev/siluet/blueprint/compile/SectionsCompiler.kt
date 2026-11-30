@@ -9,7 +9,8 @@ import kotlin.collections.map
 internal object SectionsCompiler {
     fun compile(
         sections: Map<String, SectionDefinition>,
-        order: List<String>
+        order: List<String>,
+        sourceName: String
     ): List<Section> {
         val orderedSectionsDefinitions = orderResolver(sections, order, "sectionsOrder")
 
@@ -20,7 +21,7 @@ internal object SectionsCompiler {
                 Block(
                     name = blockDef.name,
                     properties = blockDef.properties.map { (propName, propValue) ->
-                        propName to PropertyValueCompiler.compile(propValue)
+                        propName to PropertyValueCompiler.compile(propValue, propName, sourceName)
                     }.toMap()
                 )
             }
@@ -28,7 +29,7 @@ internal object SectionsCompiler {
             Section(
                 name = sectionDef.name,
                 properties = sectionDef.properties.map { (propName, propValue) ->
-                    propName to PropertyValueCompiler.compile(propValue)
+                    propName to PropertyValueCompiler.compile(propValue, propName, sourceName)
                 }.toMap(),
                 blocks = blocks
             )

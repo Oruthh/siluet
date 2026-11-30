@@ -160,6 +160,8 @@ Siluet features deep integration with the localization engine. If a property val
 
 In your `heroBanner.html` template, the `heading` variable will contain the fully translated string, not the raw `"t:..."` value!
 
+The key is looked up along the [fallback chain](/reference/i18n#fallback-chain) like any translation. In [strict mode](/reference/i18n#missing-keys-in-strict-mode), a key that no locale file defines fails the render with an error that names the property and this JSON file.
+
 ## 5. Complete Template Example
 
 Putting it all together, here is what a full, production-ready template configuration might look like:

@@ -35,7 +35,7 @@ class SectionsCompilerTest {
         )
 
     private fun compile(sections: Map<String, SectionDefinition>, order: List<String> = emptyList()): List<Section> =
-        SectionsCompiler.compile(sections, order)
+        SectionsCompiler.compile(sections, order, "")
 
     private fun names(sections: List<Section>) = sections.map { it.name }
 

@@ -189,7 +189,7 @@ By default, an expression that points at data that is not there renders as empty
 Undefined variable 'prodcut' at /theme/sections/hero.html:3:12
 Undefined property 'prise' of 'product' at /theme/components/productCard.html:4:22
 Cannot read property 'city' of null 'user.address' at /theme/sections/account.html:7:30
-Filter 't' failed: missing translation 'store.actions.addToCrat' for locale 'en' at /theme/components/productCard.html:9:47
+Filter 't' failed: missing translation 'store.actions.addToCrat' for locale 'en' (searched: en) at /theme/components/productCard.html:9:47
 ```
 
 A variable or property that exists but holds `null` is allowed: it prints nothing and the `default` filter replaces it. Reading a property **of** `null` is an error, so guard optional data with `@if`, which treats `null` as false:
@@ -199,6 +199,8 @@ A variable or property that exists but holds `null` is allowed: it prints nothin
     <p>{{ user.address.city }}</p>
 }
 ```
+
+A translation key is reported only when no locale file of the [fallback chain](/reference/i18n#fallback-chain) defines it, including the default locale's. A key missing only from, say, `pt-BR.json` is taken from `pt.json` or `en.json` without an error. For `t:` properties the message also names the property and the JSON file it comes from; see [Missing Keys in Strict Mode](/reference/i18n#missing-keys-in-strict-mode).
 
 The `default` filter does not hide a variable that does not exist, because that is usually a typo. Components see only the arguments passed to them, so in strict mode every argument a component uses must be passed, e.g. `@component("productCard", item = product, showBadge = false)`.
 

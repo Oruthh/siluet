@@ -72,7 +72,7 @@ class SiluetStrictModeReportingTest {
         val exception = assertFailsWith<SiluetViewException> { theme.renderEnglish("home") }
 
         assertEquals(
-            "Filter 't' failed: missing translation 'nav.hom' for locale 'en' at memory:layouts/main.html:1:19",
+            "Filter 't' failed: missing translation 'nav.hom' for locale 'en' (searched: en) at memory:layouts/main.html:1:19",
             exception.message
         )
     }
@@ -88,7 +88,8 @@ class SiluetStrictModeReportingTest {
         val exception = assertFailsWith<SiluetViewException> { theme.renderEnglish("hero") }
 
         assertEquals(
-            "Missing translation 'nav.hom' for locale 'en' at memory:sections/hero.html:1:27",
+            "Missing translation 'nav.hom' for locale 'en' (searched: en) in property 'title' of memory:templates/hero.json " +
+                "at memory:sections/hero.html:1:27",
             exception.message
         )
     }

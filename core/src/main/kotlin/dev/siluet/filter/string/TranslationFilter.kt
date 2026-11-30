@@ -25,7 +25,7 @@ internal class TranslationFilter: Filter {
             registry.getTranslation(renderContext.locale, value)
         } catch (e: MissingTranslationException) {
             throw IllegalArgumentException(
-                "missing translation '${e.key}' for locale '${e.locale.toLanguageTag()}'"
+                e.message!!.replaceFirstChar { it.lowercase() }
             )
         }
     }

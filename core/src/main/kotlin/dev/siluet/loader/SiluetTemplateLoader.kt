@@ -26,7 +26,7 @@ internal class SiluetTemplateLoader(
 
         val definition = json.decodeFromString<TemplateDefinition>(asset.content)
         val template = try{
-            TemplateCompiler.compile(definition)
+            TemplateCompiler.compile(definition, asset.sourceName)
         } catch (e: SectionsCompilationException) {
             throw TemplateLoadingException(e.message!!, asset.sourceName)
         }

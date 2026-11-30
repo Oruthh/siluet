@@ -29,12 +29,14 @@ internal class LocaleRegistry(
     private var available: Set<Locale>? = null
 
     fun getTranslation(locale: Locale, translationId: String): String {
-        for(foundLocale in resolveChain(locale).found){
+        val found = resolveChain(locale).found
+
+        for(foundLocale in found){
             file(foundLocale)[translationId]?.let {
                 return it
             }
         }
-        return if (strictMode) throw MissingTranslationException(translationId, locale) else translationId
+        return if (strictMode) throw MissingTranslationException(translationId, locale, found) else translationId
     }
 
     fun availableLocales(): Set<Locale> {
