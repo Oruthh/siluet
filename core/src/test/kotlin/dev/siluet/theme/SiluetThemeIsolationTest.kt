@@ -60,7 +60,7 @@ class SiluetThemeIsolationTest {
                 "templates/home.json" to """
                     {
                       "layout": "main",
-                      "sections": { "hero": { "name": "hero", "properties": { "title": "t:greeting" } } },
+                      "sections": { "hero": { "name": "hero", "properties": { "title": { "${'$'}t": "greeting" } } } },
                       "sectionsOrder": ["hero"]
                     }
                 """.trimIndent(),

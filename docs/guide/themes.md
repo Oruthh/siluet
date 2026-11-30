@@ -32,7 +32,7 @@ val html = theme.render("home", model) {
 }
 ```
 
-Themes are isolated from each other: a theme never sees another theme's templates or views, and the `t` filter and `t:` properties always use the translations of the theme that renders. Two themes can therefore have a section with the same name, or the same translation key with different texts.
+Themes are isolated from each other: a theme never sees another theme's templates or views, and the `t` filter and translated values in JSON blueprints always use the translations of the theme that renders. Two themes can therefore have a section with the same name, or the same translation key with different texts.
 
 ::: tip Create once, reuse
 The engine and its themes are thread-safe. Create them once (e.g., at application startup) and share them across requests. Every call to `siluet.theme { }` creates a **new** theme with an empty cache, so calling it for every request would parse every view again.

@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
  *
  * Resources: `test18/`
  * - `layouts/main.html`: the `t` filter in text, inside an attribute, and a plain translation,
- * - `sections/translations.html`: the `t` filter in a section and a `t:` property printed via `{{ }}`,
- * - `components/card.html`: a `t:` property passed as a component argument and the `t` filter in a component,
+ * - `sections/translations.html`: the `t` filter in a section and a translated (`$t`) property printed via `{{ }}`,
+ * - `components/card.html`: a translated (`$t`) property passed as a component argument and the `t` filter in a component,
  * - `locales/en.json`: values containing `<script>`, quotes, `&` and `'`.
  */
 class SiluetTranslationEscapingTest {

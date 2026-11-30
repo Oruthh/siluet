@@ -34,7 +34,7 @@ data class ConcurrencyTestStore(
  * output as a single-threaded reference render.
  *
  * Resources: `test16/` — 3 templates (2 layouts), a sections group, nested components,
- * blocks with custom ordering, `t:` properties and two locales (en, pl).
+ * blocks with custom ordering, translated (`$t`) properties and two locales (en, pl).
  * Note: `sections/banner.html` and `components/banner.html` intentionally share a name,
  * so cache keys that do not include the view type will be detected.
  */

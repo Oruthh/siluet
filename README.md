@@ -36,7 +36,7 @@ Instead of monolithic page templates, Siluet separates **what is on a page** fro
 - **Views in plain HTML.** Inline `<style>` and `<script>`, JSON-LD, `mailto:` links and JSON in `data-*` attributes work as written. Template syntax is only active where it belongs.
 - **Compiled to an AST.** Views are parsed once into a syntax tree, cached and reused across requests. Syntax errors point to the file, line and column.
 - **Safe by default.** Every printed value is HTML-escaped, templates can only read getters, and a security policy blocks reflection, I/O and other dangerous classes.
-- **Built-in localization.** JSON dictionaries per locale, the `t` filter in views and `t:`-prefixed properties in templates.
+- **Built-in localization.** JSON dictionaries per locale, the `t` filter in views and `{ "$t": "…" }` values in templates.
 - **Extensible.** Custom filters, directives and plugins, and asset loaders that read themes from the classpath, a database or any other store.
 - **Many themes, one engine.** Each theme (e.g., one per tenant) has its own files, translations and bounded cache, while filters, directives and settings are shared.
 
@@ -48,7 +48,7 @@ A template lists the sections of a page (`templates/home.json`):
 {
   "layout": "shop",
   "sections": {
-    "hero": { "name": "banner", "properties": { "title": "t:home.hero.title", "color": "#3b5bdb" } },
+    "hero": { "name": "banner", "properties": { "title": { "$t": "home.hero.title" }, "color": "#3b5bdb" } },
     "products": { "name": "featuredProducts" }
   }
 }

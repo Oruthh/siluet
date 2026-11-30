@@ -1,6 +1,7 @@
 package dev.siluet.locale
 
 import dev.siluet.exception.SiluetLocaleException
+import dev.siluet.json.describe
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -15,7 +16,7 @@ internal object LocaleParser {
 
         if(rootElement !is JsonObject) {
             throw SiluetLocaleException(
-                "Locale file must contain a JSON object, but was ${describe(rootElement)}",
+                "Locale file must contain a JSON object, but was ${rootElement.describe()}",
                 sourceName = sourceName,
                 key = null,
             )
@@ -41,7 +42,7 @@ internal object LocaleParser {
             }
             is JsonArray, is JsonNull -> {
                 throw SiluetLocaleException(
-                    "Translation '${currentKey}' must be text or a nested object, but was ${describe(element)}",
+                    "Translation '${currentKey}' must be text or a nested object, but was ${element.describe()}",
                     sourceName = sourceName,
                     key = currentKey,
                 )
@@ -56,17 +57,6 @@ internal object LocaleParser {
                 }
                 target[currentKey] = element.content
             }
-        }
-    }
-
-    private fun describe(element: JsonElement): String = when (element) {
-        JsonNull -> "null"
-        is JsonArray -> "an array"
-        is JsonObject -> "an object"
-        is JsonPrimitive -> when {
-            element.isString -> "a string"
-            element.booleanOrNull != null -> "a boolean"
-            else -> "a number"
         }
     }
 }

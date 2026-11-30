@@ -1,6 +1,8 @@
 package dev.siluet.render
 
 import dev.siluet.blueprint.Template
+import dev.siluet.blueprint.property.ArrayPropertyValue
+import dev.siluet.blueprint.property.ObjectPropertyValue
 import dev.siluet.blueprint.property.PropertyValue
 import dev.siluet.blueprint.property.TranslationPropertyValue
 import dev.siluet.directive.Directive
@@ -59,21 +61,11 @@ internal class EvaluationContext(
             return lookup
         }
 
-        return when (val value = lookup.value){
-            is TranslationPropertyValue -> {
-                try{
-                    PropertyLookup.Found(localeRegistry.getTranslation(locale, value.value))
-                } catch (e: MissingTranslationException) {
-                    throw MissingTranslationException(
-                        key = e.key,
-                        locale = e.locale,
-                        searched = e.searched,
-                        origin = "in property '${value.propertyName}' of ${value.sourceName}"
-                    )
-                }
-            }
-            is PropertyValue<*> -> PropertyLookup.Found(value.value)
-            else -> lookup
+        val value = lookup.value
+        return if(value is PropertyValue<*>){
+            PropertyLookup.Found(resolvePropertyValue(value))
+        } else {
+            lookup
         }
     }
 
@@ -83,5 +75,31 @@ internal class EvaluationContext(
             PropertyLookup.Missing -> null
         }
 
+    }
+
+    private fun resolvePropertyValue(value: PropertyValue<*>): Any? {
+        return when(value) {
+            is ArrayPropertyValue -> value.value.map {
+                resolvePropertyValue(it)
+            }
+            is ObjectPropertyValue -> value.value.mapValues { (_, field) ->
+                resolvePropertyValue(field)
+            }
+            is TranslationPropertyValue -> translate(value)
+            else -> value.value
+        }
+    }
+
+    private fun translate(value: TranslationPropertyValue): String {
+        return try {
+            localeRegistry.getTranslation(locale, value.value)
+        } catch (e: MissingTranslationException) {
+            throw MissingTranslationException(
+                key = e.key,
+                locale = e.locale,
+                searched = e.searched,
+                origin = "in property '${value.propertyPath}' of ${value.sourceName}"
+            )
+        }
     }
 }

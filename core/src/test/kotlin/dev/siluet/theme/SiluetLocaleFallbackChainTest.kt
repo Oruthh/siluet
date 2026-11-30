@@ -182,7 +182,7 @@ class SiluetLocaleFallbackChainTest {
         val loader = InMemorySiluetAssetLoader(
             mapOf(
                 "templates/home.json" to """
-                    { "layout": "main", "sections": { "hero": { "name": "hero", "properties": { "title": "t:hero.title" } } } }
+                    { "layout": "main", "sections": { "hero": { "name": "hero", "properties": { "title": { "${'$'}t": "hero.title" } } } } }
                 """.trimIndent(),
                 "layouts/main.html" to "@sections()",
                 "sections/hero.html" to "<h1>{{ section.properties.title }}</h1>",

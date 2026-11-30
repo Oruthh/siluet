@@ -16,11 +16,14 @@ import kotlin.test.assertFailsWith
  */
 class SiluetLocaleFileReportingTest {
 
+    /** JSON for a translated property value. */
+    private fun translated(key: String): String = """{ "${'$'}t": "$key" }"""
+
     private fun siluetTheme(
         layout: String,
         locales: Map<String, String> = emptyMap(),
         section: String = "",
-        sectionTitle: String = "",
+        sectionTitle: String = "\"\"",
     ): SiluetTheme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
         assetLoader = InMemorySiluetAssetLoader(
             mapOf(
@@ -29,7 +32,7 @@ class SiluetLocaleFileReportingTest {
                     {
                       "layout": "main",
                       "sections": {
-                        "hero": { "name": "hero", "properties": { "title": "$sectionTitle" } }
+                        "hero": { "name": "hero", "properties": { "title": $sectionTitle } }
                       }
                     }
                 """.trimIndent(),
@@ -81,7 +84,7 @@ class SiluetLocaleFileReportingTest {
             layout = "@sections()",
             locales = mapOf("en" to """{ "nav": { "home": null } }"""),
             section = "<h1>{{ section.properties.title }}</h1>",
-            sectionTitle = "t:nav.home",
+            sectionTitle = translated("nav.home"),
         )
 
         val exception = assertFailsWith<SiluetLocaleException> { theme.renderIn(Locale.ENGLISH, "hero") }
@@ -117,7 +120,7 @@ class SiluetLocaleFileReportingTest {
         val theme = siluetTheme(
             layout = "@sections()",
             section = "<h1>{{ section.properties.title }}</h1>",
-            sectionTitle = "t:nav.home",
+            sectionTitle = translated("nav.home"),
         )
 
         val exception = assertFailsWith<SiluetAssetNotFoundException> { theme.renderIn(Locale.forLanguageTag("pl"), "hero") }

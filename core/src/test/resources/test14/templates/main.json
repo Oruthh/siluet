@@ -7,7 +7,7 @@
         "title": "Store Features",
         "columns": 3,
         "isBadgeActive": true,
-        "badgeText": "t:features.badge"
+        "badgeText": { "$t": "features.badge" }
       },
       "blocks": {
         "feature1": {

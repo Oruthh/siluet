@@ -14,10 +14,13 @@ import kotlin.test.assertFailsWith
  */
 class SiluetStrictModeReportingTest {
 
+    /** JSON for a translated property value. */
+    private fun translated(key: String): String = """{ "${'$'}t": "$key" }"""
+
     private fun siluetTheme(
         layout: String,
         section: String = "",
-        sectionTitle: String = "",
+        sectionTitle: String = "\"\"",
         configure: SiluetConfig.() -> Unit = {},
     ) = Siluet {
         defaultLocale = Locale.ENGLISH
@@ -30,7 +33,7 @@ class SiluetStrictModeReportingTest {
                     {
                       "layout": "main",
                       "sections": {
-                        "hero": { "name": "hero", "properties": { "title": "$sectionTitle" } }
+                        "hero": { "name": "hero", "properties": { "title": $sectionTitle } }
                       }
                     }
                 """.trimIndent(),
@@ -82,7 +85,7 @@ class SiluetStrictModeReportingTest {
         val theme = siluetTheme(
             layout = "@sections()",
             section = "<h1>{{ section.properties.title }}</h1>",
-            sectionTitle = "t:nav.hom",
+            sectionTitle = translated("nav.hom"),
         ) { strictMode = true }
 
         val exception = assertFailsWith<SiluetViewException> { theme.renderEnglish("hero") }
@@ -99,7 +102,7 @@ class SiluetStrictModeReportingTest {
         val theme = siluetTheme(
             layout = """<a>{{ "nav.hom" | t }}</a>@sections()""",
             section = "<h1>{{ section.properties.title }}</h1>",
-            sectionTitle = "t:nav.hom",
+            sectionTitle = translated("nav.hom"),
         )
 
         assertEquals("<a>nav.hom</a><h1>nav.hom</h1>", theme.renderEnglish("hero").trim())

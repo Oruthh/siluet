@@ -39,7 +39,7 @@ Sections are the primary building blocks of your UI. A section can define its ow
 
 * **`name`** *(String, required)*: The name of the HTML file in the `sections/` directory to render.
 
-* **`properties`** *(Object, optional)*: A dictionary of key-value pairs passed directly to the section's rendering context.
+* **`properties`** *(Object, optional)*: Values passed to the section's view: text, numbers, booleans, lists, objects and translations. See section 4, Properties and Data Types.
 
 * **`blocks`** *(Object, optional)*: A dictionary of child blocks nested within this section.
 
@@ -51,7 +51,7 @@ Blocks are very similar to sections but are typically used for repeatable elemen
 
 * **`name`** *(String, required)*: The identifier/name of the block type.
 
-* **`properties`** *(Object, optional)*: A dictionary of key-value pairs passed to the block.
+* **`properties`** *(Object, optional)*: Values passed to the block, with the same types as section properties.
 
 **Example: A section with properties and blocks**
 
@@ -132,35 +132,69 @@ To mount this specific group inside your HTML layout (e.g., `layouts/shop.html`)
 
 ## 4. Properties and Data Types
 
-When defining `properties` on a Section or Block, Siluet's compiler automatically infers the data type based on the JSON primitive. You can access these properties directly as variables inside your HTML templates.
+Section and block `properties` can hold any JSON value. Inside your HTML views they are read like any other variable, e.g. <span v-pre>`{{ section.properties.title }}`</span> or <span v-pre>`{{ block.properties.label }}`</span>.
 
-Supported JSON primitive types:
+| JSON | In the view |
+| :--- | :--- |
+| `"Hello World"` | text; a JSON string is always text, so `"007"`, `"0"` or `"false"` stay as written |
+| `42`, `9000000000` | a whole number (`Int` or `Long`) |
+| `99.99` | a decimal number (`Double`) |
+| `true`, `false` | a boolean |
+| `null` | nothing: prints nothing and is false in `@if` |
+| `[ … ]` | a list, iterated with `@for` |
+| `{ … }` | an object, whose fields are read with `.` |
+| `{ "$t": "key" }` | a [translation](#translated-values) |
 
-* **String**: `"Hello World"`
-* **Integer/Long**: `42`, `9000000000`
-* **Double**: `99.99`
-* **Boolean**: `true`, `false`
-
-### The Translation Prefix (`t:`)
-
-Siluet features deep integration with the localization engine. If a property value is a string that starts with the `t:` prefix, the compiler will intercept it and automatically resolve the corresponding translation key from your dictionaries (e.g., `locales/en.json`).
+Arrays and objects can be nested at any depth. Empty arrays and objects are false in `@if`.
 
 ```json
 {
-  "name": "heroBanner",
+  "name": "footerLinks",
   "properties": {
-    "heading": "t:home.hero.title",
-    "subheading": "t:home.hero.subtitle",
-    "callToActionUrl": "/shop",
-    "autoPlay": true,
-    "interval": 5000
+    "title": { "$t": "footer.title" },
+    "columns": 3,
+    "links": [
+      { "url": "/shipping", "label": { "$t": "footer.shipping" } },
+      { "url": "/returns", "label": { "$t": "footer.returns" } }
+    ],
+    "logo": { "src": "/img/logo.svg", "alt": { "$t": "footer.logoAlt" }, "width": 120 }
   }
 }
 ```
 
-In your `heroBanner.html` template, the `heading` variable will contain the fully translated string, not the raw `"t:..."` value!
+```html
+<!-- sections/footerLinks.html -->
+<h2>{{ section.properties.title }}</h2>
+<img src="{{ section.properties.logo.src }}" alt="{{ section.properties.logo.alt }}" width="{{ section.properties.logo.width }}">
 
-The key is looked up along the [fallback chain](/reference/i18n#fallback-chain) like any translation. In [strict mode](/reference/i18n#missing-keys-in-strict-mode), a key that no locale file defines fails the render with an error that names the property and this JSON file.
+@if(section.properties.links) {
+    <ul>
+        @for(link in section.properties.links) {
+            <li><a href="{{ link.url }}">{{ link.label }}</a></li>
+        }
+    </ul>
+}
+```
+
+Lists and objects can be passed to components (`@component("menu", links = section.properties.links)`) and filters like any other value. Object fields are read with `.`, so a key must be a valid name (letters, digits and `_`, starting with a letter) to be readable in a view; keys such as `data-id` are allowed in JSON but cannot be read.
+
+### Translated Values
+
+A translated value is an object with a single `$t` key holding the translation key:
+
+```json
+"heading": { "$t": "home.hero.title" }
+```
+
+In the view, `heading` contains the text for the render locale, looked up along the [fallback chain](/reference/i18n#fallback-chain) like any translation. Translated values can be used anywhere a value can: as a property, as a field of an object or as an element of a list. When a view reads a property, every translation inside it is resolved, so loops, components and filters always receive plain text.
+
+Rules:
+
+- A translation object contains only `$t`, with a non-empty string. Any other key in it fails, e.g. `Translation object in property 'heading' can only contain '$t', but also has 'label'`.
+- Keys starting with `$` are reserved for built-in keys, at every level including property names: `Key '$label' in property 'links[0]' must not start with '$', which is reserved for built-in keys such as '$t'`. Every other key, including `t`, is plain data.
+- Errors name the property path inside the value, e.g. `links[1].label`, and the JSON file. See [Error Handling](/reference/errors).
+
+In [strict mode](/reference/i18n#missing-keys-in-strict-mode), a key that no locale file defines fails the render when the property is read, with an error that names the property path and this JSON file.
 
 ## 5. Complete Template Example
 
@@ -180,11 +214,11 @@ Putting it all together, here is what a full, production-ready template configur
       "blocks": {
         "slide1": {
           "name": "imageSlide",
-          "properties": { "imageUrl": "/assets/promo1.jpg", "text": "t:promo.summerSale" }
+          "properties": { "imageUrl": "/assets/promo1.jpg", "text": { "$t": "promo.summerSale" } }
         },
         "slide2": {
           "name": "imageSlide",
-          "properties": { "imageUrl": "/assets/promo2.jpg", "text": "t:promo.newArrivals" }
+          "properties": { "imageUrl": "/assets/promo2.jpg", "text": { "$t": "promo.newArrivals" } }
         }
       }
     },

@@ -4,7 +4,7 @@
     "links": {
       "name": "footerLinks",
       "properties": {
-        "title": "t:footer.links.title"
+        "title": { "$t": "footer.links.title" }
       }
     },
     "copyright": {

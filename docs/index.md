@@ -37,7 +37,7 @@ features:
     linkText: Data model & security
   - icon: 🌍
     title: Built-in localization
-    details: JSON dictionaries per locale, the t filter in views and t:-prefixed properties in templates.
+    details: JSON dictionaries per locale, the t filter in views and translated values in templates.
     link: /reference/i18n
     linkText: Localization
   - icon: 🛠️
@@ -67,7 +67,7 @@ A template lists the sections of a page in JSON:
 {
   "layout": "shop",
   "sections": {
-    "hero": { "name": "banner", "properties": { "title": "t:home.hero.title", "color": "#3b5bdb" } },
+    "hero": { "name": "banner", "properties": { "title": { "$t": "home.hero.title" }, "color": "#3b5bdb" } },
     "products": { "name": "featuredProducts" }
   }
 }

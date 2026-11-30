@@ -5,7 +5,7 @@
     "features": {
       "name": "featuresGrid",
       "properties": {
-        "title": "t:store.whyChooseUs",
+        "title": { "$t": "store.whyChooseUs" },
         "columns": 3
       },
       "blocksOrder": ["shipping", "support", "warranty"],
