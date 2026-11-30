@@ -48,7 +48,7 @@ Filters can also take named arguments, written as `name = expression`. Positiona
 <p>{{ post.body | excerpt(80, suffix = "…") }}</p>
 ```
 
-A single `=` names an argument, `==` compares: `money(currency == "EUR")` passes one positional `true` or `false`. Arguments are evaluated before the filter runs, in the scope where the filter is used, so they can refer to loop variables or component parameters. The built-in filters take positional arguments only; named arguments are meant for [custom filters](/reference/extending#named-arguments).
+A single `=` names an argument, `==` compares: `money(currency == "EUR")` passes one positional `true` or `false`. Arguments are evaluated before the filter runs, in the scope where the filter is used, so they can refer to loop variables or component parameters. Among the built-in filters, [`number` and `percent`](/reference/filters#number-formatting) take their options as named arguments, e.g. `number(maxFractionDigits = 2)`; the others take positional arguments only. Named arguments are also available to [custom filters](/reference/extending#named-arguments).
 
 See [Built-in Filters](/reference/filters) for the full list, and [Extending Siluet](/reference/extending#custom-filters) to add your own.
 

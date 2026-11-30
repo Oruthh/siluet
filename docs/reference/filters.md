@@ -146,3 +146,87 @@ You can pass any standard Java date-time pattern directly into the filter. Month
 <!-- Renders: Thursday, November 5, 2026 -->
 <p>{{ eventDate | date("EEEE, MMMM d, yyyy") }}</p>
 ```
+
+## Number Formatting
+
+The `number` and `percent` filters format numbers the way readers of the render locale expect: grouping, decimal separator and digits come from the JDK's locale data (`NumberFormat`).
+
+| Value | `en` | Polish (`pl`) | Swiss German (`de-CH`) | Egyptian Arabic (`ar-EG`) |
+| :--- | :--- | :--- | :--- | :--- |
+| <span v-pre>`{{ 1234.5 \| number }}`</span> | `1,234.5` | `1 234,5` | `1’234.5` | `١٬٢٣٤٫٥` |
+| <span v-pre>`{{ 0.25 \| percent }}`</span> | `25%` | `25%` | `25%` | `٢٥٪؜` |
+
+Polish groups digits with a no-break space (U+00A0), so a number never wraps onto two lines. Locales whose groups are not all three digits long, such as Indian `1,23,456`, are grouped by three (`123,456`), because the JDK's `NumberFormat` supports only one group size.
+
+Both filters accept any `Number`: `Int`, `Long`, `Double`, `BigDecimal`, `BigInteger` and others. `BigDecimal` and `BigInteger` are formatted exactly, without going through `Double`. `null` prints nothing, and any other value fails the render, e.g. `Filter 'number' failed: expects a Number value, but received String`. Strings are not parsed, because `"1,5"` means different numbers in different locales.
+
+### `number`
+
+Formats a number with up to three fraction digits:
+
+```html
+<!-- Renders: 1,234.568 (en) or 1 234,568 (pl) -->
+<span>{{ 1234.5678 | number }}</span>
+```
+
+Options are passed as [named arguments](/reference/syntax#filters):
+
+| Option | Value | Default |
+| :--- | :--- | :--- |
+| `minFractionDigits` | Minimum number of fraction digits; missing digits are filled with zeros | `0` |
+| `maxFractionDigits` | Maximum number of fraction digits; the rest is rounded | `3` (`1` with `compact`) |
+| `roundingMode` | `"halfUp"`, `"halfEven"`, `"halfDown"`, `"up"`, `"down"`, `"ceiling"` or `"floor"` | `"halfUp"` |
+| `compact` | `"short"` or `"long"` for a shortened form | none |
+
+```html
+<!-- Prices with exactly two fraction digits. Renders: 1,234.50 (en) or 1 234,50 (pl) -->
+<span>{{ product.price | number(minFractionDigits = 2, maxFractionDigits = 2) }}</span>
+
+<!-- Whole numbers. Renders: 3 for 2.5 -->
+<span>{{ rating | number(maxFractionDigits = 0) }}</span>
+```
+
+Setting only `minFractionDigits` raises the maximum when needed, so `number(minFractionDigits = 4)` renders `1.5000` for `1.5`.
+
+**Rounding.** Values are rounded half up: `2.5` becomes `3` and `2.4` becomes `2`. Use `roundingMode` for other rules, e.g. `"halfEven"` (banker's rounding, `2.5` becomes `2`) or `"floor"` (always down). A `Double` is rounded by its exact binary value: `1.005` is stored as `1.00499…`, so `number(maxFractionDigits = 2)` renders `1`. Pass amounts as `BigDecimal` to round them as written; `BigDecimal("1.005")` renders `1.01`.
+
+**Compact numbers.** `compact = "short"` or `"long"` shortens large numbers with the locale's words and abbreviations, keeping one fraction digit by default:
+
+| Value | `"short"`, `en` | `"long"`, `en` | `"short"`, `pl` | `"long"`, `pl` |
+| :--- | :--- | :--- | :--- | :--- |
+| `999` | `999` | `999` | `999` | `999` |
+| `1234` | `1.2K` | `1.2 thousand` | `1,2 tys.` | `1,2 tysiąca` |
+| `1200000` | `1.2M` | `1.2 million` | `1,2 mln` | `1,2 miliona` |
+
+```html
+<!-- Renders: 1.2K followers (en) -->
+<span>{{ followers | number(compact = "short") }} followers</span>
+
+<!-- Renders: 1K for 1234 -->
+<span>{{ followers | number(compact = "short", maxFractionDigits = 0) }}</span>
+```
+
+### `percent`
+
+Multiplies the number by 100 and adds the locale's percent sign, with no fraction digits by default. It takes the same `minFractionDigits`, `maxFractionDigits` and `roundingMode` options as `number`.
+
+```html
+<!-- Renders: 25% -->
+<span>{{ 0.25 | percent }}</span>
+
+<!-- Renders: 12.3% (en) or 12,3% (pl) -->
+<span>{{ conversionRate | percent(minFractionDigits = 1, maxFractionDigits = 1) }}</span>
+```
+
+### Invalid Options
+
+An option with a wrong value fails the render with an error pointing at the filter:
+
+| Problem | Message |
+| :--- | :--- |
+| Negative or non-whole digit count | `maxFractionDigits must be a non-negative whole number, but was 2.5` |
+| Minimum above maximum | `minFractionDigits (3) must not be greater than maxFractionDigits (2)` |
+| Unknown `compact` value | `compact must be "short" or "long", but was "tiny"` |
+| Unknown `roundingMode` value | `roundingMode must be one of "halfUp", "halfEven", …, but was "nearest"` |
+
+Unknown option names are not checked yet, so a misspelled option is ignored.

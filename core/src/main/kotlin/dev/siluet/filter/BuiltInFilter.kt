@@ -1,6 +1,8 @@
 package dev.siluet.filter
 
 import dev.siluet.filter.date.DateFilter
+import dev.siluet.filter.number.NumberFilter
+import dev.siluet.filter.number.PercentFilter
 import dev.siluet.filter.string.CapitalizeFilter
 import dev.siluet.filter.string.DefaultFilter
 import dev.siluet.filter.string.LowerCaseFilter
@@ -18,7 +20,9 @@ internal enum class BuiltInFilter(val filterName: String, private val create: ()
     CAPITALIZE("capitalize", { CapitalizeFilter() }),
     TRUNCATE("truncate", { TruncateFilter() }),
     TRANSLATE("t", { TranslationFilter() }),
-    DATE("date", { DateFilter() });
+    DATE("date", { DateFilter() }),
+    NUMBER("number", { NumberFilter() }),
+    PERCENT("percent", { PercentFilter() });
 
     companion object {
         val names: Set<String> = entries.map { it.filterName }.toSet()

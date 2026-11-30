@@ -15,7 +15,7 @@ import kotlin.test.assertFailsWith
  */
 class SiluetReservedNamesTest {
 
-    private val builtInFilters = listOf("rawHTML", "default", "lowercase", "uppercase", "capitalize", "truncate", "t", "date")
+    private val builtInFilters = listOf("rawHTML", "default", "lowercase", "uppercase", "capitalize", "truncate", "t", "date", "number", "percent")
     private val builtInDirectives = listOf("if", "else", "for", "component", "sections", "paginate", "schema")
 
     private val noop = Directive { _, _, _, _, _ -> }
