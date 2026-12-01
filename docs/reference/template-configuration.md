@@ -192,7 +192,7 @@ Rules:
 
 - A translation object contains only `$t`, with a non-empty string. Any other key in it fails, e.g. `Translation object in property 'heading' can only contain '$t', but also has 'label'`.
 - A translation key with a segment starting with `$` fails when the blueprint is loaded, e.g. `Translation key 'home.$title' in property 'heading' is invalid: segments starting with '$' are reserved`.
-- Translated values take no [parameters](/reference/i18n#parameters). A translation with placeholders prints them as they are (`Hello {name}`), and fails in strict mode with `Missing parameter 'name' for translation 'home.greeting' in locale 'en' in property 'heading' of ...`.
+- Translated values take no [parameters](/reference/i18n#parameters). A translation with placeholders prints them as they are (`Hello {name}`), and fails in strict mode with `Missing parameter 'name' for translation 'home.greeting' in locale 'en' in property 'heading' of ...`. A [plural translation](/reference/i18n#plurals) prints its `$other` form, and fails in strict mode in the same way.
 - Keys starting with `$` are reserved for built-in keys, at every level including property names: `Key '$label' in property 'links[0]' must not start with '$', which is reserved for built-in keys such as '$t'`. Every other key, including `t`, is plain data.
 - Errors name the property path inside the value, e.g. `links[1].label`, and the JSON file. See [Error Handling](/reference/errors).
 

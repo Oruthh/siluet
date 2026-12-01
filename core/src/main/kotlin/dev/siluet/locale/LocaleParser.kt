@@ -3,105 +3,119 @@ package dev.siluet.locale
 import dev.siluet.exception.SiluetLocaleException
 import dev.siluet.exception.internal.TranslationMessageSyntaxException
 import dev.siluet.json.describe
+import dev.siluet.locale.plural.PluralCategory
+import dev.siluet.locale.plural.PluralRules
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
+import java.math.BigInteger
+import java.util.Locale
 
 internal object LocaleParser {
     private const val ESCAPABLE = "{}\\"
+    private const val PLURAL = $$"$plural"
 
-    fun parse(content: String, sourceName: String, json: Json = Json): Map<String, TranslationMessage> {
-        val rootElement = json.parseToJsonElement(content)
-
-        if(rootElement !is JsonObject) {
+    fun parse(content: String, sourceName: String, locale: Locale, json: Json = Json): Map<String, TranslationMessage>  {
+        val root = json.parseToJsonElement(content)
+        if (root !is JsonObject) {
             throw SiluetLocaleException(
-                "Locale file must contain a JSON object, but was ${rootElement.describe()}",
+                "Locale file must contain a JSON object, but was ${root.describe()}",
                 sourceName = sourceName,
                 key = null,
             )
         }
 
-        val result = mutableMapOf<String, TranslationMessage>()
-        buildMessagesMap(sourceName, rootElement, "", result)
-        return result
+        val messages = mutableMapOf<String, TranslationMessage>()
+        collectMessages(root, "", messages, sourceName, locale)
+        return messages
     }
 
-    private fun buildMessagesMap(
+    private fun collectMessages(
+        group: JsonObject,
+        prefix: String,
+        target: MutableMap<String, TranslationMessage>,
         sourceName: String,
-        element: JsonElement,
-        currentKey: String,
-        target: MutableMap<String, TranslationMessage>
+        locale: Locale,
     ) {
-        when (element) {
-            is JsonObject -> {
-                for ((key, child) in element) {
-                    val newKey = if (currentKey.isEmpty()) key else "$currentKey.$key"
-                    if (TranslationKeys.hasReservedSegment(key)) {
-                        throw SiluetLocaleException(
-                            TranslationKeys.reservedSegmentMessage(newKey),
-                            sourceName = sourceName,
-                            key = newKey,
-                        )
-                    }
-
-                    buildMessagesMap(sourceName, child, newKey, target)
-                }
+        for(( name, value ) in group) {
+            val key = if (prefix.isEmpty()) {
+                name
+            } else {
+                "$prefix.$name"
             }
-            is JsonArray, is JsonNull -> {
-                throw SiluetLocaleException(
-                    "Translation '${currentKey}' must be text or a nested object, but was ${element.describe()}",
+
+            if (TranslationKeys.hasReservedSegment(name)) {
+                throw SiluetLocaleException(TranslationKeys.reservedSegmentMessage(key), sourceName = sourceName, key = key)
+            }
+
+            when {
+                value is JsonObject && !isMessage(value) -> collectMessages(value, key, target, sourceName, locale)
+                value is JsonArray || value is JsonNull -> throw SiluetLocaleException(
+                    "Translation '$key' must be text or a nested object, but was ${value.describe()}",
                     sourceName = sourceName,
-                    key = currentKey,
+                    key = key,
                 )
-            }
-            is JsonPrimitive -> {
-                if(target.containsKey(currentKey)){
-                    throw SiluetLocaleException(
-                        "Duplicate translation key '${currentKey}'",
-                        sourceName = sourceName,
-                        key = currentKey
-                    )
-                }
-
-                target[currentKey] = try {
-                    parsePattern(element.content)
-                } catch (e: TranslationMessageSyntaxException) {
-                    throw SiluetLocaleException(
-                        "Translation '$currentKey' has invalid syntax: ${e.message}",
-                        sourceName = sourceName,
-                        key = currentKey,
-                    )
+                else -> {
+                    if(key in target) {
+                        throw SiluetLocaleException("Duplicate translation key '$key'", sourceName = sourceName, key = key)
+                    }
+                    target[key] = try {
+                        parseMessage(value, key, locale)
+                    } catch (e: TranslationMessageSyntaxException) {
+                        throw SiluetLocaleException(e.message!!, sourceName = sourceName, key = key)
+                    }
                 }
             }
         }
     }
 
-    private fun parsePattern(text: String): TranslationMessage.Pattern {
+    private fun isMessage(value: JsonObject): Boolean {
+        return PLURAL in value
+    }
+
+    private fun parseMessage(value: JsonElement, path: String, locale: Locale): TranslationMessage {
+        return when {
+            value is JsonObject && PLURAL in value -> parsePlural(value, path, locale)
+            value is JsonObject -> throw TranslationMessageSyntaxException(
+                "Translation '$path' must be text or a nested plural, but was an object without '\$plural'"
+            )
+            value is JsonPrimitive && value !is JsonNull -> parsePattern(value.content, path)
+            else -> throw TranslationMessageSyntaxException(
+                "Translation '$path' must be text or a nested plural, but was ${value.describe()}"
+            )
+        }
+    }
+
+    private fun parsePattern(text: String, path: String): TranslationMessage {
+        fun syntaxError(reason: String): Nothing =
+            throw TranslationMessageSyntaxException("Translation '$path' has invalid syntax: $reason")
+
         val parts = mutableListOf<TranslationMessagePart>()
         val buffer = StringBuilder()
         var i = 0
 
-        while(i < text.length) {
+        while (i < text.length) {
             val c = text[i]
             when {
                 c == '\\' && i + 1 < text.length && text[i + 1] in ESCAPABLE -> {
                     buffer.append(text[i + 1])
                     i += 2
                 }
-                c == '}' -> throw TranslationMessageSyntaxException("unexpected '}' at position ${i + 1}")
+                c == '}' -> syntaxError("unexpected '}' at position ${i + 1}")
                 c == '{' -> {
                     val end = text.indexOf('}', i + 1)
-                    if(end == -1) {
-                        throw TranslationMessageSyntaxException("unclosed '{' at position ${i + 1}")
-                    }
-                    val name = text.substring(i + 1, end).trim()
-                    validateName(name, position = i + 1)
+                    if (end == -1) syntaxError("unclosed '{' at position ${i + 1}")
 
-                    if(buffer.isNotEmpty()) {
+                    val name = text.substring(i + 1, end).trim()
+                    when {
+                        name.isEmpty() -> syntaxError("empty parameter at position ${i + 1}")
+                        !isParameterName(name) -> syntaxError("invalid parameter name '$name' at position ${i + 1}")
+                    }
+
+                    if (buffer.isNotEmpty()) {
                         parts += TranslationMessagePart.Text(buffer.toString())
                         buffer.clear()
                     }
@@ -114,19 +128,66 @@ internal object LocaleParser {
                 }
             }
         }
-
         if(buffer.isNotEmpty()) {
             parts += TranslationMessagePart.Text(buffer.toString())
         }
         return TranslationMessage.Pattern(parts)
     }
 
-    private fun validateName(name: String, position: Int) {
-        if (name.isEmpty()) {
-            throw TranslationMessageSyntaxException("empty parameter at position $position")
+    private fun parsePlural(value: JsonObject, path: String, locale: Locale): TranslationMessage {
+        fun error(reason: String): Nothing = throw TranslationMessageSyntaxException("Plural translation '$path' $reason")
+
+        val parameter = value.getValue(PLURAL).let { name ->
+            val text = (name as? JsonPrimitive)?.takeIf {
+                it.isString
+            }?.content
+            if (text == null || !isParameterName(text)) {
+                error("must name its parameter in '\$plural', but was ${if (text != null) "'$text'" else name.describe()}")
+            }
+            text
         }
-        if (!name.first().isLetter() || !name.all { it.isLetterOrDigit() || it == '_' }) {
-            throw TranslationMessageSyntaxException("invalid parameter name '$name' at position $position")
+
+        val allowed = PluralRules.categories(locale)
+        val exact = mutableMapOf<BigInteger, TranslationMessage>()
+        val categories = mutableMapOf<PluralCategory, TranslationMessage>()
+
+        for((key, branch) in value) {
+            if(key == PLURAL) {
+                continue
+            }
+            if(!key.startsWith("$")){
+                error("can only contain '\$plural' and branches starting with '\$', but also has '$key'")
+            }
+
+            val name = key.substring(1)
+            val category = PluralCategory.fromKey(name)
+            val message = {
+                parseMessage(branch, "$path.$key", locale)
+            }
+
+            when {
+                category == null && name.isNotEmpty() && name.all { it in '0'..'9' } -> {
+                    exact[BigInteger(name)] = message()
+                }
+                category == null -> error("has unknown branch '$key'")
+                category !in allowed -> error(
+                    "has branch '$key', which is not a plural category of '${locale.toLanguageTag()}' " +
+                            "(use ${describe(allowed)} or an exact number such as '\$0')"
+                )
+                else -> categories[category] = message()
+            }
         }
+
+        val other = categories.remove(PluralCategory.OTHER)
+            ?: error("must have an '\$other' branch")
+        return TranslationMessage.Plural(parameter, exact, categories, other)
+    }
+
+    private fun isParameterName(name: String): Boolean {
+        return name.isNotEmpty() && name.first().isLetter() && name.all { it.isLetterOrDigit() || it == '_' }
+    }
+
+    private fun describe(categories: Set<PluralCategory>): String {
+        return PluralCategory.entries.filter { it in categories }.joinToString(", ") { "'\$${it.key}'" }
     }
 }

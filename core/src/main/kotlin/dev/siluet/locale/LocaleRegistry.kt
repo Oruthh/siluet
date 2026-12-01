@@ -114,7 +114,7 @@ internal class LocaleRegistry(
         return cache.computeIfAbsent(CacheKey.LocaleFile(locale)) {
             val asset = assetLoader.loadLocale(locale)
                 ?: throw SiluetLocaleNotFoundException(locale)
-            LocaleParser.parse(asset.content, asset.sourceName)
+            LocaleParser.parse(asset.content, asset.sourceName, locale)
         }
     }
 
@@ -122,7 +122,14 @@ internal class LocaleRegistry(
        return candidates.filter { candidate ->
             cache.get(CacheKey.LocaleFile(candidate)) != null ||
                     assetLoader.loadLocale(candidate)?.also { asset ->
-                        cache.put(CacheKey.LocaleFile(candidate), LocaleParser.parse(asset.content, asset.sourceName))
+                        cache.put(
+                            CacheKey.LocaleFile(candidate),
+                            LocaleParser.parse(
+                                content = asset.content,
+                                sourceName = asset.sourceName,
+                                locale = candidate
+                            )
+                        )
                     } != null
         }
     }

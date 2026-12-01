@@ -3,6 +3,7 @@ package dev.siluet.locale
 import dev.siluet.exception.SiluetException
 import dev.siluet.exception.SiluetLocaleException
 import org.junit.jupiter.api.Test
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -17,9 +18,10 @@ class LocaleParserTest {
     private val source = "memory:locales/en.json"
 
     private fun parse(content: String): Map<String, String> =
-        LocaleParser.parse(content = content, sourceName = source).mapValues { (_, message) -> message.toSource() }
+        LocaleParser.parse(content = content, sourceName = source, locale = Locale.ENGLISH)
+            .mapValues { (_, message) -> message.toSource() }
 
-    /** Writes a parsed message back in the locale file syntax, so tests can compare plain strings. */
+    /** Writes a parsed text message back in the locale file syntax, so tests can compare plain strings. */
     private fun TranslationMessage.toSource(): String = when (this) {
         is TranslationMessage.Pattern -> parts.joinToString("") { part ->
             when (part) {
@@ -27,6 +29,7 @@ class LocaleParserTest {
                 is TranslationMessagePart.Placeholder -> "{${part.name}}"
             }
         }
+        else -> error("Plural messages are tested in LocaleParserPluralTest")
     }
 
     private fun parseError(content: String): SiluetLocaleException =

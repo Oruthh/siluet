@@ -1,5 +1,6 @@
 package dev.siluet.filter.string
 
+import dev.siluet.exception.internal.InvalidTranslationParameterException
 import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.exception.internal.MissingTranslationParameterException
 import dev.siluet.filter.Filter
@@ -42,7 +43,9 @@ internal class TranslationFilter: Filter {
                 params = namedArgs
             )
         } catch (e: RuntimeException) {
-            if (e !is MissingTranslationException && e !is MissingTranslationParameterException) {
+            if (e !is MissingTranslationException &&
+                e !is MissingTranslationParameterException &&
+                e !is InvalidTranslationParameterException) {
                 throw e
             }
             throw IllegalArgumentException(e.message!!.replaceFirstChar { it.lowercase() })

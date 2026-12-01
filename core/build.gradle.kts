@@ -29,6 +29,12 @@ tasks.test {
     useJUnitPlatform()
 }
 
+tasks.jar {
+    from(rootProject.file("NOTICE")) {
+        into("META-INF")
+    }
+}
+
 mavenPublishing {
     publishToMavenCentral(automaticRelease = true)
     signAllPublications()
@@ -46,6 +52,12 @@ mavenPublishing {
                 name.set("Mozilla Public License 2.0")
                 url.set("https://www.mozilla.org/en-US/MPL/2.0/")
                 distribution.set("repo")
+            }
+            license {
+                name.set("Unicode License V3")
+                url.set("https://www.unicode.org/license.txt")
+                distribution.set("repo")
+                comments.set("CLDR plural rules data in dev/siluet/locale/plural/plurals.json")
             }
         }
 

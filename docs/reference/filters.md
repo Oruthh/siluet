@@ -93,7 +93,12 @@ Named arguments fill the `{name}` placeholders of the translation:
 <p>{{ "cart.greeting" | t(name = user.firstName, count = 1200) }}</p>
 <!-- Renders (en): <p>Hello Ann, you have 1,200 items</p> -->
 ```
-Like any printed value, the translation is HTML-escaped, parameter values included. If a key is missing from the locale file, the key itself is printed. A key that is not a string, a positional argument or a key segment starting with `$` fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, dictionaries and locale configuration.
+For a [plural translation](./i18n.md#plurals) the numeric argument chooses the form, e.g. `1 item` or `5 items`:
+```html
+<!-- If "cart.items" is { "$plural": "count", "$one": "{count} item", "$other": "{count} items" } -->
+<p>{{ "cart.items" | t(count = cart.size) }}</p>
+```
+Like any printed value, the translation is HTML-escaped, parameter values included. If a key is missing from the locale file, the key itself is printed. A key that is not a string, a positional argument, a key segment starting with `$` or a plural argument that is not a number fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, plurals, dictionaries and locale configuration.
 
 ---
 
