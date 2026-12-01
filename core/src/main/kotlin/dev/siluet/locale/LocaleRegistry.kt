@@ -28,15 +28,28 @@ internal class LocaleRegistry(
     @Volatile
     private var available: Set<Locale>? = null
 
-    fun getTranslation(locale: Locale, translationId: String): String {
+    fun getTranslation(
+        locale: Locale,
+        translationId: String,
+        params: Map<String, Any?>,
+        origin: String? = null
+    ): Any {
         val found = resolveChain(locale).found
 
         for(foundLocale in found){
             file(foundLocale)[translationId]?.let {
-                return it
+                return TranslationMessageFormatter.format(
+                    key = translationId,
+                    message = it,
+                    messageLocale = foundLocale,
+                    renderLocale = locale,
+                    params = params,
+                    strictMode = strictMode,
+                    origin = origin
+                )
             }
         }
-        return if (strictMode) throw MissingTranslationException(translationId, locale, found) else translationId
+        return if (strictMode) throw MissingTranslationException(translationId, locale, found, origin) else translationId
     }
 
     fun availableLocales(): Set<Locale> {
@@ -97,7 +110,7 @@ internal class LocaleRegistry(
             .distinct()
     }
 
-    private fun file(locale: Locale): Map<String, String> {
+    private fun file(locale: Locale): Map<String, TranslationMessage> {
         return cache.computeIfAbsent(CacheKey.LocaleFile(locale)) {
             val asset = assetLoader.loadLocale(locale)
                 ?: throw SiluetLocaleNotFoundException(locale)

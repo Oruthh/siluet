@@ -22,7 +22,9 @@ class SiluetPropertyValuesTest {
             {
               "store": { "title": "Why us" },
               "footer": { "shipping": "Shipping", "returns": "Returns", "contact": "Contact" },
-              "hero": { "alt": "Hero image" }
+              "hero": { "alt": "Hero image" },
+              "greeting": "Hello {name}!",
+              "price": "Price: \\{net\\}"
             }
         """.trimIndent(),
         "locales/pl.json" to """
@@ -298,6 +300,15 @@ class SiluetPropertyValuesTest {
     }
 
     @Test
+    fun `translation key with a segment starting with a dollar sign fails`() {
+        assertEquals(
+            "Translation key 'store.\$title' in property 'links[0]' is invalid: segments starting with '\$' are reserved " +
+                "in memory:templates/home.json",
+            blueprintError("""{ "links": [ { "${'$'}t": "store.${'$'}title" } ] }""").message,
+        )
+    }
+
+    @Test
     fun `translation key that is not a string fails`() {
         assertEquals(
             "Translation key in property 'title' must be a string, but was a number in memory:templates/home.json",
@@ -417,5 +428,38 @@ class SiluetPropertyValuesTest {
         val theme = theme(linksWithTypo, "@for(link in section.properties.links) {[{{ link.label }}]}")
 
         assertEquals("[Wysyłka][footer.retruns]", theme.renderIn("pl"))
+    }
+
+    // --- translations with parameters ---------------------------------------------------------
+
+    @Test
+    fun `translation with escaped braces prints literal braces`() {
+        val theme = theme("""{ "title": { "${'$'}t": "price" } }""", "{{ section.properties.title }}")
+
+        assertEquals("Price: {net}", theme.renderIn("pl"))
+    }
+
+    @Test
+    fun `translation with a parameter fails in strict mode with the property path`() {
+        val theme = theme(
+            """{ "links": [ { "label": { "${'$'}t": "greeting" } } ] }""",
+            "@for(link in section.properties.links) {[{{ link.label }}]}",
+            strict = true,
+        )
+
+        val exception = assertFailsWith<SiluetViewException> { theme.renderIn("pl") }
+
+        assertEquals(
+            "Missing parameter 'name' for translation 'greeting' in locale 'en' " +
+                "in property 'links[0].label' of memory:templates/home.json at memory:sections/hero.html:1:33",
+            exception.message,
+        )
+    }
+
+    @Test
+    fun `translation with a parameter prints the placeholder without strict mode`() {
+        val theme = theme("""{ "title": { "${'$'}t": "greeting" } }""", "{{ section.properties.title }}")
+
+        assertEquals("Hello {name}!", theme.renderIn("pl"))
     }
 }

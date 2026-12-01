@@ -6,7 +6,6 @@ import dev.siluet.blueprint.property.ObjectPropertyValue
 import dev.siluet.blueprint.property.PropertyValue
 import dev.siluet.blueprint.property.TranslationPropertyValue
 import dev.siluet.directive.Directive
-import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.filter.Filter
 import dev.siluet.global.GlobalObjects
 import dev.siluet.locale.LocaleRegistry
@@ -90,16 +89,11 @@ internal class EvaluationContext(
         }
     }
 
-    private fun translate(value: TranslationPropertyValue): String {
-        return try {
-            localeRegistry.getTranslation(locale, value.value)
-        } catch (e: MissingTranslationException) {
-            throw MissingTranslationException(
-                key = e.key,
-                locale = e.locale,
-                searched = e.searched,
-                origin = "in property '${value.propertyPath}' of ${value.sourceName}"
-            )
-        }
+    private fun translate(value: TranslationPropertyValue): Any {
+        return localeRegistry.getTranslation(
+            locale = locale,
+            translationId = value.value,
+            params = emptyMap(),
+            origin = "in property '${value.propertyPath}' of ${value.sourceName}")
     }
 }

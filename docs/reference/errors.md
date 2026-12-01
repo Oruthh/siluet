@@ -19,9 +19,9 @@ SiluetException
 
 | Exception | Thrown when | Location |
 | :--- | :--- | :--- |
-| `SiluetViewException` | Syntax errors in an HTML view, including an unclosed `<style>` / `<script>`, attribute value, tag or comment; filter and expression errors, a missing component or section view, undefined variables, properties and translation keys in [strict mode](/guide/getting-started#strict-mode), an unknown section group name in `@sections("...")`, loop and render depth limits | `sourceLocation`: file, line and column in the HTML view |
+| `SiluetViewException` | Syntax errors in an HTML view, including an unclosed `<style>` / `<script>`, attribute value, tag or comment; filter and expression errors, a missing component or section view, undefined variables, properties, translation keys and translation parameters in [strict mode](/guide/getting-started#strict-mode), an unknown section group name in `@sections("...")`, loop and render depth limits | `sourceLocation`: file, line and column in the HTML view |
 | `SiluetBlueprintException` | An invalid template or section group, e.g. a typo or duplicate in `sectionsOrder` / `blocksOrder` | `sourceName`: the JSON file. JSON errors have no line and column. |
-| `SiluetLocaleException` | An invalid [locale file](/reference/i18n#valid-locale-files): not a JSON object, a `null` or array value, or keys that collide after flattening | `sourceName`: the locale file; `key`: the flattened key, or `null` when the whole file is invalid |
+| `SiluetLocaleException` | An invalid [locale file](/reference/i18n#valid-locale-files): not a JSON object, a `null` or array value, keys that collide after flattening, a key segment starting with `$`, or invalid parameter syntax in a translation | `sourceName`: the locale file; `key`: the flattened key, or `null` when the whole file is invalid |
 | `SiluetAssetNotFoundException` | The template passed to `theme.render(...)` does not exist | `assetType` and `name`, e.g. `template` / `homee` |
 | `SiluetLocaleNotFoundException` | No locale file exists for the locale of the render, and a translation is needed | `assetType` is `locale`, `name` the language tag, e.g. `pt-BR`; `locale`: the requested `Locale` |
 
@@ -45,6 +45,7 @@ Unclosed <style> element: missing </style> at /theme/sections/hero.html:4:5
 Undefined variable 'prodcut' at /theme/sections/hero.html:3:12
 'heroo' listed in sectionsOrder is not defined. Defined: 'hero', 'promo'. in /theme/templates/home.json
 Translation 'nav.home' must be text or a nested object, but was null in /theme/locales/en.json
+Translation 'cart.greeting' has invalid syntax: unclosed '{' at position 7 in /theme/locales/en.json
 Could not find template 'homee'
 Could not find locale 'pt-BR'
 ```

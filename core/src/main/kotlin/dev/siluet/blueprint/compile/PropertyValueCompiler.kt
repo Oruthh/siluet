@@ -12,6 +12,7 @@ import dev.siluet.blueprint.property.StringPropertyValue
 import dev.siluet.blueprint.property.TranslationPropertyValue
 import dev.siluet.exception.internal.SectionsCompilationException
 import dev.siluet.json.describe
+import dev.siluet.locale.TranslationKeys
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -82,6 +83,12 @@ internal object PropertyValueCompiler {
             }
             if (key.content.isEmpty()) {
                 throw SectionsCompilationException("Translation key in property '$path' must not be empty")
+            }
+
+            if (TranslationKeys.hasReservedSegment(key.content)) {
+                throw SectionsCompilationException(
+                    "Translation key '${key.content}' in property '$path' is invalid: segments starting with '\$' are reserved"
+                )
             }
 
             TranslationPropertyValue(

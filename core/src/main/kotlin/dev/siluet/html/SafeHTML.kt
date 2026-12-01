@@ -6,8 +6,10 @@ import java.util.stream.IntStream
  * Trusted HTML that Siluet prints without escaping.
  *
  * Every value printed with `{{ }}` is HTML-escaped, except `SafeHTML`. A custom filter can return
- * it to output markup, e.g. a rendered Markdown text or an inline SVG icon. Built-in text filters
- * such as `uppercase` or `truncate` do not accept it, because changing HTML as plain text would break it.
+ * it to output markup, e.g. a rendered Markdown text or an inline SVG icon. Passed as a parameter of
+ * the `t` filter, it is inserted into the translation as it is, while the rest of the translation is
+ * escaped. Built-in text filters such as `uppercase` or `truncate` do not accept it, because changing
+ * HTML as plain text would break it.
  *
  * Create it with [asSafeHTML].
  */

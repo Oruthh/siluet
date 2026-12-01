@@ -3,6 +3,7 @@ package dev.siluet.render
 import dev.siluet.exception.SiluetLocaleException
 import dev.siluet.exception.SiluetLocaleNotFoundException
 import dev.siluet.exception.internal.MissingTranslationException
+import dev.siluet.exception.internal.MissingTranslationParameterException
 import dev.siluet.exception.internal.PropertyAccessException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.parser.BinaryOpNode
@@ -116,6 +117,11 @@ internal class ExpressionEvaluator(
                 sourceLocation = node.sourceLocation
             )
         } catch (e: MissingTranslationException) {
+            throw RenderException(
+                e.message!!,
+                sourceLocation = node.sourceLocation
+            )
+        } catch (e: MissingTranslationParameterException) {
             throw RenderException(
                 e.message!!,
                 sourceLocation = node.sourceLocation

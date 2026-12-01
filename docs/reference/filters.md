@@ -87,7 +87,13 @@ Translates a dot-notation key using the locale file of the current render (e.g. 
 <button title="{{ "store.actions.addToCart" | t }}">{{ "store.actions.addToCart" | t | uppercase }}</button>
 <!-- Renders: <button title="Add to Cart">ADD TO CART</button> -->
 ```
-Like any printed value, the translation is HTML-escaped. If a key is missing from the locale file, the key itself is printed. A key that is not a string fails the render with a `Filter 't'` error. See [Localization](./i18n.md) for dictionaries and locale configuration.
+Named arguments fill the `{name}` placeholders of the translation:
+```html
+<!-- If "cart.greeting" is "Hello {name}, you have {count} items" -->
+<p>{{ "cart.greeting" | t(name = user.firstName, count = 1200) }}</p>
+<!-- Renders (en): <p>Hello Ann, you have 1,200 items</p> -->
+```
+Like any printed value, the translation is HTML-escaped, parameter values included. If a key is missing from the locale file, the key itself is printed. A key that is not a string, a positional argument or a key segment starting with `$` fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, dictionaries and locale configuration.
 
 ---
 

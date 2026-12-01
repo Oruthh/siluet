@@ -79,6 +79,34 @@ class SiluetLocaleFileReportingTest {
     }
 
     @Test
+    fun `invalid parameter syntax fails the render even when the requested key is valid`() {
+        val theme = siluetTheme(
+            """<p>{{ "nav.home" | t }}</p>""",
+            mapOf("en" to """{ "nav": { "home": "Home", "hello": "Hello {name" } }""")
+        )
+
+        val exception = assertFailsWith<SiluetLocaleException> { theme.renderIn(Locale.ENGLISH) }
+
+        assertEquals(
+            "Translation 'nav.hello' has invalid syntax: unclosed '{' at position 7 in memory:locales/en.json",
+            exception.message,
+        )
+        assertEquals("nav.hello", exception.key)
+    }
+
+    @Test
+    fun `reserved key fails the render with the source of the locale file`() {
+        val theme = siluetTheme("""<p>{{ "nav.home" | t }}</p>""", mapOf("en" to """{ "nav": { "home": "Home", "${'$'}cart": "Cart" } }"""))
+
+        val exception = assertFailsWith<SiluetLocaleException> { theme.renderIn(Locale.ENGLISH) }
+
+        assertEquals(
+            "Translation key 'nav.\$cart' is invalid: segments starting with '\$' are reserved in memory:locales/en.json",
+            exception.message,
+        )
+    }
+
+    @Test
     fun `invalid locale file fails a translated section property`() {
         val theme = siluetTheme(
             layout = "@sections()",

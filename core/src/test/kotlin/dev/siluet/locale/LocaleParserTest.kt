@@ -9,14 +9,25 @@ import kotlin.test.assertIs
 
 /**
  * Locale files are flattened into `a.b.c` keys. Values must be text or nested objects; `null`, arrays, a root that is not
- * an object and keys that collide after flattening are reported as [SiluetLocaleException] with the key
- * (`null` for the root) and the source name.
+ * an object, keys that collide after flattening, key segments starting with `$` and invalid `{name}` parameters are
+ * reported as [SiluetLocaleException] with the key (`null` for the root) and the source name.
  */
 class LocaleParserTest {
 
     private val source = "memory:locales/en.json"
 
-    private fun parse(content: String): Map<String, String> = LocaleParser.parse(content = content, sourceName = source)
+    private fun parse(content: String): Map<String, String> =
+        LocaleParser.parse(content = content, sourceName = source).mapValues { (_, message) -> message.toSource() }
+
+    /** Writes a parsed message back in the locale file syntax, so tests can compare plain strings. */
+    private fun TranslationMessage.toSource(): String = when (this) {
+        is TranslationMessage.Pattern -> parts.joinToString("") { part ->
+            when (part) {
+                is TranslationMessagePart.Text -> part.text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
+                is TranslationMessagePart.Placeholder -> "{${part.name}}"
+            }
+        }
+    }
 
     private fun parseError(content: String): SiluetLocaleException =
         assertFailsWith<SiluetLocaleException>("No error for:\n$content") { parse(content) }
@@ -62,6 +73,31 @@ class LocaleParserTest {
     @Test
     fun `locale errors belong to the siluet exception hierarchy`() {
         assertIs<SiluetException>(parseError("""{ "a": null }"""))
+    }
+
+    // --- parameters ------------------------------------------------------------------------------
+
+    @Test
+    fun `placeholders are parsed`() {
+        assertEquals(mapOf("a" to "Hello {name}, {count} items"), parse("""{ "a": "Hello {name}, {count} items" }"""))
+    }
+
+    @Test
+    fun `spaces inside placeholders are dropped`() {
+        assertEquals(mapOf("a" to "{name} and {shop}"), parse("""{ "a": "{ name } and {  shop  }" }"""))
+    }
+
+    @Test
+    fun `escaped braces and backslashes are text`() {
+        assertEquals(
+            mapOf("a" to "\\{name\\} \\\\{dir}"),
+            parse("""{ "a": "\\{name\\} \\\\{dir}" }""")
+        )
+    }
+
+    @Test
+    fun `other backslashes stay as they are`() {
+        assertEquals(mapOf("a" to "C:\\\\Users"), parse("""{ "a": "C:\\Users" }"""))
     }
 
     // --- invalid values --------------------------------------------------------------------------
@@ -129,6 +165,122 @@ class LocaleParserTest {
         assertEquals(
             mapOf("nav.title" to "Nav", "footer.title" to "Footer"),
             parse("""{ "nav": { "title": "Nav" }, "footer": { "title": "Footer" } }""")
+        )
+    }
+
+    // --- reserved keys ---------------------------------------------------------------------------
+
+    @Test
+    fun `key starting with a dollar sign is reported`() {
+        assertError(
+            """{ "${'$'}title": "Cart" }""",
+            "Translation key '\$title' is invalid: segments starting with '\$' are reserved",
+            key = "\$title"
+        )
+    }
+
+    @Test
+    fun `nested key starting with a dollar sign is reported with the full key`() {
+        assertError(
+            """{ "cart": { "${'$'}title": "Cart" } }""",
+            "Translation key 'cart.\$title' is invalid: segments starting with '\$' are reserved",
+            key = "cart.\$title"
+        )
+    }
+
+    @Test
+    fun `object under a key starting with a dollar sign is reported`() {
+        assertError(
+            """{ "${'$'}cart": { "title": "Cart" } }""",
+            "Translation key '\$cart' is invalid: segments starting with '\$' are reserved",
+            key = "\$cart"
+        )
+    }
+
+    @Test
+    fun `dotted key with a segment starting with a dollar sign is reported`() {
+        assertError(
+            """{ "cart.${'$'}title": "Cart" }""",
+            "Translation key 'cart.\$title' is invalid: segments starting with '\$' are reserved",
+            key = "cart.\$title"
+        )
+    }
+
+    @Test
+    fun `dollar sign inside a key segment is allowed`() {
+        assertEquals(mapOf("price${'$'}" to "Price", "a.b${'$'}c" to "x"), parse("""{ "price${'$'}": "Price", "a": { "b${'$'}c": "x" } }"""))
+    }
+
+    // --- parameter syntax ------------------------------------------------------------------------
+
+    @Test
+    fun `unclosed brace is reported with its position`() {
+        assertError(
+            """{ "greeting": "Hello {name" }""",
+            "Translation 'greeting' has invalid syntax: unclosed '{' at position 7",
+            key = "greeting"
+        )
+    }
+
+    @Test
+    fun `closing brace without an opening one is reported with its position`() {
+        assertError(
+            """{ "a": { "b": "Hello name}" } }""",
+            "Translation 'a.b' has invalid syntax: unexpected '}' at position 11",
+            key = "a.b"
+        )
+    }
+
+    @Test
+    fun `empty parameter is reported`() {
+        assertError("""{ "a": "Hello {}" }""", "Translation 'a' has invalid syntax: empty parameter at position 7", key = "a")
+        assertError("""{ "a": "Hello {  }" }""", "Translation 'a' has invalid syntax: empty parameter at position 7", key = "a")
+    }
+
+    @Test
+    fun `parameter name that is not an identifier is reported`() {
+        assertError(
+            """{ "a": "Hi {user.name}" }""",
+            "Translation 'a' has invalid syntax: invalid parameter name 'user.name' at position 4",
+            key = "a"
+        )
+        assertError(
+            """{ "a": "Hi { first name }" }""",
+            "Translation 'a' has invalid syntax: invalid parameter name 'first name' at position 4",
+            key = "a"
+        )
+        assertError(
+            """{ "a": "{1st}" }""",
+            "Translation 'a' has invalid syntax: invalid parameter name '1st' at position 1",
+            key = "a"
+        )
+        assertError(
+            """{ "a": "{_name}" }""",
+            "Translation 'a' has invalid syntax: invalid parameter name '_name' at position 1",
+            key = "a"
+        )
+    }
+
+    @Test
+    fun `positions count the text after JSON escapes are decoded`() {
+        assertError(
+            """{ "a": "\"Hi\" {" }""",
+            "Translation 'a' has invalid syntax: unclosed '{' at position 6",
+            key = "a"
+        )
+    }
+
+    @Test
+    fun `escaped braces are not a syntax error`() {
+        parse("""{ "a": "\\{ not a parameter \\}", "b": "only \\}" }""")
+    }
+
+    @Test
+    fun `syntax is checked for every translation of the file`() {
+        assertError(
+            """{ "ok": "Hello {name}", "broken": { "title": "{oops" } }""",
+            "Translation 'broken.title' has invalid syntax: unclosed '{' at position 1",
+            key = "broken.title"
         )
     }
 }
