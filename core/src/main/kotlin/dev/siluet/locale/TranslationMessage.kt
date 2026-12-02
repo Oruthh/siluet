@@ -12,4 +12,10 @@ internal sealed interface TranslationMessage {
         val categories: Map<PluralCategory, TranslationMessage>,
         val other: TranslationMessage,
     ) : TranslationMessage
+
+    class Select(
+        val parameter: String,
+        val branches: Map<String, TranslationMessage>,
+        val other: TranslationMessage
+    ) : TranslationMessage
 }

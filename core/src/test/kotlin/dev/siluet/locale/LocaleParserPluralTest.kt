@@ -9,7 +9,7 @@ import kotlin.test.assertFailsWith
 /**
  * Plural messages in locale files: an object with `$plural` is a single translation. Its branches are CLDR categories
  * of the file's locale (`$one`, `$few`, ...) or exact numbers (`$0`, `$1`, ...), `$other` is required, and a branch
- * is text or a nested plural message. Mistakes are reported when the file is loaded, with the message key as the
+ * is text or a nested `$plural` or `$select` object. Mistakes are reported when the file is loaded, with the message key as the
  * exception key and the path to the branch in the message.
  */
 class LocaleParserPluralTest {
@@ -150,8 +150,8 @@ class LocaleParserPluralTest {
             "Plural translation 'cart.items' has unknown branch '\$1.5'",
         )
         assertError(
-            cartItems(""""${d}plural": "count", "${d}select": "gender", "${d}other": "x""""),
-            "Plural translation 'cart.items' has unknown branch '\$select'",
+            cartItems(""""${d}plural": "count", "${d}selected": "x", "${d}other": "x""""),
+            "Plural translation 'cart.items' has unknown branch '\$selected'",
         )
     }
 
@@ -167,15 +167,16 @@ class LocaleParserPluralTest {
     fun `branch that is null, an array or a plain object is reported with its path`() {
         assertError(
             cartItems(""""${d}plural": "count", "${d}one": null, "${d}other": "x""""),
-            "Translation 'cart.items.\$one' must be text or a nested plural, but was null",
+            "Translation 'cart.items.\$one' must be text, a \$plural or a \$select object, but was null",
         )
         assertError(
             cartItems(""""${d}plural": "count", "${d}other": ["a", "b"]"""),
-            "Translation 'cart.items.\$other' must be text or a nested plural, but was an array",
+            "Translation 'cart.items.\$other' must be text, a \$plural or a \$select object, but was an array",
         )
         assertError(
             cartItems(""""${d}plural": "count", "${d}other": { "text": "x" }"""),
-            "Translation 'cart.items.\$other' must be text or a nested plural, but was an object without '\$plural'",
+            "Translation 'cart.items.\$other' must be text, a \$plural or a \$select object, " +
+                "but was an object without '\$plural' or '\$select'",
         )
     }
 

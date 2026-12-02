@@ -98,7 +98,12 @@ For a [plural translation](./i18n.md#plurals) the numeric argument chooses the f
 <!-- If "cart.items" is { "$plural": "count", "$one": "{count} item", "$other": "{count} items" } -->
 <p>{{ "cart.items" | t(count = cart.size) }}</p>
 ```
-Like any printed value, the translation is HTML-escaped, parameter values included. If a key is missing from the locale file, the key itself is printed. A key that is not a string, a positional argument, a key segment starting with `$` or a plural argument that is not a number fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, plurals, dictionaries and locale configuration.
+For a [select translation](./i18n.md#select) a text, enum or boolean argument chooses the form:
+```html
+<!-- If "order.status" is { "$select": "status", "$SHIPPED": "On its way", "$other": "Received" } -->
+<p>{{ "order.status" | t(status = order.status) }}</p>
+```
+Like any printed value, the translation is HTML-escaped, parameter values included. If a key is missing from the locale file, the key itself is printed. A key that is not a string, a positional argument, a key segment starting with `$`, a plural argument that is not a number or a select argument that is not text, an enum or a boolean fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, plurals, selects, dictionaries and locale configuration.
 
 ---
 

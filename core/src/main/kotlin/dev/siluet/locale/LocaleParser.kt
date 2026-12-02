@@ -17,6 +17,7 @@ import java.util.Locale
 internal object LocaleParser {
     private const val ESCAPABLE = "{}\\"
     private const val PLURAL = $$"$plural"
+    private const val SELECT = $$"$select"
 
     fun parse(content: String, sourceName: String, locale: Locale, json: Json = Json): Map<String, TranslationMessage>  {
         val root = json.parseToJsonElement(content)
@@ -73,18 +74,22 @@ internal object LocaleParser {
     }
 
     private fun isMessage(value: JsonObject): Boolean {
-        return PLURAL in value
+        return PLURAL in value || SELECT in value
     }
 
     private fun parseMessage(value: JsonElement, path: String, locale: Locale): TranslationMessage {
         return when {
+            value is JsonObject && PLURAL in value && SELECT in value -> throw TranslationMessageSyntaxException(
+                "Translation '$path' cannot have both '\$plural' and '\$select'"
+            )
             value is JsonObject && PLURAL in value -> parsePlural(value, path, locale)
+            value is JsonObject && SELECT in value -> parseSelect(value, path, locale)
             value is JsonObject -> throw TranslationMessageSyntaxException(
-                "Translation '$path' must be text or a nested plural, but was an object without '\$plural'"
+                "Translation '$path' must be text, a \$plural or a \$select object, but was an object without '\$plural' or '\$select'"
             )
             value is JsonPrimitive && value !is JsonNull -> parsePattern(value.content, path)
             else -> throw TranslationMessageSyntaxException(
-                "Translation '$path' must be text or a nested plural, but was ${value.describe()}"
+                "Translation '$path' must be text, a \$plural or a \$select object, but was ${value.describe()}"
             )
         }
     }
@@ -183,8 +188,49 @@ internal object LocaleParser {
         return TranslationMessage.Plural(parameter, exact, categories, other)
     }
 
+    private fun parseSelect(value: JsonObject, path: String, locale: Locale): TranslationMessage {
+        fun error(reason: String): Nothing = throw TranslationMessageSyntaxException("Select translation '$path' $reason")
+
+        val parameter = value.getValue(SELECT).let { name ->
+            val text = (name as? JsonPrimitive)?.takeIf {
+                it.isString
+            }?.content
+            if (text == null || !isParameterName(text)) {
+                error("must name its parameter in '\$select', but was ${if (text != null) "'$text'" else name.describe()}")
+            }
+            text
+        }
+
+        val branches = mutableMapOf<String, TranslationMessage>()
+        for((key, branch) in value) {
+            if(key == SELECT) {
+                continue
+            }
+
+            if(!key.startsWith("$")){
+                error("can only contain '\$select' and branches starting with '\$', but also has '$key'")
+            }
+
+            val name = key.substring(1)
+            if(!isSelectBranchName(name)) {
+                error("has invalid branch '$key'")
+            }
+
+            branches[name] = parseMessage(branch, "$path.$key", locale)
+        }
+
+        val other = branches.remove("other")
+            ?: error("must have an '\$other' branch")
+
+        return TranslationMessage.Select(parameter, branches, other)
+    }
+
     private fun isParameterName(name: String): Boolean {
         return name.isNotEmpty() && name.first().isLetter() && name.all { it.isLetterOrDigit() || it == '_' }
+    }
+
+    private fun isSelectBranchName(name: String): Boolean {
+        return name.isNotEmpty() && name.all { it.isLetterOrDigit() || it == '_' || it == '-' }
     }
 
     private fun describe(categories: Set<PluralCategory>): String {

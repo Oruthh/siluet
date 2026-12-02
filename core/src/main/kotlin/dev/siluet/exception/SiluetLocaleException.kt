@@ -4,7 +4,7 @@ package dev.siluet.exception
  * Thrown when a locale file (e.g. `locales/en.json`) is invalid: its root is not a JSON object,
  * a translation is `null` or an array instead of text or a nested object, two keys collide
  * after flattening (e.g. `"a.b"` and `"a": { "b": ... }`), a key segment starts with `$`,
- * a translation has invalid `{name}` parameter syntax, or a plural object (`$plural`) is invalid.
+ * a translation has invalid `{name}` parameter syntax, or a plural (`$plural`) or select (`$select`) object is invalid.
  *
  * The message ends with the source name, e.g.
  * `Translation 'nav.home' must be text or a nested object, but was null in /theme/locales/en.json`

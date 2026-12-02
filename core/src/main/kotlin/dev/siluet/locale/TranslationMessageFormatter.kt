@@ -68,6 +68,10 @@ internal object TranslationMessageFormatter {
                 val branch = selectPluralBranch(key, message, messageLocale, params, strictMode, origin)
                 format(key, branch, messageLocale, renderLocale, params, strictMode, origin)
             }
+            is TranslationMessage.Select -> {
+                val branch = selectSelectBranch(key, message, messageLocale, params, strictMode, origin)
+                format(key, branch, messageLocale, renderLocale, params, strictMode, origin)
+            }
         }
     }
 
@@ -104,6 +108,37 @@ internal object TranslationMessageFormatter {
         }
         return message.categories[PluralRules.category(messageLocale, printed)]
             ?: message.other
+    }
+
+    private fun selectSelectBranch(
+        key: String,
+        message: TranslationMessage.Select,
+        messageLocale: Locale,
+        params: Map<String, Any?>,
+        strictMode: Boolean,
+        origin: String?,
+    ): TranslationMessage {
+        if(message.parameter !in params){
+            if (strictMode) {
+                throw MissingTranslationParameterException(key, message.parameter, messageLocale, origin)
+            }
+            return message.other
+        }
+
+        val value = params[message.parameter]
+            ?: return message.other
+
+        val branchName = when (value) {
+            is String -> value
+            is Enum<*> -> value.name
+            is Boolean -> value.toString()
+            else -> throw InvalidTranslationParameterException(
+                "Parameter '${message.parameter}' of translation '$key' must be text, an enum or a boolean, " +
+                        "but was ${value::class.simpleName}" + (origin?.let { " $it" } ?: "")
+            )
+        }
+
+        return message.branches[branchName] ?: message.other
     }
 
     private fun printedNumber(value: Number): BigDecimal {
