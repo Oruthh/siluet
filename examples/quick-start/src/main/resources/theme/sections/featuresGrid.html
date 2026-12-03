@@ -1,8 +1,8 @@
 <!-- Read a numeric property to dynamically set the CSS grid columns -->
 <section class="features-wrapper" style="grid-template-columns: repeat({{ section.properties.columns }}, 1fr);">
 
-    <!-- Read a string property (auto-translated thanks to the 't:' prefix) -->
-    <h2 class="section-title">{{ section.properties.title }}</h2>
+    <!-- Translate text for the render locale with the t filter -->
+    <h2 class="section-title">{{ "store.whyChooseUs" | t }}</h2>
 
     <div class="features-list">
         <!-- Iterate over the blocks array defined in JSON -->

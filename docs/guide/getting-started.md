@@ -113,7 +113,7 @@ fun main() {
     // 1. Create the engine. Everything shared by all themes is configured here:
     //    filters, directives, plugins, the security policy and render limits.
     //    The default locale is used by every theme that does not set its own: for renders
-    //    without a locale and when a locale file is missing.
+    //    without a locale and for translations missing from the requested locale's files.
     val siluet = Siluet {
         defaultLocale = Locale.ENGLISH
     }
