@@ -29,8 +29,8 @@ tasks.test {
     useJUnitPlatform()
 }
 
-tasks.jar {
-    from(rootProject.file("NOTICE")) {
+tasks.withType<Jar>().configureEach {
+    from(rootProject.files("LICENSE", "NOTICE")) {
         into("META-INF")
     }
 }

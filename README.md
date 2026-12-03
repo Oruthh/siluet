@@ -203,6 +203,10 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 Unless otherwise noted, this notice applies to all files in this repository.
 See [LICENSE](LICENSE) for the full license text.
 
+The CLDR plural rules in `core/src/main/resources/dev/siluet/locale/plural/plurals.json`
+come from the Unicode Common Locale Data Repository and are distributed under the
+Unicode License V3. See [NOTICE](NOTICE).
+
 The Siluet logo and banner images, including `logo.svg`, `baner.svg` and their
 copies in the documentation, are not covered by the MPL and may not be used
 without permission. You are welcome to refer to the project by its name, but
