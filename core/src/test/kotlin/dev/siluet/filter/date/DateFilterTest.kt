@@ -1,5 +1,6 @@
 package dev.siluet.filter.date
 
+import dev.siluet.adapter.ValueAdapters
 import dev.siluet.render.RenderContext
 import dev.siluet.render.attribute.RenderAttributes
 import org.junit.jupiter.api.Test
@@ -41,7 +42,8 @@ class DateFilterTest {
     ): Any? = filter.apply(value, args.toList(), emptyMap(), RenderContext(
         locale = locale,
         zoneId = zoneId,
-        attributes = RenderAttributes.EMPTY
+        attributes = RenderAttributes.EMPTY,
+        adapters = ValueAdapters.EMPTY
     ))
 
     // --- Locale-aware styles (issue #14) -------------------------------------------------------

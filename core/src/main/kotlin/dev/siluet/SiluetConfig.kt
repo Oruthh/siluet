@@ -1,5 +1,7 @@
 package dev.siluet
 
+import dev.siluet.adapter.AdapterKey
+import dev.siluet.adapter.ValueAdapter
 import dev.siluet.cache.CacheConfig
 import dev.siluet.directive.BuiltInDirective
 import dev.siluet.loader.SiluetAssetLoader
@@ -10,13 +12,14 @@ import dev.siluet.filter.Filter
 import dev.siluet.plugin.SiluetPlugin
 import dev.siluet.render.RenderContext
 import java.util.Locale
+import kotlin.reflect.KClass
 import kotlin.time.TimeSource
 
 /**
  * DSL configuration for instantiating a [Siluet] template engine.
  *
  * Provides options for cache limits, reflection security, iteration guardrails, custom directives,
- * filters, and third-party plugins. Everything configured here is shared by all themes created with
+ * filters, value adapters, and third-party plugins. Everything configured here is shared by all themes created with
  * [Siluet.theme]; the asset loader is configured per theme in [dev.siluet.theme.SiluetThemeConfig].
  * The [defaultLocale] set here is used by every theme that does not set its own.
  *
@@ -177,6 +180,11 @@ class SiluetConfig {
     val directives: Map<String, Directive>
         get() = registeredDirectives.mapValues { it.value.value }
 
+    private val registeredAdapters = mutableMapOf<AdapterKey, Registration<ValueAdapter<Any, Any>>>()
+
+    internal val adapters: Map<AdapterKey, ValueAdapter<Any, Any>>
+        get() = registeredAdapters.mapValues { it.value.value }
+
     /**
      * Registers a custom [Filter] instance under the specified [name].
      *
@@ -253,11 +261,63 @@ class SiluetConfig {
     }
 
     /**
+     * Registers a [ValueAdapter] that converts values of [source] into [target], for filters and directives that ask
+     * for a [target] through [RenderContext.adapters].
+     *
+     * Prefer the overload with type arguments in Kotlin; this one is meant for Java and for types known only at
+     * runtime. Adapters are shared by all themes. Each pair of [source] and [target] can be registered only once,
+     * by the application or by one [SiluetPlugin]; pairs with the same target and different sources, such as
+     * `Number` and `BigDecimal`, may both be registered and are tried in registration order.
+     *
+     * @param source The type the adapter reads; subclasses and implementations of it match too.
+     * @param target The type the adapter produces.
+     * @param adapter The adapter.
+     * @throws IllegalArgumentException if an adapter for the same [source] and [target] is already registered. The
+     * message names who registered it first, e.g. `Adapter from MonetaryAmount to Money is already registered by MoneyPlugin.`
+     */
+    fun <S : Any, T : Any> adapter(source: KClass<S>, target: KClass<T>, adapter: ValueAdapter<S, T>){
+        val key = AdapterKey(source, target)
+        if(registeredAdapters.containsKey(key)){
+            val registeredAdapter = registeredAdapters[key]
+            val registrationOwner = registeredAdapter?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
+            throw IllegalArgumentException("Adapter from ${source.simpleName} to ${target.simpleName} is already registered by $registrationOwner.")
+        }
+        @Suppress("UNCHECKED_CAST")
+        registeredAdapters[key] = Registration(adapter as ValueAdapter<Any, Any>, installingPlugin?.javaClass)
+    }
+
+    /**
+     * Registers a [ValueAdapter] that converts values of [S] into [T], for filters and directives that ask for a [T]
+     * through [RenderContext.adapters].
+     *
+     * Adapters let templates work with the application's own types: a plugin's filter asks for the type it
+     * understands, and the application tells the engine how to get there. Adapters are used only when a filter or
+     * directive asks for them, never for printing, property access, `@if`, comparisons or `@for`. The built-in `date`
+     * filter uses them for values it can't read directly.
+     *
+     * ### Example:
+     * ```kotlin
+     * val siluet = Siluet {
+     *     adapter<kotlinx.datetime.Instant, java.time.Instant> { it.toJavaInstant() }
+     * }
+     * ```
+     *
+     * Each pair of [S] and [T] can be registered only once, by the application or by one [SiluetPlugin].
+     *
+     * @param adapter The adapter, usually a lambda; return `null` from it to let the next adapter for [T] try.
+     * @throws IllegalArgumentException if an adapter for the same [S] and [T] is already registered; see the
+     * [KClass] overload.
+     */
+    inline fun <reified S : Any, reified T : Any> adapter(adapter: ValueAdapter<S, T>) {
+        adapter(S::class, T::class, adapter)
+    }
+
+    /**
      * Installs and configures a [SiluetPlugin].
      *
-     * Plugins encapsulate bundles of filters and directives. Filters and directives registered
-     * while the plugin is installed belong to that plugin, which is named in the error when
-     * another registration uses the same name. A plugin may install other plugins.
+     * Plugins encapsulate bundles of filters, directives and value adapters. Everything registered
+     * while the plugin is installed belongs to that plugin, which is named in the error when
+     * another registration uses the same name or adapter pair. A plugin may install other plugins.
      *
      * ### Example:
      * ```kotlin
@@ -271,7 +331,8 @@ class SiluetConfig {
      * @param configure Optional configuration lambda applied to the plugin's config object.
      * @return This [SiluetConfig] instance for method chaining.
      * @throws IllegalArgumentException if a plugin of the same class is already installed, or if
-     * the plugin registers a built-in or already registered filter or directive name.
+     * the plugin registers a built-in or already registered filter or directive name, or an
+     * already registered adapter pair.
      */
     fun <TConfig : Any> install(
         plugin: SiluetPlugin<TConfig>,

@@ -1,5 +1,6 @@
 package dev.siluet.filter.string
 
+import dev.siluet.adapter.ValueAdapters
 import dev.siluet.blueprint.Template
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.filter.BuiltInFilter
@@ -25,7 +26,8 @@ class DefaultFilterTest {
     private val renderContext = RenderContext(
         locale = Locale.ENGLISH,
         zoneId = ZoneOffset.UTC,
-        attributes = RenderAttributes.EMPTY
+        attributes = RenderAttributes.EMPTY,
+        adapters = ValueAdapters.EMPTY
     )
 
     private fun apply(value: Any?, vararg args: Any?): Any? = filter.apply(value, args.toList(), emptyMap(), renderContext)

@@ -110,7 +110,7 @@ Like any printed value, the translation is HTML-escaped, parameter values includ
 ## Date Formatting
 
 ### `date`
-Formats standard Java date/time objects (like `LocalDateTime`, `LocalDate`, `ZonedDateTime`) into readable strings. It is context-aware and respects the `Locale` and `ZoneId` provided during engine rendering.
+Formats standard Java date/time objects (like `LocalDateTime`, `LocalDate`, `ZonedDateTime`) into readable strings. It is context-aware and respects the `Locale` and `ZoneId` provided during engine rendering. Values of other date libraries work through [value adapters](#accepted-values).
 
 The `date` filter accepts a format argument. You can use standard Java `DateTimeFormatter` patterns or one of the predefined aliases.
 
@@ -162,6 +162,27 @@ You can pass any standard Java date-time pattern directly into the filter. Month
 <!-- Renders: Thursday, November 5, 2026 -->
 <p>{{ eventDate | date("EEEE, MMMM d, yyyy") }}</p>
 ```
+
+#### Accepted Values
+
+| Value | Read as |
+| :--- | :--- |
+| `ZonedDateTime`, `OffsetDateTime`, `Instant` | That moment, shown in the render context's `ZoneId` |
+| `LocalDateTime` | That date and time in the render context's `ZoneId` |
+| `LocalDate` | The start of that day |
+| A number | Epoch seconds, or epoch milliseconds for values above `100000000000` |
+| A string | ISO-8601: an instant (`2026-11-10T12:00:00Z`), a date-time or a date |
+| `null` | Prints nothing |
+
+Any other value, for example a `kotlinx.datetime.Instant` or a string in another format, is passed to the engine's [value adapters](/reference/extending#value-adapters). The filter asks them for `ZonedDateTime`, `OffsetDateTime`, `Instant`, `LocalDateTime` and `LocalDate`, in that order, and formats the first result, so one adapter makes every style and pattern work for that type:
+
+```kotlin
+val siluet = Siluet {
+    adapter<kotlinx.datetime.Instant, java.time.Instant> { it.toJavaInstant() }
+}
+```
+
+Values from the table are always read directly; an adapter registered for them, e.g. from `Number`, is not used. A value that neither the filter nor an adapter can read fails the render with `Filter 'date' failed: cannot read '<value>' (<type>) as a date or time; …`.
 
 ## Number Formatting
 

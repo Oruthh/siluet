@@ -1,5 +1,6 @@
 package dev.siluet.filter.string
 
+import dev.siluet.adapter.ValueAdapters
 import dev.siluet.filter.Filter
 import dev.siluet.render.RenderContext
 import dev.siluet.render.attribute.RenderAttributes
@@ -20,7 +21,8 @@ class LocaleAwareCaseFilterTest {
         apply(value, emptyList(), emptyMap(), RenderContext(
             locale = locale,
             zoneId = ZoneOffset.UTC,
-            attributes = RenderAttributes.EMPTY
+            attributes = RenderAttributes.EMPTY,
+            adapters = ValueAdapters.EMPTY
         ))
 
     // --- uppercase -------------------------------------------------------------------------------

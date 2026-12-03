@@ -5,12 +5,12 @@ import dev.siluet.SiluetConfig
 /**
  * Extension contract for modular plugins extending the Siluet templating engine.
  *
- * Plugins bundle cohesive sets of template filters, custom directives, specialized
+ * Plugins bundle cohesive sets of template filters, custom directives, value adapters, specialized
  * asset loaders, or runtime security policies into reusable modules.
  *
- * A plugin can be installed only once per configuration, and the filter and directive names it
- * registers must not clash with built-in names, with the application's own registrations or
- * with other plugins; a clash throws an [IllegalArgumentException] naming both sides.
+ * A plugin can be installed only once per configuration, and the filter and directive names and
+ * the adapter pairs it registers must not clash with built-in names, with the application's own
+ * registrations or with other plugins; a clash throws an [IllegalArgumentException] naming both sides.
  *
  * ### Example Implementation:
  * ```kotlin

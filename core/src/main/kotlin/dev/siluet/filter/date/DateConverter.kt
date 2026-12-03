@@ -3,6 +3,7 @@ package dev.siluet.filter.date
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeParseException
@@ -15,6 +16,7 @@ internal object DateConverter {
             is Instant -> value.atZone(zoneId)
             is LocalDateTime -> value.atZone(zoneId)
             is LocalDate -> value.atStartOfDay(zoneId)
+            is OffsetDateTime -> value.atZoneSameInstant(zoneId)
             is Number -> {
                 val epoch = value.toLong()
                 val instant = if (epoch > 100_000_000_000L) {

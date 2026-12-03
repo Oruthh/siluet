@@ -96,12 +96,22 @@ class SiluetTheme internal constructor(
      * @throws SiluetBlueprintException If the template or a section group it uses is invalid.
      * @throws SiluetAssetNotFoundException If the template does not exist.
      */
-    fun render(templateName: String, model: Any = Unit, contextBuilder: RenderContext.Builder.() -> Unit = {}): String {
+    fun render(
+        templateName: String,
+        model: Any = Unit,
+        contextBuilder: RenderContext.Builder.() -> Unit = {}
+    ): String {
         cacheBudget.beforeRender(cache)
         return try{
             val template = templateLoader.getOrCompileTemplate(templateName)
             val layoutView = viewsLoader.getOrCompileLayoutView(template.layout)
-            renderer.render(layoutView.ast, model, template, this, contextBuilder)
+            renderer.render(
+                nodes = layoutView.ast,
+                model = model,
+                template = template,
+                theme = this,
+                contextBuilder = contextBuilder
+            )
         } catch (e: RenderException) {
             throw SiluetViewException(e.message!!, e.sourceLocation)
         } catch (e: ParseException) {

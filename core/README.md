@@ -10,7 +10,7 @@ The `:core` module provides compilation, AST parsing, runtime evaluation, securi
 
 - **Security & Sandboxing:** Multi-tier reflection guardrails via `SecurityPolicy` preventing access to forbidden classes (`System`, `Runtime`, `ProcessBuilder`), internal packages, and dangerous members.
 
-- **Extensible Architecture:** First-class support for custom pipe filters (`Filter`), tag/block directives (`Directive`), and modular extensions (`SiluetPlugin`).
+- **Extensible Architecture:** First-class support for custom pipe filters (`Filter`), tag/block directives (`Directive`), value adapters that map application types to the types filters understand (`ValueAdapter`), and modular extensions (`SiluetPlugin`).
 
 - **Themes & Caching:** One engine serves one or many themes (`SiluetTheme`), e.g. one per tenant. Each theme has its own asset loader, translations and a bounded, thread-safe cache of compiled views, templates and section groups, with per-theme and engine-wide limits, LRU and idle eviction (`CacheConfig`).
 

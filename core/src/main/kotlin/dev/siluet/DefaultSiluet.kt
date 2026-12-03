@@ -1,5 +1,6 @@
 package dev.siluet
 
+import dev.siluet.adapter.ValueAdapters
 import dev.siluet.cache.CacheBudget
 import dev.siluet.cache.ThemeCache
 import kotlinx.serialization.json.Json
@@ -41,7 +42,10 @@ class DefaultSiluet(
             strictMode = config.strictMode,
             accessor = propertyAccessor,
             filters = config.filters + defaultFilters,
-            directives = config.directives
+            directives = config.directives,
+            valueAdapters = ValueAdapters(
+                adapters = config.adapters
+            )
         )
         
         cacheBudget = CacheBudget(
@@ -99,7 +103,7 @@ class DefaultSiluet(
             renderer = renderer,
             cache = themeCache,
             cacheBudget = cacheBudget,
-            renderAttributes = themeConfig.renderAttributesBuilder.build(),
+            renderAttributes = themeConfig.renderAttributesBuilder.build()
         )
 
         cacheBudget.register(theme, themeCache)

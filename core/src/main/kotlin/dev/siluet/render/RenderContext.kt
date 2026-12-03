@@ -1,5 +1,6 @@
 package dev.siluet.render
 
+import dev.siluet.adapter.ValueAdapters
 import dev.siluet.locale.LocaleRegistry
 import dev.siluet.render.attribute.RenderAttributes
 import java.time.ZoneId
@@ -9,8 +10,9 @@ import java.util.Locale
  * Immutable runtime execution context passed to template evaluations, filters, and directives.
  *
  * Encapsulates regional and temporal configurations—such as the target [locale] for translations,
- * currency, and number formatting, alongside the [zoneId] for timezone-aware date and time representations—and
- * the render [attributes] that the application and plugins pass to filters and directives.
+ * currency, and number formatting, alongside the [zoneId] for timezone-aware date and time representations—the
+ * render [attributes] that the application and plugins pass to filters and directives, and the engine's value
+ * [adapters].
  *
  * Instances are typically configured per render invocation via [RenderContext.Builder]:
  * ```kotlin
@@ -25,11 +27,14 @@ import java.util.Locale
  * @property zoneId The active [ZoneId] used to normalize temporal values and timestamps during formatting.
  * @property attributes The render attributes of this render: the values set in [Builder.attributes], falling back to
  * the theme's values from [dev.siluet.theme.SiluetThemeConfig.attributes]. Not visible to template expressions.
+ * @property adapters The value adapters registered on the engine with [dev.siluet.SiluetConfig.adapter]. Filters and
+ * directives call `adapters.adapt<T>(value)` to get a value as the type they understand.
  */
 class RenderContext internal constructor(
     val locale: Locale,
     val zoneId: ZoneId,
     val attributes: RenderAttributes,
+    val adapters: ValueAdapters,
     internal val localeRegistry: LocaleRegistry ?= null
 ) {
     /**
@@ -79,12 +84,14 @@ class RenderContext internal constructor(
         internal fun build(
             localeRegistry: LocaleRegistry,
             defaultLocale: Locale,
-            renderAttributes: RenderAttributes
+            renderAttributes: RenderAttributes,
+            valueAdapters: ValueAdapters,
         ): RenderContext {
             return RenderContext(
                 locale = locale ?: defaultLocale,
                 zoneId = zoneId,
                 attributes = renderAttributesBuilder.build(renderAttributes),
+                adapters = valueAdapters,
                 localeRegistry = localeRegistry
             )
         }

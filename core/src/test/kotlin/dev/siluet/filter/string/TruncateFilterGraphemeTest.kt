@@ -1,5 +1,6 @@
 package dev.siluet.filter.string
 
+import dev.siluet.adapter.ValueAdapters
 import dev.siluet.render.RenderContext
 import dev.siluet.render.attribute.RenderAttributes
 import org.junit.jupiter.api.Test
@@ -19,7 +20,8 @@ class TruncateFilterGraphemeTest {
         filter.apply(value, listOf(length), emptyMap(), RenderContext(
             locale = locale,
             zoneId = ZoneOffset.UTC,
-            attributes = RenderAttributes.EMPTY
+            attributes = RenderAttributes.EMPTY,
+            adapters = ValueAdapters.EMPTY
         ))
 
     // --- emoji -----------------------------------------------------------------------------------

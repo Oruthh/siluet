@@ -1,6 +1,6 @@
 # Extending Siluet
 
-Siluet can be extended from your Kotlin code with custom filters, custom directives, reusable plugins and asset loaders that read themes from anywhere. Filters, directives and plugins are registered once, in the `Siluet { }` block, and are available in every theme. Asset loaders and render attributes are set per theme, in `siluet.theme { }`.
+Siluet can be extended from your Kotlin code with custom filters, custom directives, value adapters, reusable plugins and asset loaders that read themes from anywhere. Filters, directives, value adapters and plugins are registered once, in the `Siluet { }` block, and are available in every theme. Asset loaders and render attributes are set per theme, in `siluet.theme { }`.
 
 ---
 
@@ -139,7 +139,7 @@ If a directive throws, the render fails with a `SiluetViewException` that points
 
 ## Plugins
 
-A plugin bundles filters and directives into a reusable module with its own configuration:
+A plugin bundles filters, directives and [value adapters](#value-adapters) into a reusable module with its own configuration:
 
 ```kotlin
 class MoneyConfig {
@@ -169,7 +169,7 @@ val siluet = Siluet {
 }
 ```
 
-A plugin can be installed only once, and the names it registers must not clash with built-in names, with the application's own filters and directives or with other plugins. A clash fails when the configuration is built, with a message that names both sides, e.g. `Filter 'money' is already registered by MoneyPlugin.`
+A plugin can be installed only once, and the names and adapter pairs it registers must not clash with built-in names, with the application's own filters, directives and adapters or with other plugins. A clash fails when the configuration is built, with a message that names both sides, e.g. `Filter 'money' is already registered by MoneyPlugin.`
 
 ---
 
@@ -244,6 +244,44 @@ object ImagesPlugin : SiluetPlugin<ImagesConfig> {
     }
 }
 ```
+
+---
+
+## Value Adapters
+
+A filter understands a few types, but applications bring their own: a `kotlinx.datetime.Instant` instead of a `java.time.Instant`, a Moneta `MonetaryAmount` or a custom `Price` class instead of the money type a plugin expects. A value adapter tells the engine how to turn one into the other, so the filter keeps working with its own type and the application doesn't have to convert every value in its view models.
+
+Register an adapter in `Siluet { }`, from the application's type to the type a filter understands:
+
+```kotlin
+val siluet = Siluet {
+    adapter<kotlinx.datetime.Instant, java.time.Instant> { it.toJavaInstant() }
+    adapter<Price, Money> { Money(it.amount, Currency.getInstance(it.currencyCode)) }
+}
+```
+
+A filter or directive asks for the type it understands with `context.adapters.adapt<T>(value)`. It gets the value as is when it already has that type, the converted value when an adapter handles it, or `null`:
+
+```kotlin
+filter("money") { value, _, _, context ->
+    val money = context.adapters.adapt<Money>(value)
+        ?: throw IllegalArgumentException("unsupported value of type ${value?.let { it::class.simpleName }}")
+    formatMoney(money, context.locale)
+}
+```
+
+The built-in [`date` filter](/reference/filters#accepted-values) asks for `java.time` types this way, so the first adapter above is all it takes to format kotlinx-datetime values with every date style.
+
+- **Shared by the engine:** adapters are registered once and used by every theme. Plugins register them in `install()`, next to their filters, with `builder.adapter<S, T> { … }`.
+- **One adapter per pair:** each pair of source and target type can be registered only once; a second registration fails when the configuration is built, e.g. `Adapter from MonetaryAmount to Money is already registered by MoneyPlugin.` Pairs with the same target and different sources, such as `Number` and `BigDecimal`, are fine.
+- **Lookup order:** adapters for the requested type are tried in registration order. An adapter registered for a supertype or an interface also receives its subclasses and implementations. Returning `null` from an adapter means "not mine", and the next one is tried.
+- **One step only:** adapters are not chained; an adapter from `A` to `B` and one from `B` to `C` don't convert an `A` into a `C`.
+- **Classes, not type arguments:** generic type arguments are erased at runtime, so an adapter for `List<Foo>` also receives a `List<Bar>`.
+- **Only when asked for:** printing, property access, `@if`, comparisons and `@for` always see the original value. Templates never notice adapters; only filters and directives that call `adapt` do.
+- **Errors:** an exception thrown by an adapter fails the render as an error of the filter or directive that asked, e.g. `Filter 'money' failed: <message>`.
+- **Thread-safe:** adapters are called from concurrent renders, so keep them stateless.
+
+For Java, or when the types are only known at runtime, use `adapter(Source::class, Target::class, ValueAdapter { … })` and `context.adapters.adapt(value, Target::class)`.
 
 ---
 

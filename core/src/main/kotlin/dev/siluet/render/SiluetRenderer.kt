@@ -1,5 +1,6 @@
 package dev.siluet.render
 
+import dev.siluet.adapter.ValueAdapters
 import dev.siluet.exception.internal.ComponentViewNotFoundException
 import dev.siluet.exception.internal.SectionsGroupNotFoundException
 import dev.siluet.blueprint.Template
@@ -39,15 +40,23 @@ internal class SiluetRenderer(
     private val strictMode: Boolean,
     private val accessor: PropertyAccessor = CachedReflectionPropertyAccessor(),
     private val filters: Map<String, Filter> = emptyMap(),
-    private val directives: Map<String, Directive> = emptyMap()
+    private val directives: Map<String, Directive> = emptyMap(),
+    private val valueAdapters: ValueAdapters = ValueAdapters.EMPTY
 ) {
-    fun render(nodes: List<SiluetNode>, model: Any?, template: Template, theme: SiluetTheme, contextBuilder: RenderContext.Builder.() -> Unit = {}): String {
+    fun render(
+        nodes: List<SiluetNode>,
+        model: Any?,
+        template: Template,
+        theme: SiluetTheme,
+        contextBuilder: RenderContext.Builder.() -> Unit = {}
+    ): String {
         val renderContext = RenderContext.Builder().apply (
             contextBuilder
         ).build(
             localeRegistry = theme.translations,
             defaultLocale = theme.translations.defaultLocale,
-            renderAttributes = theme.renderAttributes
+            renderAttributes = theme.renderAttributes,
+            valueAdapters = valueAdapters
         )
 
         val globals = GlobalObjects(

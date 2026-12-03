@@ -78,7 +78,7 @@ class SiluetFilterErrorTest {
     fun `date names itself for a value it cannot read`() {
         assertEquals(
             "Filter 'date' failed: cannot read 'hello' (String) as a date or time; " +
-                "expected a java.time value, epoch seconds/millis or an ISO-8601 string",
+                "expected a java.time value, epoch seconds/millis, an ISO-8601 string or a value with an adapter to a java.time type",
             renderError("{{ text | date }}").message
         )
     }
