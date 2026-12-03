@@ -1,12 +1,12 @@
 # Extending Siluet
 
-Siluet can be extended from your Kotlin code with custom filters, custom directives, reusable plugins and asset loaders that read themes from anywhere. Filters, directives and plugins are registered once, in the `Siluet { }` block, and are available in every theme. Asset loaders are set per theme, in `siluet.theme { }`.
+Siluet can be extended from your Kotlin code with custom filters, custom directives, reusable plugins and asset loaders that read themes from anywhere. Filters, directives and plugins are registered once, in the `Siluet { }` block, and are available in every theme. Asset loaders and render attributes are set per theme, in `siluet.theme { }`.
 
 ---
 
 ## Custom Filters
 
-A filter receives the value on the left of `|`, the positional arguments, the named arguments and the current `RenderContext` (locale and time zone). Register it with a lambda:
+A filter receives the value on the left of `|`, the positional arguments, the named arguments and the current `RenderContext` (locale, time zone and [render attributes](#render-attributes)). Register it with a lambda:
 
 ```kotlin
 val siluet = Siluet {
@@ -170,6 +170,80 @@ val siluet = Siluet {
 ```
 
 A plugin can be installed only once, and the names it registers must not clash with built-in names, with the application's own filters and directives or with other plugins. A clash fails when the configuration is built, with a message that names both sides, e.g. `Filter 'money' is already registered by MoneyPlugin.`
+
+---
+
+## Render Attributes
+
+Filters, directives and plugins are shared by all themes, but they often need a setting that differs per tenant or per request: a CDN base URL, a default currency, the HTML tags allowed in a merchant's content. The template model is the wrong place for such values: components see only the arguments they get, and any template could print them. Render attributes pass these settings to your Kotlin code instead.
+
+Define a typed key once, usually in an object of your plugin or application:
+
+```kotlin
+object ImageAttributes {
+    val CdnBaseUrl = RenderAttributeKey<String>("cdnBaseUrl")
+}
+```
+
+Read it in a filter or directive through `context.attributes`. The result has the type of the key, or is `null` when nothing sets it:
+
+```kotlin
+val siluet = Siluet {
+    filter("image") { value, _, _, context ->
+        val baseUrl = context.attributes[ImageAttributes.CdnBaseUrl] ?: "/images"
+        "$baseUrl/$value"
+    }
+}
+```
+
+Set the value for a theme, for a single render, or both:
+
+```kotlin
+val theme = siluet.theme {
+    assetLoader = DatabaseAssetLoader(repository, themeId)
+    attributes {
+        this[ImageAttributes.CdnBaseUrl] = "https://cdn.example.com/shop-42"
+    }
+}
+
+val preview = theme.render("product", model) {
+    attributes {
+        this[ImageAttributes.CdnBaseUrl] = "https://staging-cdn.example.com/shop-42"
+    }
+}
+```
+
+```html
+<img src="{{ product.photo | image }}" alt="{{ product.name }}">
+<!-- <img src="https://cdn.example.com/shop-42/mug.jpg" alt="Mug"> -->
+```
+
+| Level | Where | Lasts |
+| :--- | :--- | :--- |
+| Theme | `siluet.theme { attributes { } }` | As long as the theme |
+| Render | `theme.render(...) { attributes { } }` | One render |
+
+- **Lookup order:** render, then theme, then `null`. A render-level value replaces the theme's value of the same key for that render only; the next render sees the theme's value again. Your code reads the merged result and doesn't need to know where a value came from.
+- **Blocks add up:** several `attributes { }` blocks are merged, and a later value of the same key replaces an earlier one. Values can't be `null`; to leave a key without a value, don't set it. `contains(key)`, or `key in context.attributes`, tells whether a key has a value.
+- **Keys are compared by instance:** the name is only used in messages. Two plugins that both name a key `cdnBaseUrl` don't see each other's values, as long as each uses its own key object.
+- **Not template variables:** templates can't read attributes. <span v-pre>`{{ cdnBaseUrl }}`</span> is an ordinary variable lookup and fails in strict mode. Your filter or directive decides what reaches the page, and a filter's result is escaped like any other print.
+- **Visible in the whole render:** in the layout, in sections and in components, including components that don't see the model.
+- **Read-only and thread-safe:** attributes never change during a render, so concurrent renders of one theme and renders of different themes never see each other's values.
+
+A plugin defines its keys next to its filters and can fall back to its own configuration when a theme sets no value:
+
+```kotlin
+object ImagesPlugin : SiluetPlugin<ImagesConfig> {
+    override fun install(builder: SiluetConfig, configure: ImagesConfig.() -> Unit) {
+        val config = ImagesConfig().apply(configure)
+
+        builder.filter("image") { value, _, _, context ->
+            val baseUrl = context.attributes[ImageAttributes.CdnBaseUrl] ?: config.defaultBaseUrl
+            "$baseUrl/$value"
+        }
+    }
+}
+```
 
 ---
 

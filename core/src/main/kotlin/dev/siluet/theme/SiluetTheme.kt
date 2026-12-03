@@ -20,6 +20,7 @@ import dev.siluet.loader.SiluetViewsLoader
 import dev.siluet.locale.LocaleRegistry
 import dev.siluet.render.RenderContext
 import dev.siluet.render.SiluetRenderer
+import dev.siluet.render.attribute.RenderAttributes
 import dev.siluet.view.SiluetSectionView
 import dev.siluet.view.SiluetView
 import java.util.Locale
@@ -57,6 +58,7 @@ class SiluetTheme internal constructor(
     private val renderer: SiluetRenderer,
     private val cache: ThemeCache,
     private val cacheBudget: CacheBudget,
+    internal val renderAttributes: RenderAttributes,
 ) {
     internal fun getComponentView(name: String): SiluetView {
         return viewsLoader.getOrCompileComponentView(name)
@@ -87,7 +89,8 @@ class SiluetTheme internal constructor(
      *
      * @param templateName The identifier of the template configuration (without the `.json` extension).
      * @param model The data model exposed to layouts and sections. Defaults to [Unit] when no data is required.
-     * @param contextBuilder Optional DSL builder configuring render-time context parameters such as locale or timezone.
+     * @param contextBuilder Optional DSL builder configuring render-time context parameters such as locale, timezone
+     * or render attributes.
      * @return The fully rendered HTML string.
      * @throws SiluetViewException If rendering fails at a position in an HTML view.
      * @throws SiluetBlueprintException If the template or a section group it uses is invalid.

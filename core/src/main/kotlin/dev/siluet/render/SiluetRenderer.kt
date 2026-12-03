@@ -42,7 +42,13 @@ internal class SiluetRenderer(
     private val directives: Map<String, Directive> = emptyMap()
 ) {
     fun render(nodes: List<SiluetNode>, model: Any?, template: Template, theme: SiluetTheme, contextBuilder: RenderContext.Builder.() -> Unit = {}): String {
-        val renderContext = RenderContext.Builder().apply (contextBuilder).build(theme.translations, theme.translations.defaultLocale)
+        val renderContext = RenderContext.Builder().apply (
+            contextBuilder
+        ).build(
+            localeRegistry = theme.translations,
+            defaultLocale = theme.translations.defaultLocale,
+            renderAttributes = theme.renderAttributes
+        )
 
         val globals = GlobalObjects(
             localization = LocalizationInfo(

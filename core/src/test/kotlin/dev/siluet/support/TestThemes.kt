@@ -9,6 +9,7 @@ import dev.siluet.loader.SiluetTemplateLoader
 import dev.siluet.loader.SiluetViewsLoader
 import dev.siluet.locale.LocaleRegistry
 import dev.siluet.render.SiluetRenderer
+import dev.siluet.render.attribute.RenderAttributes
 import dev.siluet.theme.SiluetTheme
 import kotlinx.serialization.json.Json
 import java.util.Locale
@@ -41,5 +42,6 @@ internal fun testTheme(
         renderer = renderer,
         cache = cache,
         cacheBudget = budget,
+        renderAttributes = RenderAttributes.EMPTY
     )
 }

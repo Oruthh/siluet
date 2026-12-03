@@ -62,6 +62,17 @@ val html = resolver.themeFor(shop.themeId).render("product", model) {
 }
 ```
 
+Settings of a tenant that your own filters, directives or plugins need, such as a CDN base URL, go into the theme as [render attributes](/reference/extending#render-attributes), not into the model. Set them in the same `siluet.theme { }` block, e.g. in `themeFor` above:
+
+```kotlin
+siluet.theme {
+    assetLoader = DatabaseAssetLoader(repository, themeId)
+    attributes {
+        this[ImageAttributes.CdnBaseUrl] = stored.cdnBaseUrl
+    }
+}
+```
+
 Each shop can write its theme in a different language first, so the theme above takes its `defaultLocale` from the stored theme. Without it, the theme would use the engine's `defaultLocale`.
 
 A theme your application no longer references (e.g., after removing it from the map) is released together with its cache. See [Custom Asset Loaders](/reference/extending#custom-asset-loaders) for writing a loader.

@@ -7,6 +7,7 @@ import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
 import dev.siluet.render.RenderContext
 import dev.siluet.render.SiluetRenderer
+import dev.siluet.render.attribute.RenderAttributes
 import dev.siluet.support.testTheme
 import org.junit.jupiter.api.Test
 import java.time.ZoneOffset
@@ -21,7 +22,11 @@ import kotlin.test.assertTrue
 class DefaultFilterTest {
 
     private val filter = DefaultFilter()
-    private val renderContext = RenderContext(locale = Locale.ENGLISH, zoneId = ZoneOffset.UTC)
+    private val renderContext = RenderContext(
+        locale = Locale.ENGLISH,
+        zoneId = ZoneOffset.UTC,
+        attributes = RenderAttributes.EMPTY
+    )
 
     private fun apply(value: Any?, vararg args: Any?): Any? = filter.apply(value, args.toList(), emptyMap(), renderContext)
 

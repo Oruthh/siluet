@@ -1,6 +1,7 @@
 package dev.siluet.filter.string
 
 import dev.siluet.render.RenderContext
+import dev.siluet.render.attribute.RenderAttributes
 import org.junit.jupiter.api.Test
 import java.time.ZoneOffset
 import java.util.Locale
@@ -15,7 +16,11 @@ class TruncateFilterGraphemeTest {
     private val filter = TruncateFilter()
 
     private fun truncate(value: String, length: Int, locale: Locale = Locale.ENGLISH): Any? =
-        filter.apply(value, listOf(length), emptyMap(), RenderContext(locale = locale, zoneId = ZoneOffset.UTC))
+        filter.apply(value, listOf(length), emptyMap(), RenderContext(
+            locale = locale,
+            zoneId = ZoneOffset.UTC,
+            attributes = RenderAttributes.EMPTY
+        ))
 
     // --- emoji -----------------------------------------------------------------------------------
 

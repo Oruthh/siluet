@@ -1,6 +1,7 @@
 package dev.siluet.theme
 
 import dev.siluet.loader.SiluetAssetLoader
+import dev.siluet.render.attribute.RenderAttributes
 import java.util.Locale
 
 /**
@@ -42,4 +43,30 @@ class SiluetThemeConfig {
      * [IllegalArgumentException], so the output never depends on the JVM default locale.
      */
     var defaultLocale: Locale? = null
+
+    internal val renderAttributesBuilder: RenderAttributes.Builder = RenderAttributes.Builder()
+
+    /**
+     * Sets render attributes for every render of this theme, e.g. settings of a tenant that filters, directives and
+     * plugins read from [dev.siluet.render.RenderContext.attributes].
+     *
+     * A single render can replace a value with `attributes { }` in its own render block; see
+     * [dev.siluet.render.RenderContext.Builder.attributes]. Several blocks add up, and a later value of the same key
+     * replaces an earlier one. The values are read once, when the theme is created.
+     *
+     * ### Example:
+     * ```kotlin
+     * val theme = siluet.theme {
+     *     assetLoader = DatabaseAssetLoader(repository, themeId)
+     *     attributes {
+     *         this[ImageAttributes.CdnBaseUrl] = "https://cdn.example.com/shop-42"
+     *     }
+     * }
+     * ```
+     *
+     * @param block Lambda that sets values with `this[key] = value`.
+     */
+    fun attributes(block: RenderAttributes.Builder.() -> Unit) {
+        renderAttributesBuilder.block()
+    }
 }

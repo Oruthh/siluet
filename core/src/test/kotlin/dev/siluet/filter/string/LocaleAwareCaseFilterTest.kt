@@ -2,6 +2,7 @@ package dev.siluet.filter.string
 
 import dev.siluet.filter.Filter
 import dev.siluet.render.RenderContext
+import dev.siluet.render.attribute.RenderAttributes
 import org.junit.jupiter.api.Test
 import java.time.ZoneOffset
 import java.util.Locale
@@ -16,7 +17,11 @@ class LocaleAwareCaseFilterTest {
     private val azerbaijani: Locale = Locale.forLanguageTag("az")
 
     private fun Filter.applyIn(locale: Locale, value: Any?): Any? =
-        apply(value, emptyList(), emptyMap(), RenderContext(locale = locale, zoneId = ZoneOffset.UTC))
+        apply(value, emptyList(), emptyMap(), RenderContext(
+            locale = locale,
+            zoneId = ZoneOffset.UTC,
+            attributes = RenderAttributes.EMPTY
+        ))
 
     // --- uppercase -------------------------------------------------------------------------------
 

@@ -16,7 +16,7 @@ The `:core` module provides compilation, AST parsing, runtime evaluation, securi
 
 - **Pluggable Asset Loading:** Storage-agnostic asset resolution (`SiluetAssetLoader`) supporting classpath resources (`ResourceSiluetAssetLoader`), local filesystems, or remote stores.
 
-- **Pagination & Context Primitives:** Native data structures (`PaginationContext`, `PaginationSource`) and execution state (`RenderContext`) with locale and timezone awareness.
+- **Pagination & Context Primitives:** Native data structures (`PaginationContext`, `PaginationSource`) and execution state (`RenderContext`) with locale and timezone awareness and typed render attributes (`RenderAttributeKey`, `RenderAttributes`) for per-theme and per-request settings of filters, directives and plugins.
 
 **Quick Start**
 

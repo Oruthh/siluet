@@ -98,7 +98,8 @@ class DefaultSiluet(
             ),
             renderer = renderer,
             cache = themeCache,
-            cacheBudget = cacheBudget
+            cacheBudget = cacheBudget,
+            renderAttributes = themeConfig.renderAttributesBuilder.build(),
         )
 
         cacheBudget.register(theme, themeCache)

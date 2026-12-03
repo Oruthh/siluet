@@ -1,6 +1,7 @@
 package dev.siluet.render
 
 import dev.siluet.locale.LocaleRegistry
+import dev.siluet.render.attribute.RenderAttributes
 import java.time.ZoneId
 import java.util.Locale
 
@@ -8,22 +9,27 @@ import java.util.Locale
  * Immutable runtime execution context passed to template evaluations, filters, and directives.
  *
  * Encapsulates regional and temporal configurations—such as the target [locale] for translations,
- * currency, and number formatting, alongside the [zoneId] for timezone-aware date and time representations.
+ * currency, and number formatting, alongside the [zoneId] for timezone-aware date and time representations—and
+ * the render [attributes] that the application and plugins pass to filters and directives.
  *
  * Instances are typically configured per render invocation via [RenderContext.Builder]:
  * ```kotlin
  * val html = theme.render("orderSummary", order) {
  *     locale = Locale.GERMANY
  *     zoneId = ZoneId.of("Europe/Berlin")
+ *     attributes { this[ImageAttributes.CdnBaseUrl] = "https://cdn.example.com/shop-42" }
  * }
  * ```
  *
  * @property locale The active [Locale] used for localization dictionaries and regional formatting.
  * @property zoneId The active [ZoneId] used to normalize temporal values and timestamps during formatting.
+ * @property attributes The render attributes of this render: the values set in [Builder.attributes], falling back to
+ * the theme's values from [dev.siluet.theme.SiluetThemeConfig.attributes]. Not visible to template expressions.
  */
 class RenderContext internal constructor(
     val locale: Locale,
     val zoneId: ZoneId,
+    val attributes: RenderAttributes,
     internal val localeRegistry: LocaleRegistry ?= null
 ) {
     /**
@@ -48,10 +54,37 @@ class RenderContext internal constructor(
          */
         var zoneId: ZoneId = ZoneId.systemDefault()
 
-        internal fun build(localeRegistry: LocaleRegistry, defaultLocale: Locale): RenderContext {
+        internal val renderAttributesBuilder: RenderAttributes.Builder = RenderAttributes.Builder()
+
+        /**
+         * Sets render attributes for this render only.
+         *
+         * A value set here replaces the theme's value of the same key (see
+         * [dev.siluet.theme.SiluetThemeConfig.attributes]) in this render; keys not set here keep the theme's values.
+         * Several blocks add up, and a later value of the same key replaces an earlier one.
+         *
+         * ### Example:
+         * ```kotlin
+         * val html = theme.render("product", model) {
+         *     attributes { this[ImageAttributes.CdnBaseUrl] = "https://staging-cdn.example.com/shop-42" }
+         * }
+         * ```
+         *
+         * @param block Lambda that sets values with `this[key] = value`.
+         */
+        fun attributes(block: RenderAttributes.Builder.() -> Unit) {
+            renderAttributesBuilder.block()
+        }
+
+        internal fun build(
+            localeRegistry: LocaleRegistry,
+            defaultLocale: Locale,
+            renderAttributes: RenderAttributes
+        ): RenderContext {
             return RenderContext(
                 locale = locale ?: defaultLocale,
                 zoneId = zoneId,
+                attributes = renderAttributesBuilder.build(renderAttributes),
                 localeRegistry = localeRegistry
             )
         }

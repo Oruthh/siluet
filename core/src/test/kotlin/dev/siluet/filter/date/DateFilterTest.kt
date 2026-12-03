@@ -1,6 +1,7 @@
 package dev.siluet.filter.date
 
 import dev.siluet.render.RenderContext
+import dev.siluet.render.attribute.RenderAttributes
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -37,7 +38,11 @@ class DateFilterTest {
         locale: Locale,
         vararg args: Any?,
         zoneId: ZoneId = ZoneOffset.UTC,
-    ): Any? = filter.apply(value, args.toList(), emptyMap(), RenderContext(locale = locale, zoneId = zoneId))
+    ): Any? = filter.apply(value, args.toList(), emptyMap(), RenderContext(
+        locale = locale,
+        zoneId = zoneId,
+        attributes = RenderAttributes.EMPTY
+    ))
 
     // --- Locale-aware styles (issue #14) -------------------------------------------------------
 
