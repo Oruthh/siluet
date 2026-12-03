@@ -1,7 +1,7 @@
 <section>
     <h1>{{ section.properties.title }}</h1>
     <span class="columns">{{ section.properties.columns }}</span>
-    <span class="badge">{{ section.properties.badgeText }}</span>
+    <span class="badge">{{ section.properties.badgeText | t }}</span>
     @for(block in section.blocks) {
         <div class="{{ block.name }}">
             <strong>{{ block.properties.icon }}</strong>: {{ block.properties.label }}

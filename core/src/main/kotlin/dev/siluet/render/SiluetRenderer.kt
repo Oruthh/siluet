@@ -59,9 +59,7 @@ internal class SiluetRenderer(
             accessor = accessor,
             filters = filters,
             directives = directives,
-            template = template,
-            localeRegistry = theme.translations,
-            locale = renderContext.locale
+            template = template
         )
         val evaluator = ExpressionEvaluator(
             context = evaluationContext,
@@ -195,9 +193,7 @@ internal class SiluetRenderer(
                     accessor = accessor,
                     filters = filters,
                     directives = directives,
-                    template = session.evaluationContext.template,
-                    localeRegistry = session.theme.translations,
-                    locale = session.renderContext.locale
+                    template = session.evaluationContext.template
                 )
 
                 val componentEvaluator = ExpressionEvaluator(

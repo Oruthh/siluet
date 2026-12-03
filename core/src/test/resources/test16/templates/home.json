@@ -5,21 +5,21 @@
     "hero": {
       "name": "hero",
       "properties": {
-        "heading": { "$t": "home.hero.heading" },
-        "subheading": { "$t": "home.hero.subheading" }
+        "heading": "home.hero.heading",
+        "subheading": "home.hero.subheading"
       }
     },
     "featured": {
       "name": "productGrid",
       "properties": {
-        "title": { "$t": "home.featured.title" },
+        "title": "home.featured.title",
         "columns": 3
       }
     },
     "promo": {
       "name": "banner",
       "properties": {
-        "text": { "$t": "home.promo.text" },
+        "text": "home.promo.text",
         "highlighted": true
       }
     }

@@ -39,7 +39,7 @@ Sections are the primary building blocks of your UI. A section can define its ow
 
 * **`name`** *(String, required)*: The name of the HTML file in the `sections/` directory to render.
 
-* **`properties`** *(Object, optional)*: Values passed to the section's view: text, numbers, booleans, lists, objects and translations. See section 4, Properties and Data Types.
+* **`properties`** *(Object, optional)*: Values passed to the section's view: text, numbers, booleans, lists and objects. See section 4, Properties and Data Types.
 
 * **`blocks`** *(Object, optional)*: A dictionary of child blocks nested within this section.
 
@@ -143,7 +143,6 @@ Section and block `properties` can hold any JSON value. Inside your HTML views t
 | `null` | nothing: prints nothing and is false in `@if` |
 | `[ … ]` | a list, iterated with `@for` |
 | `{ … }` | an object, whose fields are read with `.` |
-| `{ "$t": "key" }` | a [translation](#translated-values) |
 
 Arrays and objects can be nested at any depth. Empty arrays and objects are false in `@if`.
 
@@ -151,13 +150,13 @@ Arrays and objects can be nested at any depth. Empty arrays and objects are fals
 {
   "name": "footerLinks",
   "properties": {
-    "title": { "$t": "footer.title" },
+    "title": "Customer service",
     "columns": 3,
     "links": [
-      { "url": "/shipping", "label": { "$t": "footer.shipping" } },
-      { "url": "/returns", "label": { "$t": "footer.returns" } }
+      { "url": "/shipping", "label": "Shipping" },
+      { "url": "/returns", "label": "Returns" }
     ],
-    "logo": { "src": "/img/logo.svg", "alt": { "$t": "footer.logoAlt" }, "width": 120 }
+    "logo": { "src": "/img/logo.svg", "alt": "Store logo", "width": 120 }
   }
 }
 ```
@@ -178,25 +177,43 @@ Arrays and objects can be nested at any depth. Empty arrays and objects are fals
 
 Lists and objects can be passed to components (`@component("menu", links = section.properties.links)`) and filters like any other value. Object fields are read with `.`, so a key must be a valid name (letters, digits and `_`, starting with a letter) to be readable in a view; keys such as `data-id` are allowed in JSON but cannot be read.
 
-### Translated Values
+### Reserved Keys
 
-A translated value is an object with a single `$t` key holding the translation key:
+Keys starting with `$` are reserved for built-in keys, at every level including property names. Such a key fails when the blueprint is loaded, with the property path and the JSON file:
 
-```json
-"heading": { "$t": "home.hero.title" }
+```text
+Key '$label' in property 'links[0]' must not start with '$', which is reserved for built-in keys in /theme/templates/home.json
 ```
 
-In the view, `heading` contains the text for the render locale, looked up along the [fallback chain](/reference/i18n#fallback-chain) like any translation. Translated values can be used anywhere a value can: as a property, as a field of an object or as an element of a list. When a view reads a property, every translation inside it is resolved, so loops, components and filters always receive plain text.
+Every other key, including `t`, is plain data, and a string such as `"t:home.title"` is plain text. See [Error Handling](/reference/errors) for the full list of exceptions.
 
-Rules:
+### Text in Several Languages
 
-- A translation object contains only `$t`, with a non-empty string. Any other key in it fails, e.g. `Translation object in property 'heading' can only contain '$t', but also has 'label'`.
-- A translation key with a segment starting with `$` fails when the blueprint is loaded, e.g. `Translation key 'home.$title' in property 'heading' is invalid: segments starting with '$' are reserved`.
-- Translated values take no [parameters](/reference/i18n#parameters). A translation with placeholders prints them as they are (`Hello {name}`), and fails in strict mode with `Missing parameter 'name' for translation 'home.greeting' in locale 'en' in property 'heading' of ...`. A [plural translation](/reference/i18n#plurals) prints its `$other` form, and fails in strict mode in the same way.
-- Keys starting with `$` are reserved for built-in keys, at every level including property names: `Key '$label' in property 'links[0]' must not start with '$', which is reserved for built-in keys such as '$t'`. Every other key, including `t`, is plain data.
-- Errors name the property path inside the value, e.g. `links[1].label`, and the JSON file. See [Error Handling](/reference/errors).
+Property values are not translated. Text that depends on the locale belongs in the section view, through the [`t` filter](/reference/filters#t):
 
-In [strict mode](/reference/i18n#missing-keys-in-strict-mode), a key that no locale file defines fails the render when the property is read, with an error that names the property path and this JSON file.
+```html
+<h1>{{ "home.hero.title" | t }}</h1>
+```
+
+When a section should let you choose the text, a property can hold the translation key, and the view translates it:
+
+```json
+"heading": "home.hero.title"
+```
+
+```html
+<h1>{{ section.properties.heading | t }}</h1>
+```
+
+For text that is written per page but has a translated default, print the property when it is set and the translation otherwise:
+
+```html
+@if(section.properties.heading) {
+    <h1>{{ section.properties.heading }}</h1>
+} @else {
+    <h1>{{ "home.hero.title" | t }}</h1>
+}
+```
 
 ## 5. Complete Template Example
 
@@ -216,11 +233,11 @@ Putting it all together, here is what a full, production-ready template configur
       "blocks": {
         "slide1": {
           "name": "imageSlide",
-          "properties": { "imageUrl": "/assets/promo1.jpg", "text": { "$t": "promo.summerSale" } }
+          "properties": { "imageUrl": "/assets/promo1.jpg", "text": "Summer sale" }
         },
         "slide2": {
           "name": "imageSlide",
-          "properties": { "imageUrl": "/assets/promo2.jpg", "text": { "$t": "promo.newArrivals" } }
+          "properties": { "imageUrl": "/assets/promo2.jpg", "text": "New arrivals" }
         }
       }
     },

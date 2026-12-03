@@ -9,10 +9,7 @@ import dev.siluet.blueprint.property.NullPropertyValue
 import dev.siluet.blueprint.property.ObjectPropertyValue
 import dev.siluet.blueprint.property.PropertyValue
 import dev.siluet.blueprint.property.StringPropertyValue
-import dev.siluet.blueprint.property.TranslationPropertyValue
 import dev.siluet.exception.internal.SectionsCompilationException
-import dev.siluet.json.describe
-import dev.siluet.locale.TranslationKeys
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -24,23 +21,21 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
 internal object PropertyValueCompiler {
-    private val translationKeys = setOf($$"$t")
-
-    fun compile(value: JsonElement, propName: String, sourceName: String): PropertyValue<*> {
+    fun compile(value: JsonElement, propName: String): PropertyValue<*> {
         if(propName.startsWith("$")){
             throw SectionsCompilationException(
-                "Property name '$propName' must not start with '\$', which is reserved for built-in keys such as '\$t'"
+                "Property name '$propName' must not start with '\$', which is reserved for built-in keys"
             )
         }
-        return parseElement(value, propName, sourceName)
+        return parseElement(value, propName)
     }
 
-    private fun parseElement(element: JsonElement, path: String, sourceName: String): PropertyValue<*> {
+    private fun parseElement(element: JsonElement, path: String): PropertyValue<*> {
         return when (element){
             is JsonNull -> NullPropertyValue
             is JsonPrimitive -> parsePrimitive(element)
-            is JsonObject -> parseObject(element, path, sourceName)
-            is JsonArray -> parseArray(element, path, sourceName)
+            is JsonObject -> parseObject(element, path)
+            is JsonArray -> parseArray(element, path)
         }
     }
 
@@ -65,55 +60,23 @@ internal object PropertyValueCompiler {
         return StringPropertyValue(value = value.content)
     }
 
-    private fun parseObject(value: JsonObject, path: String, sourceName: String): PropertyValue<*> {
-        return if(value.containsKey($$"$t")){
-            val key = value[$$"$t"]!!
-
-            val unexpected = value.keys - translationKeys
-            if(unexpected.isNotEmpty()){
+    private fun parseObject(value: JsonObject, path: String): PropertyValue<*> {
+        val map = value.mapValues{ (key, element) ->
+            if(key.startsWith("$")){
                 throw SectionsCompilationException(
-                    "Translation object in property '$path' can only contain '\$t', but also has ${unexpected.joinToString { "'$it'" }}"
+                    "Key '$key' in property '$path' must not start with '$', which is reserved for built-in keys"
                 )
             }
 
-            if (key !is JsonPrimitive || key is JsonNull || !key.isString) {
-                throw SectionsCompilationException(
-                    "Translation key in property '$path' must be a string, but was ${key.describe()}"
-                )
-            }
-            if (key.content.isEmpty()) {
-                throw SectionsCompilationException("Translation key in property '$path' must not be empty")
-            }
-
-            if (TranslationKeys.hasReservedSegment(key.content)) {
-                throw SectionsCompilationException(
-                    "Translation key '${key.content}' in property '$path' is invalid: segments starting with '\$' are reserved"
-                )
-            }
-
-            TranslationPropertyValue(
-                value = key.content,
-                propertyPath = path,
-                sourceName = sourceName
-            )
-        } else {
-            val map = value.mapValues{ (key, element) ->
-                if(key.startsWith("$")){
-                    throw SectionsCompilationException(
-                        "Key '$key' in property '$path' must not start with '$', which is reserved for built-in keys such as '\$t'"
-                    )
-                }
-
-                parseElement(element, "$path.$key", sourceName)
-            }
-
-            ObjectPropertyValue(map)
+            parseElement(element, "$path.$key")
         }
+
+        return ObjectPropertyValue(map)
     }
 
-    private fun parseArray(value: JsonArray, path: String, sourceName: String): PropertyValue<*> {
+    private fun parseArray(value: JsonArray, path: String): PropertyValue<*> {
         val list = value.mapIndexed { index, element ->
-            parseElement(element, "$path[$index]", sourceName)
+            parseElement(element, "$path[$index]")
         }
 
         return ArrayPropertyValue(list)

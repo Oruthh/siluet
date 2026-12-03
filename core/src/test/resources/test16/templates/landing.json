@@ -5,14 +5,14 @@
     "hero": {
       "name": "hero",
       "properties": {
-        "heading": { "$t": "landing.hero.heading" },
-        "subheading": { "$t": "landing.hero.subheading" }
+        "heading": "landing.hero.heading",
+        "subheading": "landing.hero.subheading"
       }
     },
     "promo": {
       "name": "banner",
       "properties": {
-        "text": { "$t": "landing.promo.text" },
+        "text": "landing.promo.text",
         "highlighted": false
       }
     }

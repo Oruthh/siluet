@@ -4,14 +4,11 @@ import dev.siluet.blueprint.Template
 import dev.siluet.blueprint.property.ArrayPropertyValue
 import dev.siluet.blueprint.property.ObjectPropertyValue
 import dev.siluet.blueprint.property.PropertyValue
-import dev.siluet.blueprint.property.TranslationPropertyValue
 import dev.siluet.directive.Directive
 import dev.siluet.filter.Filter
 import dev.siluet.global.GlobalObjects
-import dev.siluet.locale.LocaleRegistry
 import dev.siluet.reflect.PropertyAccessor
 import dev.siluet.reflect.PropertyLookup
-import java.util.Locale
 
 internal class EvaluationContext(
     val root: Any?,
@@ -20,8 +17,6 @@ internal class EvaluationContext(
     val filters: Map<String, Filter> = emptyMap(),
     val directives: Map<String, Directive> = emptyMap(),
     val template: Template,
-    val localeRegistry: LocaleRegistry, //TODO: I'm not sure if I should leave this here, but I don't have any other ideas right now.
-    val locale: Locale //TODO: I'm not sure if I should leave this here, but I don't have any other ideas right now.
 ) {
     private val scopeStack = ArrayDeque<MutableMap<String, Any?>>()
 
@@ -84,16 +79,7 @@ internal class EvaluationContext(
             is ObjectPropertyValue -> value.value.mapValues { (_, field) ->
                 resolvePropertyValue(field)
             }
-            is TranslationPropertyValue -> translate(value)
             else -> value.value
         }
-    }
-
-    private fun translate(value: TranslationPropertyValue): Any {
-        return localeRegistry.getTranslation(
-            locale = locale,
-            translationId = value.value,
-            params = emptyMap(),
-            origin = "in property '${value.propertyPath}' of ${value.sourceName}")
     }
 }

@@ -32,7 +32,6 @@ internal class LocaleRegistry(
         locale: Locale,
         translationId: String,
         params: Map<String, Any?>,
-        origin: String? = null
     ): Any {
         val found = resolveChain(locale).found
 
@@ -45,11 +44,10 @@ internal class LocaleRegistry(
                     renderLocale = locale,
                     params = params,
                     strictMode = strictMode,
-                    origin = origin
                 )
             }
         }
-        return if (strictMode) throw MissingTranslationException(translationId, locale, found, origin) else translationId
+        return if (strictMode) throw MissingTranslationException(translationId, locale, found) else translationId
     }
 
     fun availableLocales(): Set<Locale> {

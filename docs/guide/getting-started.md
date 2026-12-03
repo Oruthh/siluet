@@ -200,7 +200,7 @@ A variable or property that exists but holds `null` is allowed: it prints nothin
 }
 ```
 
-A translation key is reported only when no locale file of the [fallback chain](/reference/i18n#fallback-chain) defines it, including the default locale's. A key missing only from, say, `pt-BR.json` is taken from `pt.json` or `en.json` without an error. For translated values in JSON blueprints the message also names the property path and the JSON file it comes from; see [Missing Keys in Strict Mode](/reference/i18n#missing-keys-in-strict-mode).
+A translation key is reported only when no locale file of the [fallback chain](/reference/i18n#fallback-chain) defines it, including the default locale's. A key missing only from, say, `pt-BR.json` is taken from `pt.json` or `en.json` without an error. See [Missing Keys in Strict Mode](/reference/i18n#missing-keys-in-strict-mode).
 
 The `default` filter does not hide a variable that does not exist, because that is usually a typo. Components see only the arguments passed to them, so in strict mode every argument a component uses must be passed, e.g. `@component("productCard", item = product, showBadge = false)`.
 
@@ -212,7 +212,7 @@ A `Siluet` instance and its themes are thread-safe. Create them once (e.g., at a
 
 In Siluet, JSON files act as an **orchestration map**. The configuration tells the engine how to assemble your layouts and sections, what order to put them in, and what static data (properties and blocks) to pass down.
 
-Here we configure a "Features Grid" section with custom `properties` (including a translated string written as `{ "$t": "…" }` and a numeric value for styling) and nested `blocks` representing individual feature cards (like shipping or support info):
+Here we configure a "Features Grid" section with custom `properties` (a numeric value for styling) and nested `blocks` representing individual feature cards (like shipping or support info):
 
 ```json
 {
@@ -222,7 +222,6 @@ Here we configure a "Features Grid" section with custom `properties` (including 
     "features": {
       "name": "featuresGrid",
       "properties": {
-        "title": { "$t": "store.whyChooseUs" },
         "columns": 3
       },
       "blocksOrder": ["shipping", "support", "warranty"],
@@ -301,8 +300,8 @@ This section uses the properties and blocks we defined dynamically in `home.json
 <!-- Read a numeric property to dynamically set the CSS grid columns -->
 <section class="features-wrapper" style="grid-template-columns: repeat({{ section.properties.columns }}, 1fr);">
     
-    <!-- Read a translated property: it already contains the text for the render locale -->
-    <h2 class="section-title">{{ section.properties.title }}</h2>
+    <!-- Translate text for the render locale with the t filter -->
+    <h2 class="section-title">{{ "store.whyChooseUs" | t }}</h2>
     
     <div class="features-list">
         <!-- Iterate over the blocks array defined in JSON -->
@@ -378,7 +377,7 @@ Compose multiple reusable sections under a single named mount slot. This is perf
 
 ### E. Translations & Localization (`locales/en.json`)
 
-Siluet supports localization out of the box using JSON dictionaries placed in the `/locales` directory. The structure of the JSON file is flattened during loading, allowing you to access nested keys using dot notation via the `t` filter, or by writing `{ "$t": "key" }` as a property value in JSON blueprints.
+Siluet supports localization out of the box using JSON dictionaries placed in the `/locales` directory. The structure of the JSON file is flattened during loading, allowing you to access nested keys using dot notation via the `t` filter.
 
 For example, your `en.json` file:
 

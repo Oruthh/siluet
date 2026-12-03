@@ -14,13 +14,9 @@ import kotlin.test.assertFailsWith
  */
 class SiluetStrictModeReportingTest {
 
-    /** JSON for a translated property value. */
-    private fun translated(key: String): String = """{ "${'$'}t": "$key" }"""
-
     private fun siluetTheme(
         layout: String,
         section: String = "",
-        sectionTitle: String = "\"\"",
         configure: SiluetConfig.() -> Unit = {},
     ) = Siluet {
         defaultLocale = Locale.ENGLISH
@@ -33,7 +29,7 @@ class SiluetStrictModeReportingTest {
                     {
                       "layout": "main",
                       "sections": {
-                        "hero": { "name": "hero", "properties": { "title": $sectionTitle } }
+                        "hero": { "name": "hero" }
                       }
                     }
                 """.trimIndent(),
@@ -81,28 +77,10 @@ class SiluetStrictModeReportingTest {
     }
 
     @Test
-    fun `missing translation of a translated property fails in strict mode`() {
-        val theme = siluetTheme(
-            layout = "@sections()",
-            section = "<h1>{{ section.properties.title }}</h1>",
-            sectionTitle = translated("nav.hom"),
-        ) { strictMode = true }
-
-        val exception = assertFailsWith<SiluetViewException> { theme.renderEnglish("hero") }
-
-        assertEquals(
-            "Missing translation 'nav.hom' for locale 'en' (searched: en) in property 'title' of memory:templates/hero.json " +
-                "at memory:sections/hero.html:1:27",
-            exception.message
-        )
-    }
-
-    @Test
     fun `missing translation prints the key without strict mode`() {
         val theme = siluetTheme(
             layout = """<a>{{ "nav.hom" | t }}</a>@sections()""",
-            section = "<h1>{{ section.properties.title }}</h1>",
-            sectionTitle = translated("nav.hom"),
+            section = """<h1>{{ "nav.hom" | t }}</h1>""",
         )
 
         assertEquals("<a>nav.hom</a><h1>nav.hom</h1>", theme.renderEnglish("hero").trim())

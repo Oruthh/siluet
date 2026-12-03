@@ -178,14 +178,14 @@ class SiluetLocaleFallbackChainTest {
     }
 
     @Test
-    fun `translated section property uses the chain`() {
+    fun `t filter in a section view uses the chain`() {
         val loader = InMemorySiluetAssetLoader(
             mapOf(
                 "templates/home.json" to """
-                    { "layout": "main", "sections": { "hero": { "name": "hero", "properties": { "title": { "${'$'}t": "hero.title" } } } } }
+                    { "layout": "main", "sections": { "hero": { "name": "hero" } } }
                 """.trimIndent(),
                 "layouts/main.html" to "@sections()",
-                "sections/hero.html" to "<h1>{{ section.properties.title }}</h1>",
+                "sections/hero.html" to """<h1>{{ "hero.title" | t }}</h1>""",
                 "locales/pt-BR.json" to """{ "greeting": "Oi" }""",
                 "locales/en.json" to """{ "hero": { "title": "Summer sale" } }""",
             )

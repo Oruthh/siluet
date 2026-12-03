@@ -28,7 +28,7 @@ internal class SiluetSectionsGroupLoader(
         val definition = json.decodeFromString<SectionsGroupDefinition>(asset.content)
 
         val sections = try{
-            SectionsCompiler.compile(definition.sections, definition.sectionsOrder, asset.sourceName)
+            SectionsCompiler.compile(definition.sections, definition.sectionsOrder)
         } catch (e: SectionsCompilationException) {
             throw SectionsGroupLoadingException(e.message!!, asset.sourceName)
         }

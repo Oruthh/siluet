@@ -259,34 +259,4 @@ class SiluetPluralTranslationTest {
             exception.message,
         )
     }
-
-    // --- translated properties -----------------------------------------------------------------
-
-    private fun sectionTheme(strict: Boolean): SiluetTheme = theme(
-        layout = "@sections()",
-        strict = strict,
-        extra = mapOf(
-            "templates/home.json" to
-                """{ "layout": "main", "sections": { "hero": { "name": "hero", "properties": { "title": { "${D}t": "notice" } } } } }""",
-            "sections/hero.html" to "<h1>{{ section.properties.title }}</h1>",
-        ),
-    )
-
-    @Test
-    fun `translated property with a plural message chooses other without strict mode`() {
-        assertEquals("<h1>You have messages</h1>", sectionTheme(strict = false).render("home") { locale = Locale.ENGLISH }.trim())
-    }
-
-    @Test
-    fun `translated property with a plural message fails in strict mode with the property path`() {
-        val exception = assertFailsWith<SiluetViewException> {
-            sectionTheme(strict = true).render("home") { locale = Locale.ENGLISH }
-        }
-
-        assertEquals(
-            "Missing parameter 'count' for translation 'notice' in locale 'en' " +
-                "in property 'title' of memory:templates/home.json at memory:sections/hero.html:1:27",
-            exception.message,
-        )
-    }
 }

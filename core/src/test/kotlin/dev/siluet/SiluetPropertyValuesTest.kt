@@ -1,7 +1,6 @@
 package dev.siluet
 
 import dev.siluet.exception.SiluetBlueprintException
-import dev.siluet.exception.SiluetViewException
 import dev.siluet.support.InMemorySiluetAssetLoader
 import dev.siluet.theme.SiluetTheme
 import org.junit.jupiter.api.Test
@@ -11,30 +10,11 @@ import kotlin.test.assertFailsWith
 
 /**
  * Section and block properties in JSON blueprints can be text, numbers, booleans, `null`, arrays and objects,
- * nested at any depth. A translated value is an object with a single `$t` key; keys starting with `$` are
- * reserved for built-in keys, so `t` and every other key are plain data. Translations are resolved for the render
- * locale when a property is read, so templates, components and filters only see plain values.
+ * nested at any depth. Keys starting with `$` are reserved for built-in keys, so `t` and every other key are plain
+ * data. Property values are not translated: text that depends on the locale belongs in the section view, through
+ * the `t` filter. Templates, components and filters see plain values.
  */
 class SiluetPropertyValuesTest {
-
-    private val locales = mapOf(
-        "locales/en.json" to """
-            {
-              "store": { "title": "Why us" },
-              "footer": { "shipping": "Shipping", "returns": "Returns", "contact": "Contact" },
-              "hero": { "alt": "Hero image" },
-              "greeting": "Hello {name}!",
-              "price": "Price: \\{net\\}"
-            }
-        """.trimIndent(),
-        "locales/pl.json" to """
-            {
-              "store": { "title": "Dlaczego my" },
-              "footer": { "shipping": "Wysyłka", "returns": "Zwroty" },
-              "hero": { "alt": "Baner" }
-            }
-        """.trimIndent(),
-    )
 
     private fun theme(
         properties: String,
@@ -49,7 +29,7 @@ class SiluetPropertyValuesTest {
             configure()
         }.theme {
             assetLoader = InMemorySiluetAssetLoader(
-                locales + mapOf(
+                mapOf(
                     "templates/home.json" to
                         """{ "layout": "main", "sections": { "hero": { "name": "hero", "properties": $properties } } }""",
                     "layouts/main.html" to "@sections()",
@@ -63,70 +43,13 @@ class SiluetPropertyValuesTest {
     private fun blueprintError(properties: String): SiluetBlueprintException =
         assertFailsWith<SiluetBlueprintException> { theme(properties, "<p></p>").renderIn("pl") }
 
-    // --- translations -------------------------------------------------------------------------
+    // --- plain values ------------------------------------------------------------------------
 
     @Test
     fun `string starting with t colon is plain text`() {
         val theme = theme("""{ "code": "t:100", "note": "t:store.title" }""", "{{ section.properties.code }}|{{ section.properties.note }}")
 
         assertEquals("t:100|t:store.title", theme.renderIn("pl"))
-    }
-
-    @Test
-    fun `translation object is translated for the render locale`() {
-        val theme = theme("""{ "title": { "${'$'}t": "store.title" } }""", "{{ section.properties.title }}")
-
-        assertEquals("Dlaczego my", theme.renderIn("pl"))
-        assertEquals("Why us", theme.renderIn("en"))
-    }
-
-    @Test
-    fun `translation falls back along the chain`() {
-        val theme = theme("""{ "title": { "${'$'}t": "footer.contact" } }""", "{{ section.properties.title }}")
-
-        assertEquals("Contact", theme.renderIn("pl"))
-    }
-
-    @Test
-    fun `block property can be translated`() {
-        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
-            assetLoader = InMemorySiluetAssetLoader(
-                locales + mapOf(
-                    "templates/home.json" to """
-                        {
-                          "layout": "main",
-                          "sections": {
-                            "hero": {
-                              "name": "hero",
-                              "blocks": { "first": { "name": "item", "properties": { "label": { "${'$'}t": "footer.shipping" } } } }
-                            }
-                          }
-                        }
-                    """.trimIndent(),
-                    "layouts/main.html" to "@sections()",
-                    "sections/hero.html" to "@for(block in section.blocks) { {{ block.properties.label }} }",
-                )
-            )
-        }
-
-        assertEquals("Wysyłka", theme.renderIn("pl"))
-    }
-
-    @Test
-    fun `property of a section group can be translated`() {
-        val theme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
-            assetLoader = InMemorySiluetAssetLoader(
-                locales + mapOf(
-                    "templates/home.json" to """{ "layout": "main" }""",
-                    "layouts/main.html" to """@sections("footer")""",
-                    "sections/groups/footer.json" to
-                        """{ "sections": { "links": { "name": "links", "properties": { "title": { "${'$'}t": "footer.returns" } } } } }""",
-                    "sections/links.html" to "{{ section.properties.title }}",
-                )
-            )
-        }
-
-        assertEquals("Zwroty", theme.renderIn("pl"))
     }
 
     // --- arrays and objects -------------------------------------------------------------------
@@ -190,59 +113,22 @@ class SiluetPropertyValuesTest {
         assertEquals("Temperature °C", theme.renderIn("pl"))
     }
 
-    // --- translations inside arrays and objects -----------------------------------------------
-
-    private val links = """
-        { "links": [
-          { "url": "/shipping", "label": { "${'$'}t": "footer.shipping" } },
-          { "url": "/returns", "label": { "${'$'}t": "footer.returns" } }
-        ] }
-    """.trimIndent()
-
     @Test
-    fun `list of objects with a translated field`() {
-        val theme = theme(links, """@for(link in section.properties.links) {<a href="{{ link.url }}">{{ link.label }}</a>}""")
-
-        assertEquals("""<a href="/shipping">Wysyłka</a><a href="/returns">Zwroty</a>""", theme.renderIn("pl"))
-        assertEquals("""<a href="/shipping">Shipping</a><a href="/returns">Returns</a>""", theme.renderIn("en"))
-    }
-
-    @Test
-    fun `list of translated strings as a loop variable`() {
+    fun `list of objects can be passed to a component`() {
         val theme = theme(
-            """{ "labels": [ { "${'$'}t": "footer.shipping" }, { "${'$'}t": "footer.returns" } ] }""",
-            "@for(label in section.properties.labels) {[{{ label }}]}",
-        )
-
-        assertEquals("[Wysyłka][Zwroty]", theme.renderIn("pl"))
-    }
-
-    @Test
-    fun `translated field of an object`() {
-        val theme = theme(
-            """{ "image": { "src": "/img/hero.webp", "alt": { "${'$'}t": "hero.alt" } } }""",
-            """<img src="{{ section.properties.image.src }}" alt="{{ section.properties.image.alt }}">""",
-        )
-
-        assertEquals("""<img src="/img/hero.webp" alt="Baner">""", theme.renderIn("pl"))
-    }
-
-    @Test
-    fun `list with translated fields can be passed to a component`() {
-        val theme = theme(
-            links,
+            """{ "links": [ { "url": "/shipping", "label": "Shipping" }, { "url": "/returns", "label": "Returns" } ] }""",
             """@component("menu", links = section.properties.links)""",
             mapOf("components/menu.html" to "@for(link in links) {[{{ link.label }}]}"),
             strict = true,
         )
 
-        assertEquals("[Wysyłka][Zwroty]", theme.renderIn("pl"))
+        assertEquals("[Shipping][Returns]", theme.renderIn("pl"))
     }
 
     @Test
-    fun `filters receive plain translated strings`() {
+    fun `filters receive plain values`() {
         val theme = theme(
-            """{ "labels": [ { "${'$'}t": "footer.shipping" }, { "${'$'}t": "footer.returns" } ] }""",
+            """{ "labels": [ "Shipping", "Returns" ] }""",
             "{{ section.properties.labels | describe }}",
         ) {
             filter("describe") { value, _, _, _ ->
@@ -250,7 +136,7 @@ class SiluetPropertyValuesTest {
             }
         }
 
-        assertEquals("String:Wysyłka,String:Zwroty", theme.renderIn("pl"))
+        assertEquals("String:Shipping,String:Returns", theme.renderIn("pl"))
     }
 
     // --- empty values and null ----------------------------------------------------------------
@@ -276,83 +162,31 @@ class SiluetPropertyValuesTest {
         assertEquals("[]N", theme.renderIn("pl").replace(" ", ""))
     }
 
-    // --- invalid translation objects and reserved keys ----------------------------------------
+    // --- reserved keys -----------------------------------------------------------------------
 
     @Test
-    fun `translation object with another key fails`() {
-        val exception = blueprintError("""{ "title": { "${'$'}t": "store.title", "label": "x" } }""")
-
+    fun `translation objects are not supported`() {
         assertEquals(
-            "Translation object in property 'title' can only contain '\$t', but also has 'label' in memory:templates/home.json",
-            exception.message,
-        )
-        assertEquals("memory:templates/home.json", exception.sourceName)
-    }
-
-    @Test
-    fun `translation parameters are not supported yet`() {
-        val exception = blueprintError("""{ "title": { "${'$'}t": "store.title", "params": { "count": 1 } } }""")
-
-        assertEquals(
-            "Translation object in property 'title' can only contain '\$t', but also has 'params' in memory:templates/home.json",
-            exception.message,
-        )
-    }
-
-    @Test
-    fun `translation key with a segment starting with a dollar sign fails`() {
-        assertEquals(
-            "Translation key 'store.\$title' in property 'links[0]' is invalid: segments starting with '\$' are reserved " +
+            "Key '\$t' in property 'title' must not start with '\$', which is reserved for built-in keys " +
                 "in memory:templates/home.json",
-            blueprintError("""{ "links": [ { "${'$'}t": "store.${'$'}title" } ] }""").message,
-        )
-    }
-
-    @Test
-    fun `translation key that is not a string fails`() {
-        assertEquals(
-            "Translation key in property 'title' must be a string, but was a number in memory:templates/home.json",
-            blueprintError("""{ "title": { "${'$'}t": 5 } }""").message,
+            blueprintError("""{ "title": { "${'$'}t": "store.title" } }""").message,
         )
         assertEquals(
-            "Translation key in property 'title' must be a string, but was an object in memory:templates/home.json",
-            blueprintError("""{ "title": { "${'$'}t": { "key": "store.title" } } }""").message,
-        )
-        assertEquals(
-            "Translation key in property 'title' must be a string, but was null in memory:templates/home.json",
-            blueprintError("""{ "title": { "${'$'}t": null } }""").message,
-        )
-    }
-
-    @Test
-    fun `empty translation key fails`() {
-        assertEquals(
-            "Translation key in property 'title' must not be empty in memory:templates/home.json",
-            blueprintError("""{ "title": { "${'$'}t": "" } }""").message,
-        )
-    }
-
-    @Test
-    fun `error inside arrays and objects names the path`() {
-        assertEquals(
-            "Translation object in property 'links[1].label' can only contain '\$t', but also has 'y' in memory:templates/home.json",
-            blueprintError("""{ "links": [ { "url": "/a" }, { "label": { "${'$'}t": "footer.shipping", "y": 1 } } ] }""").message,
-        )
-        assertEquals(
-            "Translation key in property 'menu.items[0]' must be a string, but was a boolean in memory:templates/home.json",
-            blueprintError("""{ "menu": { "items": [ { "${'$'}t": true } ] } }""").message,
+            "Key '\$t' in property 'links[1].label' must not start with '\$', which is reserved for built-in keys " +
+                "in memory:templates/home.json",
+            blueprintError("""{ "links": [ { "label": "A" }, { "label": { "${'$'}t": "footer.returns" } } ] }""").message,
         )
     }
 
     @Test
     fun `keys starting with a dollar sign are reserved`() {
         assertEquals(
-            "Key '\$label' in property 'links[0]' must not start with '\$', which is reserved for built-in keys such as '\$t' " +
+            "Key '\$label' in property 'links[0]' must not start with '\$', which is reserved for built-in keys " +
                     "in memory:templates/home.json",
             blueprintError("""{ "links": [ { "${'$'}label": "x" } ] }""").message,
         )
         assertEquals(
-            "Key '\$T' in property 'title' must not start with '\$', which is reserved for built-in keys such as '\$t' " +
+            "Key '\$T' in property 'title' must not start with '\$', which is reserved for built-in keys " +
                     "in memory:templates/home.json",
             blueprintError("""{ "title": { "${'$'}T": "store.title" } }""").message,
         )
@@ -361,21 +195,21 @@ class SiluetPropertyValuesTest {
     @Test
     fun `property names starting with a dollar sign are reserved`() {
         assertEquals(
-            "Property name '\$title' must not start with '\$', which is reserved for built-in keys such as '\$t' " +
+            "Property name '\$title' must not start with '\$', which is reserved for built-in keys " +
                     "in memory:templates/home.json",
             blueprintError("""{ "${'$'}title": "x" }""").message,
         )
     }
 
     @Test
-    fun `invalid block property and section group property name their files`() {
+    fun `reserved key in a block property and a section group property names their files`() {
         val blockError = assertFailsWith<SiluetBlueprintException> {
             Siluet { defaultLocale = Locale.ENGLISH }.theme {
                 assetLoader = InMemorySiluetAssetLoader(
-                    locales + mapOf(
+                    mapOf(
                         "templates/home.json" to """
                             { "layout": "main", "sections": { "hero": { "name": "hero",
-                              "blocks": { "first": { "name": "item", "properties": { "label": { "${'$'}t": "" } } } } } } }
+                              "blocks": { "first": { "name": "item", "properties": { "label": { "${'$'}t": "x" } } } } } } }
                         """.trimIndent(),
                         "layouts/main.html" to "@sections()",
                         "sections/hero.html" to "",
@@ -383,83 +217,24 @@ class SiluetPropertyValuesTest {
                 )
             }.renderIn("pl")
         }
-        assertEquals("Translation key in property 'label' must not be empty in memory:templates/home.json", blockError.message)
+        assertEquals(
+            "Key '\$t' in property 'label' must not start with '\$', which is reserved for built-in keys in memory:templates/home.json",
+            blockError.message,
+        )
 
         val groupError = assertFailsWith<SiluetBlueprintException> {
             Siluet { defaultLocale = Locale.ENGLISH }.theme {
                 assetLoader = InMemorySiluetAssetLoader(
-                    locales + mapOf(
+                    mapOf(
                         "templates/home.json" to """{ "layout": "main" }""",
                         "layouts/main.html" to """@sections("footer")""",
                         "sections/groups/footer.json" to
-                            """{ "sections": { "links": { "name": "links", "properties": { "title": { "${'$'}t": "" } } } } }""",
+                            """{ "sections": { "links": { "name": "links", "properties": { "title": { "${'$'}t": "x" } } } } }""",
                         "sections/links.html" to "",
                     )
                 )
             }.renderIn("pl")
         }
         assertEquals("memory:sections/groups/footer.json", groupError.sourceName)
-    }
-
-    // --- missing translations inside arrays and objects ---------------------------------------
-
-    private val linksWithTypo = """
-        { "links": [
-          { "url": "/shipping", "label": { "${'$'}t": "footer.shipping" } },
-          { "url": "/returns", "label": { "${'$'}t": "footer.retruns" } }
-        ] }
-    """.trimIndent()
-
-    @Test
-    fun `missing nested translation names the path in strict mode`() {
-        val theme = theme(linksWithTypo, "@for(link in section.properties.links) {[{{ link.label }}]}", strict = true)
-
-        val exception = assertFailsWith<SiluetViewException> { theme.renderIn("pl") }
-
-        assertEquals(
-            "Missing translation 'footer.retruns' for locale 'pl' (searched: pl, en) " +
-                "in property 'links[1].label' of memory:templates/home.json at memory:sections/hero.html:1:33",
-            exception.message,
-        )
-    }
-
-    @Test
-    fun `missing nested translation prints the key without strict mode`() {
-        val theme = theme(linksWithTypo, "@for(link in section.properties.links) {[{{ link.label }}]}")
-
-        assertEquals("[Wysyłka][footer.retruns]", theme.renderIn("pl"))
-    }
-
-    // --- translations with parameters ---------------------------------------------------------
-
-    @Test
-    fun `translation with escaped braces prints literal braces`() {
-        val theme = theme("""{ "title": { "${'$'}t": "price" } }""", "{{ section.properties.title }}")
-
-        assertEquals("Price: {net}", theme.renderIn("pl"))
-    }
-
-    @Test
-    fun `translation with a parameter fails in strict mode with the property path`() {
-        val theme = theme(
-            """{ "links": [ { "label": { "${'$'}t": "greeting" } } ] }""",
-            "@for(link in section.properties.links) {[{{ link.label }}]}",
-            strict = true,
-        )
-
-        val exception = assertFailsWith<SiluetViewException> { theme.renderIn("pl") }
-
-        assertEquals(
-            "Missing parameter 'name' for translation 'greeting' in locale 'en' " +
-                "in property 'links[0].label' of memory:templates/home.json at memory:sections/hero.html:1:33",
-            exception.message,
-        )
-    }
-
-    @Test
-    fun `translation with a parameter prints the placeholder without strict mode`() {
-        val theme = theme("""{ "title": { "${'$'}t": "greeting" } }""", "{{ section.properties.title }}")
-
-        assertEquals("Hello {name}!", theme.renderIn("pl"))
     }
 }

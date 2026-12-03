@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
  *
  * Resources: `test18/`
  * - `layouts/main.html`: the `t` filter in text, inside an attribute, and a plain translation,
- * - `sections/translations.html`: the `t` filter in a section and a translated (`$t`) property printed via `{{ }}`,
- * - `components/card.html`: a translated (`$t`) property passed as a component argument and the `t` filter in a component,
+ * - `sections/translations.html`: the `t` filter on a literal key and on a property holding a key,
+ * - `components/card.html`: the `t` filter on a component argument holding a key and on a literal key,
  * - `locales/en.json`: values containing `<script>`, quotes, `&` and `'`.
  */
 class SiluetTranslationEscapingTest {
@@ -71,22 +71,22 @@ class SiluetTranslationEscapingTest {
         assertRenderedContains("<p class=\"plain\">Hello</p>")
     }
 
-    // --- t: properties -------------------------------------------------------------------------
+    // --- t filter on keys from properties ------------------------------------------------------
 
     @Test
-    fun `t property printed in section is escaped`() {
+    fun `t filter on a section property is escaped`() {
         assertRenderedContains("<h3>$ESCAPED_SCRIPT</h3>")
     }
 
     @Test
-    fun `t property passed to component is escaped`() {
+    fun `t filter on a component argument is escaped`() {
         assertRenderedContains("<div class=\"card\">$ESCAPED_SCRIPT|")
     }
 
     // --- Consistency ---------------------------------------------------------------------------
 
     @Test
-    fun `t filter and t property render the same translation identically`() {
+    fun `t filter on a literal key and on a property render the same translation identically`() {
         val viaFilter = rendered.substringAfter("<h2>").substringBefore("</h2>")
         val viaProperty = rendered.substringAfter("<h3>").substringBefore("</h3>")
 

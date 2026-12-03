@@ -12,18 +12,14 @@ import kotlin.test.assertFailsWith
 /**
  * Errors in locale files and missing locale files reach the caller of `theme.render` as public exceptions:
  * [SiluetLocaleException] for an invalid locale file and [SiluetAssetNotFoundException] when no locale file
- * can be found, both for the `t` filter and for translated section properties.
+ * can be found, both for the `t` filter in a layout and in a section view.
  */
 class SiluetLocaleFileReportingTest {
-
-    /** JSON for a translated property value. */
-    private fun translated(key: String): String = """{ "${'$'}t": "$key" }"""
 
     private fun siluetTheme(
         layout: String,
         locales: Map<String, String> = emptyMap(),
         section: String = "",
-        sectionTitle: String = "\"\"",
     ): SiluetTheme = Siluet { defaultLocale = Locale.ENGLISH }.theme {
         assetLoader = InMemorySiluetAssetLoader(
             mapOf(
@@ -32,7 +28,7 @@ class SiluetLocaleFileReportingTest {
                     {
                       "layout": "main",
                       "sections": {
-                        "hero": { "name": "hero", "properties": { "title": $sectionTitle } }
+                        "hero": { "name": "hero" }
                       }
                     }
                 """.trimIndent(),
@@ -107,12 +103,11 @@ class SiluetLocaleFileReportingTest {
     }
 
     @Test
-    fun `invalid locale file fails a translated section property`() {
+    fun `invalid locale file fails the t filter in a section view`() {
         val theme = siluetTheme(
             layout = "@sections()",
             locales = mapOf("en" to """{ "nav": { "home": null } }"""),
-            section = "<h1>{{ section.properties.title }}</h1>",
-            sectionTitle = translated("nav.home"),
+            section = """<h1>{{ "nav.home" | t }}</h1>""",
         )
 
         val exception = assertFailsWith<SiluetLocaleException> { theme.renderIn(Locale.ENGLISH, "hero") }
@@ -144,11 +139,10 @@ class SiluetLocaleFileReportingTest {
     }
 
     @Test
-    fun `missing locale fails a translated section property`() {
+    fun `missing locale fails the t filter in a section view`() {
         val theme = siluetTheme(
             layout = "@sections()",
-            section = "<h1>{{ section.properties.title }}</h1>",
-            sectionTitle = translated("nav.home"),
+            section = """<h1>{{ "nav.home" | t }}</h1>""",
         )
 
         val exception = assertFailsWith<SiluetAssetNotFoundException> { theme.renderIn(Locale.forLanguageTag("pl"), "hero") }

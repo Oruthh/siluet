@@ -4,14 +4,14 @@
     "list": {
       "name": "productGrid",
       "properties": {
-        "title": { "$t": "catalog.title" },
+        "title": "catalog.title",
         "columns": 4
       }
     },
     "features": {
       "name": "featureList",
       "properties": {
-        "title": { "$t": "catalog.features.title" }
+        "title": "catalog.features.title"
       },
       "blocksOrder": ["returns", "delivery", "payments"],
       "blocks": {
@@ -19,21 +19,21 @@
           "name": "feature",
           "properties": {
             "icon": "truck",
-            "label": { "$t": "catalog.features.delivery" }
+            "label": "catalog.features.delivery"
           }
         },
         "payments": {
           "name": "feature",
           "properties": {
             "icon": "shield",
-            "label": { "$t": "catalog.features.payments" }
+            "label": "catalog.features.payments"
           }
         },
         "returns": {
           "name": "feature",
           "properties": {
             "icon": "arrow",
-            "label": { "$t": "catalog.features.returns" }
+            "label": "catalog.features.returns"
           }
         }
       }

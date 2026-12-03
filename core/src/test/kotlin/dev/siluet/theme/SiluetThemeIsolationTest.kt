@@ -54,18 +54,18 @@ class SiluetThemeIsolationTest {
     }
 
     @Test
-    fun `translated section properties use the translations of the rendering theme`() {
+    fun `t filter in a section view uses the translations of the rendering theme`() {
         fun themeAssets(greeting: String) = InMemorySiluetAssetLoader(
             mapOf(
                 "templates/home.json" to """
                     {
                       "layout": "main",
-                      "sections": { "hero": { "name": "hero", "properties": { "title": { "${'$'}t": "greeting" } } } },
+                      "sections": { "hero": { "name": "hero" } },
                       "sectionsOrder": ["hero"]
                     }
                 """.trimIndent(),
                 "layouts/main.html" to "@sections()",
-                "sections/hero.html" to "<h1>{{ section.properties.title }}</h1>",
+                "sections/hero.html" to """<h1>{{ "greeting" | t }}</h1>""",
                 "locales/en.json" to """{ "greeting": "$greeting" }""",
             )
         )
