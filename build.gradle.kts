@@ -15,6 +15,7 @@ val libGroup = "dev.siluet"
 
 dependencies {
     dokka(project(":core"))
+    dokka(project(":plugins:money"))
 }
 
 dokka {
@@ -44,7 +45,7 @@ allprojects {
 }
 
 subprojects {
-    val isDocumentable = path == ":core"
+    val isDocumentable = path == ":core" || path.startsWith(":plugins:")
     if (isDocumentable) {
         apply(plugin = "org.jetbrains.dokka")
 
@@ -62,6 +63,46 @@ subprojects {
                 perPackageOption {
                     matchingRegex.set(".*\\.internal.*")
                     suppress.set(true)
+                }
+            }
+        }
+    }
+
+    plugins.withId("com.vanniktech.maven.publish") {
+        extensions.configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
+            publishToMavenCentral(automaticRelease = true)
+
+            // Sign only when a key is configured (in-memory key or a key ring), so that publishToMavenLocal works
+            // without one. Maven Central rejects unsigned artifacts, so a release can't go out unsigned by accident.
+            val hasSigningKey = providers.gradleProperty("signingInMemoryKey").isPresent ||
+                providers.gradleProperty("signing.keyId").isPresent
+            if (hasSigningKey) {
+                signAllPublications()
+            }
+
+            pom {
+                inceptionYear.set("2026")
+                url.set("https://siluet.dev/")
+                licenses {
+                    license {
+                        name.set("Mozilla Public License 2.0")
+                        url.set("https://www.mozilla.org/en-US/MPL/2.0/")
+                        distribution.set("repo")
+                    }
+                }
+
+                developers {
+                    developer {
+                        id.set("Oruthh")
+                        name.set("Oruthh")
+                        url.set("https://github.com/Oruthh")
+                    }
+                }
+
+                scm {
+                    url.set("https://github.com/Oruthh/siluet")
+                    connection.set("scm:git:git://github.com/Oruthh/siluet.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/Oruthh/siluet.git")
                 }
             }
         }

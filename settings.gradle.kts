@@ -5,4 +5,7 @@ plugins {
 rootProject.name = "siluet"
 
 include("core")
+include("plugins:money")
 include("examples:quick-start")
+
+include("bom")

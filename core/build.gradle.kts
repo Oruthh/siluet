@@ -36,43 +36,19 @@ tasks.withType<Jar>().configureEach {
 }
 
 mavenPublishing {
-    publishToMavenCentral(automaticRelease = true)
-    signAllPublications()
-
     coordinates(project.group.toString(), "siluet-core", project.version.toString())
 
     pom {
         name.set("Siluet Core")
         description.set("Core module of Siluet - Templating Engine for Kotlin")
-        inceptionYear.set("2026")
-        url.set("https://siluet.dev/")
 
         licenses {
-            license {
-                name.set("Mozilla Public License 2.0")
-                url.set("https://www.mozilla.org/en-US/MPL/2.0/")
-                distribution.set("repo")
-            }
             license {
                 name.set("Unicode License V3")
                 url.set("https://www.unicode.org/license.txt")
                 distribution.set("repo")
                 comments.set("CLDR plural rules data in dev/siluet/locale/plural/plurals.json")
             }
-        }
-
-        developers {
-            developer {
-                id.set("Oruthh")
-                name.set("Oruthh")
-                url.set("https://github.com/Oruthh")
-            }
-        }
-
-        scm {
-            url.set("https://github.com/Oruthh/siluet")
-            connection.set("scm:git:git://github.com/Oruthh/siluet.git")
-            developerConnection.set("scm:git:ssh://git@github.com/Oruthh/siluet.git")
         }
     }
 }

@@ -34,7 +34,7 @@ import kotlin.time.TimeSource
  *     }
  *
  *     install(MoneyPlugin) {
- *         defaultCurrency = "EUR"
+ *         roundingMode = RoundingMode.HALF_EVEN
  *     }
  * }
  * ```
@@ -322,7 +322,7 @@ class SiluetConfig {
      * ### Example:
      * ```kotlin
      * install(MoneyPlugin) {
-     *     defaultCurrency = "USD"
+     *     roundingMode = RoundingMode.HALF_EVEN
      * }
      * ```
      *

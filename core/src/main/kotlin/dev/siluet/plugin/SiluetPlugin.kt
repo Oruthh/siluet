@@ -14,17 +14,16 @@ import dev.siluet.SiluetConfig
  *
  * ### Example Implementation:
  * ```kotlin
- * class MoneyConfig {
- *     var defaultCurrency: String = "USD"
+ * class ImagesConfig {
+ *     var baseUrl: String = "/images"
  * }
  *
- * object MoneyPlugin : SiluetPlugin<MoneyConfig> {
- *     override fun install(builder: SiluetConfig, configure: MoneyConfig.() -> Unit) {
- *         val config = MoneyConfig().apply(configure)
+ * object ImagesPlugin : SiluetPlugin<ImagesConfig> {
+ *     override fun install(builder: SiluetConfig, configure: ImagesConfig.() -> Unit) {
+ *         val config = ImagesConfig().apply(configure)
  *
- *         builder.filter("currency") { value, _, namedArgs, _ ->
- *             val currency = namedArgs["currency"]?.toString() ?: config.defaultCurrency
- *             "$value$currency"
+ *         builder.filter("image") { value, _, _, _ ->
+ *             "${config.baseUrl}/$value"
  *         }
  *     }
  * }
@@ -33,8 +32,8 @@ import dev.siluet.SiluetConfig
  * Installed into an engine instance via [SiluetConfig.install]:
  * ```kotlin
  * val siluet = Siluet {
- *     install(MoneyPlugin) {
- *         defaultCurrency = "EUR"
+ *     install(ImagesPlugin) {
+ *         baseUrl = "https://cdn.example.com"
  *     }
  * }
  * ```

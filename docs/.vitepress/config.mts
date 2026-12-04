@@ -46,6 +46,12 @@ export default defineConfig({
                     { text: 'Error Handling', link: '/reference/errors' },
                     { text: 'API Reference (KDoc)', link: '/api/index.html', target: '_self' }
                 ]
+            },
+            {
+                text: 'Official Plugins',
+                items: [
+                    { text: 'Money', link: '/plugins/money' }
+                ]
             }
         ],
         outline: [2, 3],

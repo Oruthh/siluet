@@ -27,18 +27,27 @@ val siluet = Siluet {
 Arguments are evaluated before the filter is called, so they can be literals or any expression. Filters that depend on the reader's language should use the locale from the render context:
 
 ```kotlin
-filter("money") { value, _, namedArgs, context ->
-    val amount = value as? Number ?: return@filter value
-    val currency = namedArgs["currency"]?.toString() ?: "EUR"
-    NumberFormat.getCurrencyInstance(context.locale)
-        .apply { this.currency = Currency.getInstance(currency) }
-        .format(amount)
+filter("filesize") { value, _, namedArgs, context ->
+    val bytes = (value as? Number)?.toDouble() ?: return@filter value
+    val unit = namedArgs["unit"]?.toString() ?: "MB"
+    val divisor = when (unit) {
+        "KB" -> 1e3
+        "MB" -> 1e6
+        "GB" -> 1e9
+        else -> throw IllegalArgumentException("unknown unit '$unit'")
+    }
+    NumberFormat.getNumberInstance(context.locale)
+        .apply { maximumFractionDigits = 1 }
+        .format(bytes / divisor) + " " + unit
 }
 ```
 
 ```html
-<p class="price">{{ product.price | money(currency = "PLN") }}</p>
+<p class="download">{{ file.size | filesize(unit = "GB") }}</p>
+<!-- 1 500 000 000 bytes: "1.5 GB" in English, "1,5 GB" in Polish -->
 ```
+
+For prices, use the official [Money plugin](/plugins/money).
 
 ### Named arguments
 
@@ -49,7 +58,7 @@ When a filter has several optional settings, take them as named arguments (`name
 | <span v-pre>`{{ text \| excerpt }}`</span> | `[]` | `{}` |
 | <span v-pre>`{{ text \| excerpt(80) }}`</span> | `[80]` | `{}` |
 | <span v-pre>`{{ text \| excerpt(80, suffix = "…") }}`</span> | `[80]` | `{suffix=…}` |
-| <span v-pre>`{{ price \| money(currency = order.currency, display = "code") }}`</span> | `[]` | `{currency=EUR, display=code}` |
+| <span v-pre>`{{ price \| money(display = "code", hideZeroDecimals = true) }}`</span> | `[]` | `{display=code, hideZeroDecimals=true}` |
 
 `namedArgs` keeps the order of the template and is an empty map, never `null`, when no named arguments are given. A name missing from the call is simply absent from the map, so read it with a fallback, e.g. `namedArgs["suffix"] ?: "…"`. Positional arguments must come before named ones, and repeating a name in one call is a parse error.
 
@@ -142,20 +151,16 @@ If a directive throws, the render fails with a `SiluetViewException` that points
 A plugin bundles filters, directives and [value adapters](#value-adapters) into a reusable module with its own configuration:
 
 ```kotlin
-class MoneyConfig {
-    var defaultCurrency: String = "EUR"
+class ImagesConfig {
+    var baseUrl: String = "/images"
 }
 
-object MoneyPlugin : SiluetPlugin<MoneyConfig> {
-    override fun install(builder: SiluetConfig, configure: MoneyConfig.() -> Unit) {
-        val config = MoneyConfig().apply(configure)
+object ImagesPlugin : SiluetPlugin<ImagesConfig> {
+    override fun install(builder: SiluetConfig, configure: ImagesConfig.() -> Unit) {
+        val config = ImagesConfig().apply(configure)
 
-        builder.filter("money") { value, _, namedArgs, context ->
-            val amount = value as? Number ?: return@filter value
-            val currency = namedArgs["currency"]?.toString() ?: config.defaultCurrency
-            NumberFormat.getCurrencyInstance(context.locale)
-                .apply { this.currency = Currency.getInstance(currency) }
-                .format(amount)
+        builder.filter("image") { value, _, _, _ ->
+            "${config.baseUrl}/$value"
         }
     }
 }
@@ -163,11 +168,13 @@ object MoneyPlugin : SiluetPlugin<MoneyConfig> {
 
 ```kotlin
 val siluet = Siluet {
-    install(MoneyPlugin) {
-        defaultCurrency = "PLN"
+    install(ImagesPlugin) {
+        baseUrl = "https://cdn.example.com"
     }
 }
 ```
+
+Official plugins, such as [Money](/plugins/money), are published as separate artifacts with the same version as `siluet-core`; `siluet-bom` keeps them aligned.
 
 A plugin can be installed only once, and the names and adapter pairs it registers must not clash with built-in names, with the application's own filters, directives and adapters or with other plugins. A clash fails when the configuration is built, with a message that names both sides, e.g. `Filter 'money' is already registered by MoneyPlugin.`
 
