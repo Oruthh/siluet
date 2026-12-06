@@ -18,4 +18,10 @@ interface Signature {
 
     /** Named parameters in declaration order. */
     val named: List<ParamSignature>
+
+    /**
+     * Named arguments that are not declared, collected by [ParamDeclarations.namedRest]; its [ParamSignature.type] is
+     * the type of each value. `null` when an undeclared name is an error.
+     */
+    val namedRest: ParamSignature?
 }

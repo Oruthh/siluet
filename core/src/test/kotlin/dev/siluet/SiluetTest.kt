@@ -490,8 +490,7 @@ class SiluetTest {
             theme.render("main", model)
         }
         assertEquals(
-            "Filter 'date' failed: cannot read '{}' (EmptyMap) as a date or time; " +
-                "expected a java.time value, epoch seconds/millis, an ISO-8601 string or a value with an adapter to a java.time type at /test13/layouts/main.html:8:19",
+            "Filter 'date' failed: expected a ZonedDateTime, OffsetDateTime, Instant, LocalDateTime, LocalDate, Number or String value, got EmptyMap at /test13/layouts/main.html:8:19",
             exception.message
         )
     }

@@ -52,6 +52,8 @@ class FilterBuilder<T> @PublishedApi internal constructor (
         }
 
         filter.declared += declared
+        filter.rest = rest
+        filter.restDeclaredTwice = restDeclaredTwice
         return filter
     }
 }

@@ -2,7 +2,6 @@ package dev.siluet.view
 
 import dev.siluet.exception.internal.ViewValidationException
 import dev.siluet.filter.DeclaredFilter
-import dev.siluet.filter.Filter
 import dev.siluet.parser.ComponentNode
 import dev.siluet.parser.DirectiveNode
 import dev.siluet.parser.FilterCallNode
@@ -15,7 +14,7 @@ import dev.siluet.parser.SiluetNode
 import dev.siluet.parser.TextNode
 
 internal class ViewValidator(
-    private val filters: Map<String, Filter>
+    private val filters: Map<String, DeclaredFilter>
 ) {
     fun validate(nodes: List<SiluetNode>) {
         nodes.forEach(::validate)
@@ -39,10 +38,8 @@ internal class ViewValidator(
         val filter = filters[call.name]
             ?: throw ViewValidationException("Filter '${call.name}' is not registered", call.sourceLocation)
 
-        if (filter is DeclaredFilter) {
-            filter.validateCall(call.arguments.size, call.namedArguments.keys)?.let {
-                throw ViewValidationException(it, call.sourceLocation)
-            }
+        filter.validateCall(call.arguments.size, call.namedArguments.keys)?.let {
+            throw ViewValidationException(it, call.sourceLocation)
         }
     }
 }

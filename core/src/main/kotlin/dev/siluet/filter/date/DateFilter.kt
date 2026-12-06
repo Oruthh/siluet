@@ -1,6 +1,8 @@
 package dev.siluet.filter.date
 
-import dev.siluet.filter.Filter
+import dev.siluet.declaration.Args
+import dev.siluet.declaration.type
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.render.RenderContext
 import java.time.Instant
 import java.time.LocalDate
@@ -9,25 +11,26 @@ import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.time.temporal.Temporal
-import kotlin.reflect.KClass
 
-internal class DateFilter : Filter {
-    override fun apply(value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext): Any? {
-        if(value == null) {
-            return ""
-        }
+internal class DateFilter : SiluetFilter<Any>(
+    type<ZonedDateTime>(),
+    type<OffsetDateTime>(),
+    type<Instant>(),
+    type<LocalDateTime>(),
+    type<LocalDate>(),
+    type<Number>(),
+    type<String>(),
+) {
+    private val pattern = positional<String>("pattern", "yyyy-MM-dd HH:mm")
 
+    override fun apply(value: Any, args: Args, renderContext: RenderContext): Any? {
         val zdt = DateConverter.toZonedDateTime(value, renderContext.zoneId)
-            ?: ADAPTER_TARGETS
-                .firstNotNullOfOrNull { renderContext.adapters.adapt(value, it) }
-                ?.let { DateConverter.toZonedDateTime(it, renderContext.zoneId) }
-            ?: throw IllegalArgumentException(
+            ?: rejectValue(
                 "cannot read '$value' (${value::class.simpleName}) as a date or time; " +
-                    "expected a java.time value, epoch seconds/millis, an ISO-8601 string or a value with an adapter to a java.time type"
+                        "expected a java.time value, epoch seconds/millis, an ISO-8601 string or a value with an adapter to a java.time type"
             )
 
-        val pattern = args.firstOrNull()?.toString() ?: "yyyy-MM-dd HH:mm"
+        val pattern = args[pattern]
 
         val formatter = when (pattern) {
             "short"  -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
@@ -47,15 +50,5 @@ internal class DateFilter : Filter {
         }.withLocale(renderContext.locale)
 
         return formatter.format(zdt)
-    }
-
-    private companion object {
-        val ADAPTER_TARGETS: List<KClass<out Temporal>> = listOf(
-            ZonedDateTime::class,
-            OffsetDateTime::class,
-            Instant::class,
-            LocalDateTime::class,
-            LocalDate::class,
-        )
     }
 }

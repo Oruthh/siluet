@@ -1,33 +1,22 @@
 package dev.siluet.filter.string
 
+import dev.siluet.declaration.Args
+import dev.siluet.declaration.type
 import dev.siluet.exception.internal.InvalidTranslationParameterException
 import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.exception.internal.MissingTranslationParameterException
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.locale.TranslationKeys
 import dev.siluet.render.RenderContext
 
-internal class TranslationFilter: Filter {
-    override fun apply(
-        value: Any?,
-        args: List<Any?>,
-        namedArgs: Map<String, Any?>,
-        renderContext: RenderContext
-    ): Any {
-        if(args.isNotEmpty()) {
-            throw IllegalArgumentException(
-                "takes named parameters only, e.g. t(name = user.name)"
-            )
-        }
+internal class TranslationFilter : SiluetFilter<String>(type<String>()) {
+    private val params = namedRest<Any?>("params") {
+        description = "Values of the placeholders in the translation, e.g. t(name = user.name, count = cart.size)."
+    }
 
+    override fun apply(value: String, args: Args, renderContext: RenderContext): Any {
         val registry = renderContext.localeRegistry
             ?: throw IllegalArgumentException("translations are not available in this context")
-
-        if (value !is String) {
-            throw IllegalArgumentException(
-                "expects a String translation key, but received ${value?.let { it::class.simpleName } ?: "null"}"
-            )
-        }
 
         if (TranslationKeys.hasReservedSegment(value)) {
             throw IllegalArgumentException(
@@ -35,11 +24,11 @@ internal class TranslationFilter: Filter {
             )
         }
 
-        return try{
+        return try {
             registry.getTranslation(
                 locale = renderContext.locale,
                 translationId = value,
-                params = namedArgs
+                params = args[params],
             )
         } catch (e: RuntimeException) {
             if (e !is MissingTranslationException &&

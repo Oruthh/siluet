@@ -10,7 +10,7 @@ import dev.siluet.exception.internal.LoopLimitExceededException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.SectionViewNotFoundException
 import dev.siluet.exception.internal.SectionsGroupLoadingException
-import dev.siluet.filter.Filter
+import dev.siluet.filter.DeclaredFilter
 import dev.siluet.global.GlobalObjects
 import dev.siluet.global.LocalizationInfo
 import dev.siluet.global.toLocaleInfo
@@ -36,7 +36,7 @@ internal class SiluetRenderer(
     private val maxRenderDepth: Int,
     private val strictMode: Boolean,
     private val accessor: PropertyAccessor = CachedReflectionPropertyAccessor(),
-    private val filters: Map<String, Filter> = emptyMap(),
+    private val filters: Map<String, DeclaredFilter> = emptyMap(),
     private val directives: Map<String, Directive> = emptyMap(),
     private val valueAdapters: ValueAdapters = ValueAdapters.EMPTY
 ) {

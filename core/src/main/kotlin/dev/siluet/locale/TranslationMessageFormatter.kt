@@ -148,7 +148,7 @@ internal object TranslationMessageFormatter {
     private fun formatValue(value: Any, locale: Locale): String {
         return when(value) {
             is Number -> NumberFormat.getNumberInstance(locale)
-                .also { NumberOptions.apply(it, emptyMap()) }
+                .also { NumberOptions.apply(it, null, null, RoundingMode.HALF_UP) }
                 .format(value)
             else -> value.toString()
         }

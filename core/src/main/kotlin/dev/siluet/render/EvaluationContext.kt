@@ -5,7 +5,7 @@ import dev.siluet.blueprint.property.ArrayPropertyValue
 import dev.siluet.blueprint.property.ObjectPropertyValue
 import dev.siluet.blueprint.property.PropertyValue
 import dev.siluet.directive.Directive
-import dev.siluet.filter.Filter
+import dev.siluet.filter.DeclaredFilter
 import dev.siluet.global.GlobalObjects
 import dev.siluet.reflect.PropertyAccessor
 import dev.siluet.reflect.PropertyLookup
@@ -14,7 +14,7 @@ internal class EvaluationContext(
     val root: Any?,
     val globals: GlobalObjects,
     private val accessor: PropertyAccessor,
-    val filters: Map<String, Filter> = emptyMap(),
+    val filters: Map<String, DeclaredFilter> = emptyMap(),
     val directives: Map<String, Directive> = emptyMap(),
     val template: Template,
 ) {

@@ -234,15 +234,13 @@ class DateFilterAdaptersTest {
     // --- errors ----------------------------------------------------------------------------------
 
     @Test
-    fun `value without an adapter fails and mentions adapters`() {
+    fun `value without an adapter fails and lists the accepted types`() {
         val exception = assertFailsWith<SiluetViewException> { format(ForeignInstant(1)) }
 
-        val message = exception.message!!
-        assertTrue(
-            message.startsWith("Filter 'date' failed: cannot read 'foreign:1' (ForeignInstant) as a date or time; "),
-            "message was: $message"
+        assertEquals(
+            "Filter 'date' failed: expected a ZonedDateTime, OffsetDateTime, Instant, LocalDateTime, LocalDate, Number or String value, got ForeignInstant",
+            exception.message!!.substringBefore(" at memory:")
         )
-        assertTrue(message.contains("or a value with an adapter to a java.time type"), "message was: $message")
     }
 
     @Test
@@ -254,9 +252,9 @@ class DateFilterAdaptersTest {
             }
         }
 
-        assertTrue(
-            exception.message!!.startsWith("Filter 'date' failed: cannot read 'foreign:1' (ForeignInstant) as a date or time; "),
-            "message was: ${exception.message}"
+        assertEquals(
+            "Filter 'date' failed: expected a ZonedDateTime, OffsetDateTime, Instant, LocalDateTime, LocalDate, Number or String value, got ForeignInstant",
+            exception.message!!.substringBefore(" at memory:")
         )
     }
 

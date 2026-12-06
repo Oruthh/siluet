@@ -2,7 +2,7 @@ package dev.siluet.render
 
 import dev.siluet.directive.Directive
 import dev.siluet.exception.internal.LexerException
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.filter.string.DefaultFilter
 import dev.siluet.filter.string.TruncateFilter
 import dev.siluet.filter.string.UpperCaseFilter
@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 class SiluetDirectiveBoundaryRenderTest {
 
-    private val filters: Map<String, Filter> = mapOf(
+    private val filters: Map<String, SiluetFilter<*>> = mapOf(
         "default" to DefaultFilter(),
         "uppercase" to UpperCaseFilter(),
         "truncate" to TruncateFilter(),

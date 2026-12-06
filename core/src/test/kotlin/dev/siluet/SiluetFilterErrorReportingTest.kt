@@ -33,7 +33,7 @@ class SiluetFilterErrorReportingTest {
         }
 
         assertEquals(
-            "Filter 'uppercase' failed: expects a String value, but received Int at memory:layouts/main.html:1:15",
+            "Filter 'uppercase' failed: expected a String value, got Int at memory:layouts/main.html:1:15",
             exception.message
         )
         assertEquals(1 to 15, exception.sourceLocation.line to exception.sourceLocation.column)

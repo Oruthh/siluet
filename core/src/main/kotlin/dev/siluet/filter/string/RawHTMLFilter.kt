@@ -1,13 +1,14 @@
 package dev.siluet.filter.string
 
-import dev.siluet.filter.Filter
+import dev.siluet.declaration.Args
+import dev.siluet.declaration.type
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.html.SafeHTML
 import dev.siluet.render.RenderContext
 
-internal class RawHTMLFilter : Filter {
-    override fun apply(value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext): Any {
+internal class RawHTMLFilter : SiluetFilter<Any>(type<Any>()) {
+    override fun apply(value: Any, args: Args, renderContext: RenderContext): Any {
         return when (value) {
-            null -> SafeHTML("")
             is SafeHTML -> value
             else -> SafeHTML(value.toString())
         }

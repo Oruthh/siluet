@@ -1,15 +1,12 @@
 package dev.siluet.filter.string
 
-import dev.siluet.filter.Filter
+import dev.siluet.declaration.Args
+import dev.siluet.declaration.type
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.render.RenderContext
 
-internal class UpperCaseFilter : Filter{
-    override fun apply(value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext): Any {
-        if(value is String) {
-            return value.uppercase(renderContext.locale)
-        }
-        throw IllegalArgumentException(
-            "expects a String value, but received ${value?.let { it::class.simpleName } ?: "null"}"
-        )
+internal class UpperCaseFilter : SiluetFilter<String>(type<String>()) {
+    override fun apply(value: String, args: Args, renderContext: RenderContext): Any {
+        return value.uppercase(renderContext.locale)
     }
 }

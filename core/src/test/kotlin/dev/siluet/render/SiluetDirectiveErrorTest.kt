@@ -6,7 +6,7 @@ import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.internal.LexerException
 import dev.siluet.exception.internal.LoopLimitExceededException
 import dev.siluet.exception.internal.RenderException
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.filter.string.UpperCaseFilter
 import dev.siluet.support.renderInline
 import org.junit.jupiter.api.Test
@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
  */
 class SiluetDirectiveErrorTest {
 
-    private val filters: Map<String, Filter> = mapOf("uppercase" to UpperCaseFilter())
+    private val filters: Map<String, SiluetFilter<*>> = mapOf("uppercase" to UpperCaseFilter())
 
     private val renderBody = Directive { _, _, body, _, out -> out.append(body?.invoke().orEmpty()) }
 
@@ -111,7 +111,7 @@ class SiluetDirectiveErrorTest {
             mapOf("card" to renderBody)
         )
 
-        assertEquals("Filter 'uppercase' failed: expects a String value, but received Int", exception.message)
+        assertEquals("Filter 'uppercase' failed: expected a String value, got Int", exception.message)
         assertEquals(2 to 15, exception.sourceLocation.line to exception.sourceLocation.column)
     }
 

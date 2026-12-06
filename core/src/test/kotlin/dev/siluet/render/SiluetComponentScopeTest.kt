@@ -1,6 +1,6 @@
 package dev.siluet.render
 
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.filter.string.DefaultFilter
 import dev.siluet.support.renderInline
 import org.junit.jupiter.api.Test
@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
  */
 class SiluetComponentScopeTest {
 
-    private val filters: Map<String, Filter> = mapOf("default" to DefaultFilter())
+    private val filters: Map<String, SiluetFilter<*>> = mapOf("default" to DefaultFilter())
 
     private val model = mapOf(
         "siteName" to "Shop",

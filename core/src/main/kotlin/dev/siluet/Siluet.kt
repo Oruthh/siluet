@@ -32,10 +32,8 @@ import dev.siluet.theme.SiluetThemeConfig
  */
 interface Siluet {
     /**
-     * Read-only signatures of the custom filters registered on this engine (by the application and by plugins),
-     * keyed by filter name, for docs generation and editor tooling.
-     *
-     * Built-in filters are not included yet.
+     * Read-only signatures of every filter of this engine, keyed by filter name: the built-in filters (owned by
+     * `"Siluet"`) first, then the filters of the application and of plugins, for docs generation and editor tooling.
      */
     val filters: Map<String, FilterSignature>
 

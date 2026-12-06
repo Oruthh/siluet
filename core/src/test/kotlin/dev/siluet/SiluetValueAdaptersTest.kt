@@ -361,16 +361,14 @@ class SiluetValueAdaptersTest {
     }
 
     @Test
-    fun `built-in filters other than date ignore adapters`() {
+    fun `built-in text filters use adapters to String`() {
         val calls = AtomicInteger()
         val theme = theme("{{ order | uppercase }}") {
             adapter<AdaptableOrder, String> { calls.incrementAndGet(); "adapted" }
         }
 
-        assertFailsWith<SiluetViewException> {
-            theme.render("home", mapOf("order" to AdaptableOrder(1, 100)))
-        }
-        assertEquals(0, calls.get())
+        assertEquals("ADAPTED", theme.render("home", mapOf("order" to AdaptableOrder(1, 100))))
+        assertEquals(1, calls.get())
     }
 
     // --- errors ------------------------------------------------------------------------------

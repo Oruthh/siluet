@@ -1,29 +1,18 @@
 package dev.siluet.filter.string
 
-import dev.siluet.filter.Filter
+import dev.siluet.declaration.Args
+import dev.siluet.declaration.type
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.render.RenderContext
 import java.text.BreakIterator
 
-internal class TruncateFilter : Filter {
-    override fun apply(value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext): Any {
-        if (args.isEmpty()) {
-            throw IllegalArgumentException("requires a 'length' argument, e.g. truncate(20)")
-        }
+internal class TruncateFilter : SiluetFilter<String>(type<String>()) {
+    private val length = positional<Int>("length")
 
-        val lengthArg = args[0]
-        val length = (lengthArg as? Number)?.toInt()
-            ?: throw IllegalArgumentException(
-                "'length' argument must be a whole number, but received ${lengthArg?.let { it::class.simpleName } ?: "null"}"
-            )
-
+    override fun apply(value: String, args: Args, renderContext: RenderContext): Any {
+        val length = args[length]
         if (length < 0) {
-            throw IllegalArgumentException("'length' argument must not be negative, but was $length")
-        }
-
-        if (value !is String) {
-            throw IllegalArgumentException(
-                "expects a String value, but received ${value?.let { it::class.simpleName } ?: "null"}"
-            )
+            throw IllegalArgumentException("length must not be negative, got '$length'")
         }
 
         val breakIterator = BreakIterator.getCharacterInstance(renderContext.locale)
@@ -32,7 +21,7 @@ internal class TruncateFilter : Filter {
         var n = 0
         repeat(length) {
             val next = breakIterator.next()
-            if(next == BreakIterator.DONE) {
+            if (next == BreakIterator.DONE) {
                 return value
             }
             n = next

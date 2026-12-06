@@ -1,5 +1,6 @@
 package dev.siluet.filter.string
 
+import dev.siluet.filter.DeclaredFilter
 import dev.siluet.adapter.ValueAdapters
 import dev.siluet.blueprint.Template
 import dev.siluet.exception.internal.RenderException
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
  */
 class DefaultFilterTest {
 
-    private val filter = DefaultFilter()
+    private val filter = DeclaredFilter("default", DefaultFilter(), "Siluet")
     private val renderContext = RenderContext(
         locale = Locale.ENGLISH,
         zoneId = ZoneOffset.UTC,
@@ -39,7 +40,7 @@ class DefaultFilterTest {
         val exception = assertFailsWith<IllegalArgumentException> {
             apply(null)
         }
-        assertEquals("requires a fallback argument, e.g. default(\"guest\")", exception.message)
+        assertEquals("missing argument 'fallback'", exception.message)
     }
 
     @Test
@@ -108,7 +109,7 @@ class DefaultFilterTest {
             render("Hello, {{ name | default }}!", mapOf("name" to null))
         }
         assertTrue(
-            exception.message.orEmpty().contains("requires a fallback argument, e.g. default(\"guest\")"),
+            exception.message.orEmpty().contains("missing argument 'fallback'"),
             "Unexpected message: ${exception.message}"
         )
     }

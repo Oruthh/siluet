@@ -289,11 +289,11 @@ class SiluetTranslationParametersTest {
     // --- invalid calls --------------------------------------------------------------------------
 
     @Test
-    fun `positional arguments fail even without strict mode`() {
+    fun `positional arguments fail when the view is loaded`() {
         val exception = renderError("""<p>{{ "greeting" | t("Ann") }}</p>""", strict = false)
 
         assertEquals(
-            "Filter 't' failed: takes named parameters only, e.g. t(name = user.name) at memory:layouts/main.html:1:20",
+            "Filter 't': too many arguments: expected at most 0, got 1 at memory:layouts/main.html:1:20",
             exception.message,
         )
     }

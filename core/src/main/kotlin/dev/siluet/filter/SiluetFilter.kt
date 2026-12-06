@@ -3,6 +3,7 @@ package dev.siluet.filter
 import dev.siluet.render.RenderContext
 import dev.siluet.declaration.Args
 import dev.siluet.declaration.ParamDeclarations
+import dev.siluet.exception.internal.FilterValueRejectedException
 import kotlin.reflect.KType
 
 /**
@@ -32,9 +33,13 @@ import kotlin.reflect.KType
  * - converts the arguments to the declared parameter types and fills in the defaults; unknown, missing and surplus
  *   arguments already fail when the view is loaded;
  * - skips `null` (prints nothing) unless an accepted type is nullable, in which case [apply] receives `null`;
- * - passes a value that is an instance of an accepted type as it is, and otherwise asks the
- *   [value adapters][dev.siluet.SiluetConfig.adapter] for the accepted types in declaration order;
+ * - passes a value that is an instance of an accepted type as it is, widens a number without loss like an argument
+ *   (an `Int` for a `Long` or `Double`), and otherwise asks the [value adapters][dev.siluet.SiluetConfig.adapter] for
+ *   the accepted types in declaration order;
  * - fails the render with `expected a <Type> value, got <Type>` when nothing matches.
+ *
+ * A filter that accepts a type but can't read a particular value calls [rejectValue] to get one more try with an
+ * adapted value.
  *
  * With several accepted types, [T] is their common supertype (e.g. `Any`) and [apply] tells them apart with `when`.
  * Types are matched by class: only star projections are allowed as type arguments (`List<*>`, `Map<*, *>`), so a
@@ -65,4 +70,19 @@ abstract class SiluetFilter<T>(
      * filter. An exception fails the render as `Filter '<name>' failed: <message>`.
      */
     abstract fun apply(value: T, args: Args, renderContext: RenderContext): Any?
+
+    /**
+     * Rejects the value this call received: the filter accepts its type but can't read this particular value, e.g. a
+     * string that is not a date.
+     *
+     * The engine then asks the value adapters for the accepted types the value is not an instance of, in declaration
+     * order, and calls [apply] once more with the first adapted value. When no adapter gives a value, or the filter
+     * rejects the adapted value too, the render fails with `Filter '<name>' failed: <message>`. Throw an ordinary
+     * exception instead for errors that adapters can't fix, such as an invalid argument.
+     *
+     * @param message The reason, written without the filter name, e.g. `cannot read '10/11/2026' as a date`.
+     */
+    protected fun rejectValue(message: String): Nothing {
+        throw FilterValueRejectedException(message)
+    }
 }

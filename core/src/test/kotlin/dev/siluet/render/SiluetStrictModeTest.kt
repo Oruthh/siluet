@@ -1,7 +1,7 @@
 package dev.siluet.render
 
 import dev.siluet.exception.internal.RenderException
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.filter.string.DefaultFilter
 import dev.siluet.reflect.fixtures.Product
 import dev.siluet.support.renderInline
@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
  */
 class SiluetStrictModeTest {
 
-    private val filters: Map<String, Filter> = mapOf("default" to DefaultFilter())
+    private val filters: Map<String, SiluetFilter<*>> = mapOf("default" to DefaultFilter())
 
     private val model = mapOf(
         "product" to Product(price = 100, discount = 20),

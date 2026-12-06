@@ -3,7 +3,8 @@ package dev.siluet.render
 import dev.siluet.parser.LiteralNode
 import dev.siluet.parser.PrintNode
 import dev.siluet.exception.internal.ParseException
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
+import dev.siluet.support.rawFilter
 import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
 import dev.siluet.support.renderInline
@@ -125,7 +126,7 @@ class SiluetNumberLiteralTest {
     @Test
     fun `custom filter receives integer argument as Int`() {
         var received: Any? = null
-        val filters = mapOf("probe" to Filter { value, args, _, _ ->
+        val filters = mapOf("probe" to rawFilter { value, args, _, _ ->
             received = args.single()
             value
         })

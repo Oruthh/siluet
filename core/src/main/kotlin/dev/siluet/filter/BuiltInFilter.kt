@@ -11,7 +11,7 @@ import dev.siluet.filter.string.TranslationFilter
 import dev.siluet.filter.string.TruncateFilter
 import dev.siluet.filter.string.UpperCaseFilter
 
-internal enum class BuiltInFilter(val filterName: String, private val create: () -> Filter) {
+internal enum class BuiltInFilter(val filterName: String, private val create: () -> SiluetFilter<*>) {
     RAW_HTML("rawHTML", { RawHTMLFilter() }),
     DEFAULT("default", { DefaultFilter() }),
     LOWERCASE("lowercase", { LowerCaseFilter() }),
@@ -24,8 +24,12 @@ internal enum class BuiltInFilter(val filterName: String, private val create: ()
     PERCENT("percent", { PercentFilter() });
 
     companion object {
+        /** Owner of built-in filters in their signatures. */
+        const val OWNER = "Siluet"
+
         val names: Set<String> = entries.map { it.filterName }.toSet()
-        fun createAll(): Map<String, Filter> =
-            entries.associate { it.filterName to it.create() }
+
+        fun createAll(): Map<String, DeclaredFilter> =
+            entries.associate { it.filterName to DeclaredFilter(it.filterName, it.create(), OWNER) }
     }
 }

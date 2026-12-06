@@ -15,12 +15,16 @@ class FilterSignature internal constructor(
     val accepts: List<KType>,
     override val positional: List<ParamSignature>,
     override val named: List<ParamSignature>,
-    /** Simple name of the plugin class that registered the filter, or `null` for the application. */
+    override val namedRest: ParamSignature?,
+    /**
+     * Simple name of the plugin class that registered the filter, `"Siluet"` for built-in filters, or `null` for
+     * the application.
+     */
     val owner: String?,
 ) : Signature {
     override fun equals(other: Any?): Boolean =
         other is FilterSignature && name == other.name && description == other.description &&
-                accepts == other.accepts && positional == other.positional && named == other.named && owner == other.owner
+                accepts == other.accepts && positional == other.positional && named == other.named && owner == other.owner && namedRest == other.namedRest
 
     override fun hashCode(): Int = name.hashCode()
 }

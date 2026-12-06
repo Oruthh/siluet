@@ -40,7 +40,7 @@ try {
 Example messages:
 
 ```text
-Filter 'date' failed: cannot read 'soon' (String) as a date or time; expected a java.time value, epoch seconds/millis or an ISO-8601 string at /theme/layouts/main.html:8:19
+Filter 'date' failed: cannot read 'soon' (String) as a date or time; expected a java.time value, epoch seconds/millis, an ISO-8601 string or a value with an adapter to a java.time type at /theme/layouts/main.html:8:19
 Unclosed <style> element: missing </style> at /theme/sections/hero.html:4:5
 Undefined variable 'prodcut' at /theme/sections/hero.html:3:12
 'heroo' listed in sectionsOrder is not defined. Defined: 'hero', 'promo'. in /theme/templates/home.json
@@ -53,16 +53,16 @@ Could not find locale 'pt-BR'
 Errors raised by a filter, built-in or custom, always start with `Filter '<name>' failed:`, where `<name>` is the name used in the template, followed by the reason:
 
 ```text
-Filter 'uppercase' failed: expects a String value, but received Int at /theme/sections/hero.html:3:22
-Filter 'truncate' failed: requires a 'length' argument, e.g. truncate(20) at /theme/sections/hero.html:5:18
+Filter 'uppercase' failed: expected a String value, got Int at /theme/sections/hero.html:3:22
+Filter 'truncate' failed: length must be an Int, got String at /theme/sections/hero.html:5:18
 Filter 'date' failed: invalid date pattern 'jj-yy': Unknown pattern letter: j at /theme/layouts/main.html:8:19
 ```
 
-Calls of [declared filters](/reference/extending#custom-filters) are also checked when a view is loaded, before anything is rendered: an unknown filter, an unknown argument (with a hint when a declared name is close), a missing required argument or too many positional arguments fail with `Filter '<name>':` and the reason, even in parts of the view that the current render skips:
+Calls of all filters, built-in and [custom](/reference/extending#custom-filters), are also checked when a view is loaded, before anything is rendered: an unknown filter, an unknown argument (with a hint when a declared name is close), a missing required argument or too many positional arguments fail with `Filter '<name>':` and the reason, even in parts of the view that the current render skips:
 
 ```text
 Filter 'money': unknown argument 'dispaly', did you mean 'display'? at /theme/sections/cart.html:12:31
-Filter 'excerpt': missing argument 'length' at /theme/sections/hero.html:5:18
+Filter 'truncate': missing argument 'length' at /theme/sections/hero.html:5:18
 Filter 'frobnicate' is not registered at /theme/layouts/main.html:8:19
 ```
 

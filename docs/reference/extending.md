@@ -103,10 +103,57 @@ Before `apply` runs, the value on the left of `|` is matched against the accepte
 
 1. **`null`** prints nothing and the filter is not called, unless the accepted type is nullable: `filter<String?>("orEmpty")` receives `null`.
 2. **A value of the accepted type** (or a subtype) is passed as it is.
-3. **Any other value** is passed to the [value adapters](#value-adapters) registered for the accepted type, so a filter for `Money` also formats the application's own `Price` once an adapter from `Price` to `Money` is registered.
-4. **Nothing matches:** the render fails with `Filter '<name>' failed: expected a Money value, got String`.
+3. **A number** is widened without loss, like an argument: a filter for `Long` or `Double` receives an `Int` price as a `Long` or a `Double`, and a filter for `BigDecimal` receives any number. Nothing is narrowed: a `Long` is not passed to a filter for `Int`.
+4. **Any other value** is passed to the [value adapters](#value-adapters) registered for the accepted type, so a filter for `Money` also formats the application's own `Price` once an adapter from `Price` to `Money` is registered.
+5. **Nothing matches:** the render fails with `Filter '<name>' failed: expected a Money value, got String`.
 
 Values are matched by class. Type arguments can't be checked at runtime, so only star projections are allowed: declare `List<*>` or `Map<*, *>` and check the elements in the filter. A concrete type argument such as `List<String>` fails when the filter is registered.
+
+### Rejected values
+
+A filter can accept a type but still be unable to read a particular value: `date` accepts strings, but not `"10/11/2026"`. It then calls `rejectValue(message)`, available in `apply` of both forms. Siluet asks the value adapters for the accepted types the value is not an instance of, in declaration order, and calls the filter once more with the first result:
+
+```kotlin
+class DayFilter : SiluetFilter<Any>(type<LocalDate>(), type<String>()) {
+    override fun apply(value: Any, args: Args, renderContext: RenderContext): Any? {
+        val date = when (value) {
+            is LocalDate -> value
+            is String -> runCatching { LocalDate.parse(value) }.getOrNull()
+                ?: rejectValue("cannot read '$value' as a date")
+            else -> error("unreachable")
+        }
+        return date.dayOfMonth
+    }
+}
+
+val siluet = Siluet {
+    filter("day", DayFilter())
+    adapter<String, LocalDate> { runCatching { LocalDate.parse(it, DateTimeFormatter.ofPattern("dd/MM/yyyy")) }.getOrNull() }
+}
+```
+
+`"2026-11-10"` is read by the filter; `"10/11/2026"` is rejected, adapted to a `LocalDate` and read on the second call. The adapter is not asked for `String`, because the value already is one.
+
+When no adapter gives a value, or the filter rejects the adapted value too, the render fails with `Filter '<name>' failed: <message>`. A filter is retried at most once per print. Only `rejectValue` triggers the retry; any other exception is reported at once, so throw an ordinary exception for errors no adapter can fix, such as an invalid argument.
+
+### Any named arguments
+
+Some filters take named arguments they can't know in advance, like the parameters of a translation. `namedRest<T>(name)` collects every named argument the filter doesn't declare into a map, in template order, with each value converted to `T` like a parameter:
+
+```kotlin
+filter<String>("replaceNamed") {
+    val values = namedRest<Any?>("values") { description = "Replacements by name." }
+    apply { value, _ ->
+        args[values].entries.fold(value) { text, (name, replacement) -> text.replace("{$name}", replacement.toString()) }
+    }
+}
+```
+
+```html
+{{ "Hi {name}, you have {count} items" | replaceNamed(name = user.firstName, count = cart.size) }}
+```
+
+Use `Any?` to take every value as it is, `null` included, or a type such as `namedRest<Long>("parts")` to have the values checked: `sum(a = 1, b = "2")` fails with `b must be a Long, got String`. Declared named parameters keep their own types and never go into the rest, positional arguments are checked as usual, and a filter declares at most one rest.
 
 ### Class form
 
@@ -157,7 +204,7 @@ Argument values and the piped value are checked when the filter runs, because th
 
 ### Reading signatures
 
-`siluet.filters` lists the custom filters with their signatures: accepted types (`KType`), positional and named parameters with their types, defaults, descriptions and enum values, and the plugin that registered each filter. Use it to generate docs or editor hints for your themes:
+`siluet.filters` lists every filter of the engine with its signature: accepted types (`KType`), positional and named parameters with their types, defaults, descriptions and enum values, the rest of named arguments, and the owner: `"Siluet"` for built-in filters, the plugin's class name for plugin filters, `null` for the application. Use it to generate docs or editor hints for your themes:
 
 ```kotlin
 siluet.filters.values.forEach { filter ->
@@ -166,8 +213,6 @@ siluet.filters.values.forEach { filter ->
 }
 // money(display: MoneyDisplay = "symbol", hideZeroDecimals: Boolean = false, accounting: Boolean = false) — …
 ```
-
-Built-in filters are not listed yet.
 
 ### Returning HTML
 
@@ -192,7 +237,7 @@ filter<String>("icon") {
 `asSafeHTML()` turns off escaping for the whole value. Never call it on user input or other untrusted text that has not been escaped, or the page becomes open to cross-site scripting (XSS).
 :::
 
-`SafeHTML` passes through filters that do not change it, such as `default`, but built-in text filters (`uppercase`, `truncate`...) reject it with `expects a String value, but received SafeHTML`, because changing HTML as plain text would break it. Put such filters before the one that returns HTML.
+`SafeHTML` passes through filters that do not change it, such as `default`, but built-in text filters (`uppercase`, `truncate`...) reject it with `expected a String value, got SafeHTML`, because changing HTML as plain text would break it. Put such filters before the one that returns HTML.
 
 ### Rules
 
@@ -399,7 +444,7 @@ filter<List<*>>("total") {
 }
 ```
 
-The built-in [`date` filter](/reference/filters#accepted-values) asks for `java.time` types this way, so the first adapter above is all it takes to format kotlinx-datetime values with every date style.
+The built-in filters work the same way. The [`date` filter](/reference/filters#accepted-values) accepts `java.time` types, so the first adapter above is all it takes to format kotlinx-datetime values with every date style, and an adapter to `String` makes `uppercase` or `truncate` work for an application type.
 
 - **Shared by the engine:** adapters are registered once and used by every theme. Plugins register them in `install()`, next to their filters, with `builder.adapter<S, T> { … }`.
 - **One adapter per pair:** each pair of source and target type can be registered only once; a second registration fails when the configuration is built, e.g. `Adapter from MonetaryAmount to Money is already registered by MoneyPlugin.` Pairs with the same target and different sources, such as `Number` and `BigDecimal`, are fine.

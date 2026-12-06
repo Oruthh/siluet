@@ -207,15 +207,15 @@ class NumberFilterTest {
     @Test
     fun `non-number input fails`() {
         assertEquals(
-            "Filter 'number' failed: expects a Number value, but received String at memory:layouts/main.html:1:12",
+            "Filter 'number' failed: expected a Number value, got String at memory:layouts/main.html:1:12",
             failure("value | number", "1234"),
         )
         assertEquals(
-            "Filter 'number' failed: expects a Number value, but received Boolean at memory:layouts/main.html:1:12",
+            "Filter 'number' failed: expected a Number value, got Boolean at memory:layouts/main.html:1:12",
             failure("value | number", true),
         )
         assertEquals(
-            "Filter 'percent' failed: expects a Number value, but received String at memory:layouts/main.html:1:12",
+            "Filter 'percent' failed: expected a Number value, got String at memory:layouts/main.html:1:12",
             failure("value | percent", "0.25"),
         )
     }
@@ -223,12 +223,12 @@ class NumberFilterTest {
     @Test
     fun `negative fraction digit count fails`() {
         assertEquals(
-            "Filter 'number' failed: minFractionDigits must be a non-negative whole number, but was -1 " +
+            "Filter 'number' failed: minFractionDigits must not be negative, got '-1' " +
                 "at memory:layouts/main.html:1:12",
             failure("value | number(minFractionDigits = digits)", 1.5, mapOf("digits" to -1)),
         )
         assertEquals(
-            "Filter 'percent' failed: maxFractionDigits must be a non-negative whole number, but was -1 " +
+            "Filter 'percent' failed: maxFractionDigits must not be negative, got '-1' " +
                 "at memory:layouts/main.html:1:12",
             failure("value | percent(maxFractionDigits = digits)", 0.5, mapOf("digits" to -1)),
         )
@@ -237,12 +237,12 @@ class NumberFilterTest {
     @Test
     fun `fraction digit count that is not a whole number fails`() {
         assertEquals(
-            "Filter 'number' failed: maxFractionDigits must be a non-negative whole number, but was 2.5 " +
+            "Filter 'number' failed: maxFractionDigits must be a whole number, got '2.5' " +
                 "at memory:layouts/main.html:1:12",
             failure("value | number(maxFractionDigits = 2.5)", 1.5),
         )
         assertEquals(
-            "Filter 'number' failed: maxFractionDigits must be a non-negative whole number, but was \"2\" " +
+            "Filter 'number' failed: maxFractionDigits must be an Int, got String " +
                 "at memory:layouts/main.html:1:12",
             failure("""value | number(maxFractionDigits = "2")""", 1.5),
         )
@@ -260,7 +260,7 @@ class NumberFilterTest {
     @Test
     fun `unknown compact value fails`() {
         assertEquals(
-            "Filter 'number' failed: compact must be \"short\" or \"long\", but was \"tiny\" " +
+            "Filter 'number' failed: compact must be \"short\" or \"long\", got 'tiny' " +
                 "at memory:layouts/main.html:1:12",
             failure("""value | number(compact = "tiny")""", 1234),
         )
@@ -269,8 +269,8 @@ class NumberFilterTest {
     @Test
     fun `unknown rounding mode fails`() {
         assertEquals(
-            "Filter 'number' failed: roundingMode must be one of \"halfUp\", \"halfEven\", \"halfDown\", " +
-                "\"up\", \"down\", \"ceiling\", \"floor\", but was \"nearest\" at memory:layouts/main.html:1:12",
+            "Filter 'number' failed: roundingMode must be \"up\", \"down\", \"ceiling\", \"floor\", \"halfUp\", " +
+                "\"halfDown\", \"halfEven\" or \"unnecessary\", got 'nearest' at memory:layouts/main.html:1:12",
             failure("""value | number(roundingMode = "nearest")""", 1.5),
         )
     }

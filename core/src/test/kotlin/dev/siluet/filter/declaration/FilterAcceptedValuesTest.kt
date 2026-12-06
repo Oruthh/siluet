@@ -8,6 +8,7 @@ import dev.siluet.declaration.Args
 import dev.siluet.declaration.type
 import dev.siluet.support.renderDeclared
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.util.Currency
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -27,8 +28,9 @@ private class CodeFilter : SiluetFilter<Any>(type<Currency>(), type<Price>()) {
 
 /**
  * The value on the left of the pipe is checked against the accepted types before the filter runs: a value that is
- * an instance of an accepted type is passed as is, otherwise value adapters are asked for the accepted types in
- * declaration order; `null` is passed only to filters that accept a nullable type.
+ * an instance of an accepted type is passed as is, a number is widened without loss like an argument, otherwise
+ * value adapters are asked for the accepted types in declaration order; `null` is passed only to filters that accept
+ * a nullable type.
  */
 class FilterAcceptedValuesTest {
 
@@ -76,14 +78,62 @@ class FilterAcceptedValuesTest {
         )
     }
 
+    // --- numeric widening -------------------------------------------------------------------------
+
     @Test
-    fun `value is not widened like an argument`() {
+    fun `value is widened like an argument`() {
+        val describe: (Any) -> String = { "${it::class.simpleName}:$it" }
+
+        assertEquals("Long:5", renderDeclared("{{ x | probe }}", mapOf("x" to 5)) {
+            filter<Long>("probe") { apply { value, _ -> describe(value) } }
+        })
+        assertEquals("Double:5.0", renderDeclared("{{ x | probe }}", mapOf("x" to 5)) {
+            filter<Double>("probe") { apply { value, _ -> describe(value) } }
+        })
+        assertEquals("Double:1.5", renderDeclared("{{ x | probe }}", mapOf("x" to 1.5f)) {
+            filter<Double>("probe") { apply { value, _ -> describe(value) } }
+        })
+        assertEquals("BigDecimal:0.1", renderDeclared("{{ x | probe }}", mapOf("x" to 0.1)) {
+            filter<BigDecimal>("probe") { apply { value, _ -> describe(value) } }
+        })
+        assertEquals("Int:7", renderDeclared("{{ x | probe }}", mapOf("x" to 7.toShort())) {
+            filter<Int>("probe") { apply { value, _ -> describe(value) } }
+        })
+    }
+
+    @Test
+    fun `value is not narrowed`() {
         assertEquals(
-            "Filter 'twice' failed: expected a Long value, got Int",
-            failure("{{ x | twice }}", mapOf("x" to 5)) {
-                filter<Long>("twice") { apply { value, _ -> value * 2 } }
+            "Filter 'twice' failed: expected an Int value, got Long",
+            failure("{{ x | twice }}", mapOf("x" to 5L)) {
+                filter<Int>("twice") { apply { value, _ -> value * 2 } }
             }
         )
+        assertEquals(
+            "Filter 'half' failed: expected a Double value, got Long",
+            failure("{{ x | half }}", mapOf("x" to 5L)) {
+                filter<Double>("half") { apply { value, _ -> value / 2 } }
+            }
+        )
+    }
+
+    @Test
+    fun `direct match of a later accepted type wins over widening to an earlier one`() {
+        val filter = object : SiluetFilter<Any>(type<Long>(), type<Int>()) {
+            override fun apply(value: Any, args: Args, context: RenderContext): Any? = value::class.simpleName
+        }
+
+        assertEquals("Int", renderDeclared("{{ x | kind }}", mapOf("x" to 5)) { filter("kind", filter) })
+    }
+
+    @Test
+    fun `widening comes before adapters`() {
+        val html = renderDeclared("{{ x | probe }}", mapOf("x" to 5)) {
+            adapter<Int, Long> { 1000L }
+            filter<Long>("probe") { apply { value, _ -> value } }
+        }
+
+        assertEquals("5", html)
     }
 
     // --- adapters --------------------------------------------------------------------------------

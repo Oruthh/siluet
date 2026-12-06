@@ -1,16 +1,16 @@
 package dev.siluet.filter.string
 
-import dev.siluet.filter.Filter
+import dev.siluet.declaration.Args
+import dev.siluet.declaration.type
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.render.RenderContext
 
-internal class DefaultFilter: Filter {
-    override fun apply(value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext): Any? {
-        if (args.isEmpty()) {
-            throw IllegalArgumentException("requires a fallback argument, e.g. default(\"guest\")")
-        }
+internal class DefaultFilter : SiluetFilter<Any?>(type<Any?>()) {
+    private val fallback = positional<Any?>("fallback")
 
-        if(value == null || (value is CharSequence && value.isEmpty())) {
-            return args[0]
+    override fun apply(value: Any?, args: Args, renderContext: RenderContext): Any? {
+        if (value == null || (value is CharSequence && value.isEmpty())) {
+            return args[fallback]
         }
         return value
     }

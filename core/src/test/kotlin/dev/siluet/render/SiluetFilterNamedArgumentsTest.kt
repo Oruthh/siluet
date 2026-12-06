@@ -1,8 +1,10 @@
 package dev.siluet.render
 
 import dev.siluet.exception.internal.RenderException
-import dev.siluet.filter.BuiltInFilter
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
+import dev.siluet.filter.string.TruncateFilter
+import dev.siluet.filter.string.UpperCaseFilter
+import dev.siluet.support.rawFilter
 import dev.siluet.support.renderInline
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -32,11 +34,11 @@ class ArgumentReadRecorder {
 class SiluetFilterNamedArgumentsTest {
 
     /** Prints what the filter received: `value|positional|named`. */
-    private val probe = Filter { value, args, namedArgs, _ -> "$value|$args|$namedArgs" }
+    private val probe = rawFilter { value, args, namedArgs, _ -> "$value|$args|$namedArgs" }
 
-    private val tag = Filter { value, _, namedArgs, _ -> "${namedArgs["prefix"]}-$value" }
+    private val tag = rawFilter { value, _, namedArgs, _ -> "${namedArgs["prefix"]}-$value" }
 
-    private val filters: Map<String, Filter> = mapOf("probe" to probe, "tag" to tag)
+    private val filters: Map<String, SiluetFilter<*>> = mapOf("probe" to probe, "tag" to tag)
 
     private fun render(template: String, model: Any? = Unit, strictMode: Boolean = false) =
         renderInline(template, model, filters = filters, strictMode = strictMode)
@@ -44,7 +46,7 @@ class SiluetFilterNamedArgumentsTest {
     private fun renderError(
         template: String,
         model: Any? = Unit,
-        filters: Map<String, Filter> = this.filters,
+        filters: Map<String, SiluetFilter<*>> = this.filters,
         strictMode: Boolean = false,
     ): RenderException = assertFailsWith<RenderException> {
         renderInline(template, model, filters = filters, strictMode = strictMode)
@@ -110,9 +112,9 @@ class SiluetFilterNamedArgumentsTest {
     @Test
     fun `chain where only some filters use named arguments`() {
         val filters = mapOf(
-            "a" to Filter { value, args, namedArgs, _ -> "a($value,$args,$namedArgs)" },
-            "b" to Filter { value, args, namedArgs, _ -> "b($value,$args,$namedArgs)" },
-            "c" to Filter { value, args, namedArgs, _ -> "c($value,$args,$namedArgs)" },
+            "a" to rawFilter { value, args, namedArgs, _ -> "a($value,$args,$namedArgs)" },
+            "b" to rawFilter { value, args, namedArgs, _ -> "b($value,$args,$namedArgs)" },
+            "c" to rawFilter { value, args, namedArgs, _ -> "c($value,$args,$namedArgs)" },
         )
 
         assertEquals(
@@ -252,7 +254,7 @@ class SiluetFilterNamedArgumentsTest {
     fun `built-in filters still work without named arguments`() {
         assertEquals(
             "HEL",
-            renderInline("""{{ "hello" | truncate(3) | uppercase }}""", filters = BuiltInFilter.createAll())
+            renderInline("""{{ "hello" | truncate(3) | uppercase }}""", filters = mapOf("truncate" to TruncateFilter(), "uppercase" to UpperCaseFilter()))
         )
     }
 
@@ -260,7 +262,7 @@ class SiluetFilterNamedArgumentsTest {
 
     @Test
     fun `exception from a custom filter with named arguments is reported as a filter failure`() {
-        val money = Filter { _, _, namedArgs, _ ->
+        val money = rawFilter { _, _, namedArgs, _ ->
             throw IllegalArgumentException("unknown display '${namedArgs["display"]}'")
         }
 

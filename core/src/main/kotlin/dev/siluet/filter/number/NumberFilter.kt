@@ -1,34 +1,29 @@
 package dev.siluet.filter.number
 
-import dev.siluet.filter.Filter
+import dev.siluet.declaration.Args
+import dev.siluet.declaration.type
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.render.RenderContext
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 
-internal class NumberFilter: Filter {
-    override fun apply(
-        value: Any?,
-        args: List<Any?>,
-        namedArgs: Map<String, Any?>,
-        renderContext: RenderContext
-    ): Any {
-        if(value == null) {
-            return ""
-        }
-        if(value !is Number) {
-            throw IllegalArgumentException("expects a Number value, but received ${value::class.simpleName}")
-        }
+internal class NumberFilter : SiluetFilter<Number>(type<Number>()) {
+    private val compact = named<NumberCompact?>("compact", default = null)
+    private val minFractionDigits = named<Int?>("minFractionDigits", default = null)
+    private val maxFractionDigits = named<Int?>("maxFractionDigits", default = null)
+    private val roundingMode = named("roundingMode", RoundingMode.HALF_UP)
 
-        val compact = namedArgs["compact"]
-        val format = when(compact) {
+    override fun apply(value: Number, args: Args, renderContext: RenderContext): Any {
+        val compact = args[compact]
+        val format = when (compact) {
             null -> NumberFormat.getNumberInstance(renderContext.locale)
-            "short" -> compactFormat(renderContext.locale, NumberFormat.Style.SHORT)
-            "long" -> compactFormat(renderContext.locale, NumberFormat.Style.LONG)
-            else -> throw IllegalArgumentException("compact must be \"short\" or \"long\", but was ${NumberOptions.describe(compact)}")
+            NumberCompact.SHORT -> compactFormat(renderContext.locale, NumberFormat.Style.SHORT)
+            NumberCompact.LONG -> compactFormat(renderContext.locale, NumberFormat.Style.LONG)
         }
 
-        NumberOptions.apply(format, namedArgs)
+        NumberOptions.apply(format, args[minFractionDigits], args[maxFractionDigits], args[roundingMode])
 
         val input = if (compact != null && value is BigDecimal) {
             value.toDouble()

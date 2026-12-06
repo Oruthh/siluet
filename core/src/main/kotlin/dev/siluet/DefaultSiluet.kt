@@ -21,7 +21,7 @@ import kotlin.time.TimeSource
 class DefaultSiluet(
     private val config: SiluetConfig,
 ) : Siluet {
-    override val filters: Map<String, FilterSignature> = config.filters
+    override val filters: Map<String, FilterSignature>
 
     private val viewValidator: ViewValidator
 
@@ -33,13 +33,13 @@ class DefaultSiluet(
     init {
         config.cacheConfig.validate()
 
-        val defaultFilters = BuiltInFilter.createAll()
-        val allFilters = config.declaredFilters + defaultFilters
-        
+        val allFilters = BuiltInFilter.createAll() + config.declaredFilters
+        filters = allFilters.mapValues { it.value.signature }
+
         viewValidator = ViewValidator(
             filters = allFilters
         )
-        
+
         val propertyAccessor = CachedReflectionPropertyAccessor(
             securityPolicy = config.securityPolicy,
         )
@@ -55,7 +55,7 @@ class DefaultSiluet(
                 adapters = config.adapters
             )
         )
-        
+
         cacheBudget = CacheBudget(
             maxTotalEntries = config.cacheConfig.maxTotalEntries,
             evictIdleAfter = config.cacheConfig.evictIdleThemesAfter,

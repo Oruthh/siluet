@@ -2,7 +2,7 @@ package dev.siluet.support
 
 import dev.siluet.cache.CacheBudget
 import dev.siluet.cache.ThemeCache
-import dev.siluet.filter.Filter
+import dev.siluet.filter.DeclaredFilter
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import dev.siluet.loader.SiluetAssetLoader
 import dev.siluet.loader.SiluetSectionsGroupLoader
@@ -27,7 +27,7 @@ internal fun testTheme(
     renderer: SiluetRenderer,
     assetLoader: SiluetAssetLoader = ResourceSiluetAssetLoader(),
     maxEntries: Int = 1000,
-    filters: Map<String, Filter> = emptyMap(),
+    filters: Map<String, DeclaredFilter> = emptyMap(),
 ): SiluetTheme {
     val timeSource = TimeSource.Monotonic
     val budget = CacheBudget(

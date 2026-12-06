@@ -1,5 +1,6 @@
 package dev.siluet.filter.date
 
+import dev.siluet.filter.DeclaredFilter
 import dev.siluet.adapter.ValueAdapters
 import dev.siluet.render.RenderContext
 import dev.siluet.render.attribute.RenderAttributes
@@ -11,6 +12,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertNotEquals
 
 /**
@@ -32,7 +34,7 @@ class DateFilterTest {
         val DATE_TIME: ZonedDateTime = ZonedDateTime.of(2026, 11, 10, 13, 30, 0, 0, ZoneOffset.UTC)
     }
 
-    private val filter = DateFilter()
+    private val filter = DeclaredFilter("date", DateFilter(), "Siluet")
 
     private fun format(
         value: Any?,
@@ -154,7 +156,7 @@ class DateFilterTest {
     }
 
     @Test
-    fun `null value renders as empty string`() {
-        assertEquals("", format(null, US, "short"))
+    fun `null value is not formatted`() {
+        assertNull(format(null, US, "short"))
     }
 }

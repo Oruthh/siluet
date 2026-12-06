@@ -24,7 +24,8 @@ import kotlin.reflect.typeOf
  * | anything else | an instance of that class |
  *
  * Integer literals in templates are `Int` (`Long` when they don't fit) and decimal literals are `Double`, so declare
- * a parameter meant for any whole number as `Long` or `Number`. `null` is accepted only by a nullable type, e.g.
+ * a parameter meant for any whole number as `Long` or `Number`. [namedRest] takes the named arguments that are not
+ * declared. `null` is accepted only by a nullable type, e.g.
  * `named<Currency?>("fallback", default = null)`; an explicit `null` does not fall back to the default.
  */
 abstract class ParamDeclarations internal constructor() {
@@ -60,6 +61,8 @@ abstract class ParamDeclarations internal constructor() {
     }
 
     internal val declared = mutableListOf<Declared>()
+    internal var rest: Declared? = null
+    internal var restDeclaredTwice = false
     internal var frozen = false
 
     @PublishedApi
@@ -76,6 +79,21 @@ abstract class ParamDeclarations internal constructor() {
         }
         val param = Param<T>(name)
         declared += Declared(param, positional, type, required, default, description)
+        return param
+    }
+
+    @PublishedApi
+    internal fun <T> declareRest(
+        name: String,
+        type: KType,
+        description: String?,
+    ): Param<Map<String, T>> {
+        check(!frozen) { "Parameters must be declared before the filter is registered" }
+        if(rest != null) {
+            restDeclaredTwice = true
+        }
+        val param = Param<Map<String, T>>(name)
+        rest = Declared(param, positional = false, type = type, required = false, default = emptyMap<String, T>(), description = description)
         return param
     }
 
@@ -164,6 +182,29 @@ abstract class ParamDeclarations internal constructor() {
             type = typeOf<T>(),
             required = false,
             default = default,
+            description = ParamOptions().apply(options).description
+        )
+    }
+
+    /**
+     * Declares that the filter takes named arguments it doesn't declare, each converted to [T] like a parameter:
+     * `namedRest<Any?>("params")` for the placeholders of a translation, `namedRest<String>("values")` for
+     * replacements by name.
+     *
+     * Without it, a named argument that is not declared fails when the view is loaded. A filter declares at most one
+     * rest; declared named parameters never go into it. Use `Any?` to take every value as it is, `null` included.
+     *
+     * @param name Name used in the signature and in docs; templates never write it.
+     * @param options Optional details, e.g. `{ description = "..." }`.
+     * @return The key to read the arguments with: a map in template order, empty when the call gives none.
+     */
+    inline fun <reified T> namedRest(
+        name: String,
+        options: ParamOptions.() -> Unit = {}
+    ): Param<Map<String, T>> {
+        return declareRest(
+            name = name,
+            type = typeOf<T>(),
             description = ParamOptions().apply(options).description
         )
     }

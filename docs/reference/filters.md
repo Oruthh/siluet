@@ -4,11 +4,13 @@ Filters in Siluet allow you to modify or format variables right before they are 
 
 Siluet comes with a set of default filters out of the box to handle common data transformations. Filters can be chained, e.g. <span v-pre>`{{ "store.welcome" | t | uppercase }}`</span>, and you can register your own (see [Custom Filters](/reference/extending#custom-filters)).
 
+Built-in filters are declared like custom ones: unknown, misspelled, missing and surplus arguments fail when a view is loaded (`Filter 'truncate': missing argument 'length'`), arguments are converted to their declared types, `null` prints nothing unless the filter handles it (like `default`), and a value of an application type reaches a filter through [value adapters](/reference/extending#value-adapters) to the type it accepts. Their signatures are listed in `siluet.filters`.
+
 ---
 
 ## String Formatting
 
-The text filters follow the rules of the render locale. In Turkish and Azerbaijani, for example, `i` and `I` pair with the dotted `İ` and the dotless `ı`, so <span v-pre>`{{ "istanbul" | uppercase }}`</span> renders `İSTANBUL` for `tr` and `ISTANBUL` for `en`. For most languages the result is the same in every locale.
+The text filters take a `String`; any other value fails, e.g. `Filter 'uppercase' failed: expected a String value, got Int`, unless an adapter turns it into a `String`. They follow the rules of the render locale. In Turkish and Azerbaijani, for example, `i` and `I` pair with the dotted `İ` and the dotless `ı`, so <span v-pre>`{{ "istanbul" | uppercase }}`</span> renders `İSTANBUL` for `tr` and `ISTANBUL` for `en`. For most languages the result is the same in every locale.
 
 ### `lowercase`
 Converts all characters in the string to lowercase, using the casing rules of the render locale.
@@ -42,7 +44,7 @@ Truncates a string to a specified length. This is useful for product description
 <!-- Renders: <p>This is a very long ...</p> -->
 ```
 
-The length counts characters as the reader sees them, not code units, so `truncate` never cuts an emoji or a letter in half. An emoji sequence such as 👩‍💻 or a flag such as 🇵🇱 counts as one character, and so does a letter with its accents or vowel signs written as separate marks (`é`, Vietnamese `ệ`, Hindi `कि`).
+The length is required and must be a whole number that is not negative. It counts characters as the reader sees them, not code units, so `truncate` never cuts an emoji or a letter in half. An emoji sequence such as 👩‍💻 or a flag such as 🇵🇱 counts as one character, and so does a letter with its accents or vowel signs written as separate marks (`é`, Vietnamese `ệ`, Hindi `कि`).
 
 ---
 
@@ -63,7 +65,7 @@ Other values, including `0` and `false`, are treated as present and rendered as 
 <!-- Renders: <span>In stock: 0</span> -->
 ```
 
-The fallback value argument is required. Using the filter without it, e.g. <span v-pre>`{{ userName | default }}`</span>, fails the render with the error `Filter 'default' failed: requires a fallback argument, e.g. default("guest")`.
+The fallback value argument is required. Using the filter without it, e.g. <span v-pre>`{{ userName | default }}`</span>, fails when the view is loaded with `Filter 'default': missing argument 'fallback'`.
 
 ### `rawHTML`
 By default, Siluet safely escapes all variables to prevent XSS (Cross-Site Scripting) attacks. If you trust the content and need to render raw HTML tags, use the `rawHTML` filter.
@@ -103,7 +105,7 @@ For a [select translation](./i18n.md#select) a text, enum or boolean argument ch
 <!-- If "order.status" is { "$select": "status", "$SHIPPED": "On its way", "$other": "Received" } -->
 <p>{{ "order.status" | t(status = order.status) }}</p>
 ```
-Like any printed value, the translation is HTML-escaped, parameter values included. If a key is missing from the locale file, the key itself is printed. A key that is not a string, a positional argument, a key segment starting with `$`, a plural argument that is not a number or a select argument that is not text, an enum or a boolean fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, plurals, selects, dictionaries and locale configuration.
+Like any printed value, the translation is HTML-escaped, parameter values included. If a key is missing from the locale file, the key itself is printed. A positional argument fails when the view is loaded. A key that is not a string, a key segment starting with `$`, a plural argument that is not a number or a select argument that is not text, an enum or a boolean fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, plurals, selects, dictionaries and locale configuration.
 
 ---
 
@@ -174,7 +176,7 @@ You can pass any standard Java date-time pattern directly into the filter. Month
 | A string | ISO-8601: an instant (`2026-11-10T12:00:00Z`), a date-time or a date |
 | `null` | Prints nothing |
 
-Any other value, for example a `kotlinx.datetime.Instant` or a string in another format, is passed to the engine's [value adapters](/reference/extending#value-adapters). The filter asks them for `ZonedDateTime`, `OffsetDateTime`, `Instant`, `LocalDateTime` and `LocalDate`, in that order, and formats the first result, so one adapter makes every style and pattern work for that type:
+Any other value, for example a `kotlinx.datetime.Instant`, is passed to the engine's [value adapters](/reference/extending#value-adapters). The filter asks them for `ZonedDateTime`, `OffsetDateTime`, `Instant`, `LocalDateTime`, `LocalDate` and `Number`, in that order, and formats the first result, so one adapter makes every style and pattern work for that type. A string in another format, such as `"10/11/2026"`, is [rejected](/reference/extending#rejected-values) by the filter and passed to the same adapters:
 
 ```kotlin
 val siluet = Siluet {
@@ -182,7 +184,7 @@ val siluet = Siluet {
 }
 ```
 
-Values from the table are always read directly; an adapter registered for them, e.g. from `Number`, is not used. A value that neither the filter nor an adapter can read fails the render with `Filter 'date' failed: cannot read '<value>' (<type>) as a date or time; …`.
+Values from the table are always read directly; an adapter registered for them, e.g. from `Number`, is not used. A value of another type that no adapter can read fails the render with `Filter 'date' failed: expected a ZonedDateTime, OffsetDateTime, Instant, LocalDateTime, LocalDate, Number or String value, got Boolean`, and a string that neither the filter nor an adapter can read with `Filter 'date' failed: cannot read '10/11/2026' (String) as a date or time; …`. The pattern must be a string: `date(5)` fails with `pattern must be a String, got Int`.
 
 ## Number Formatting
 
@@ -195,7 +197,7 @@ The `number` and `percent` filters format numbers the way readers of the render 
 
 Polish groups digits with a no-break space (U+00A0), so a number never wraps onto two lines. Locales whose groups are not all three digits long, such as Indian `1,23,456`, are grouped by three (`123,456`), because the JDK's `NumberFormat` supports only one group size.
 
-Both filters accept any `Number`: `Int`, `Long`, `Double`, `BigDecimal`, `BigInteger` and others. `BigDecimal` and `BigInteger` are formatted exactly, without going through `Double`. `null` prints nothing, and any other value fails the render, e.g. `Filter 'number' failed: expects a Number value, but received String`. Strings are not parsed, because `"1,5"` means different numbers in different locales.
+Both filters accept any `Number`: `Int`, `Long`, `Double`, `BigDecimal`, `BigInteger` and others. `BigDecimal` and `BigInteger` are formatted exactly, without going through `Double`. `null` prints nothing, and any other value fails the render, e.g. `Filter 'number' failed: expected a Number value, got String`, unless an adapter turns it into a `Number`. Strings are not parsed, because `"1,5"` means different numbers in different locales.
 
 ### `number`
 
@@ -212,7 +214,7 @@ Options are passed as [named arguments](/reference/syntax#filters):
 | :--- | :--- | :--- |
 | `minFractionDigits` | Minimum number of fraction digits; missing digits are filled with zeros | `0` |
 | `maxFractionDigits` | Maximum number of fraction digits; the rest is rounded | `3` (`1` with `compact`) |
-| `roundingMode` | `"halfUp"`, `"halfEven"`, `"halfDown"`, `"up"`, `"down"`, `"ceiling"` or `"floor"` | `"halfUp"` |
+| `roundingMode` | `"halfUp"`, `"halfEven"`, `"halfDown"`, `"up"`, `"down"`, `"ceiling"`, `"floor"` or `"unnecessary"` (fails when the value needs rounding) | `"halfUp"` |
 | `compact` | `"short"` or `"long"` for a shortened form | none |
 
 ```html
@@ -261,9 +263,10 @@ An option with a wrong value fails the render with an error pointing at the filt
 
 | Problem | Message |
 | :--- | :--- |
-| Negative or non-whole digit count | `maxFractionDigits must be a non-negative whole number, but was 2.5` |
+| Non-whole digit count | `maxFractionDigits must be a whole number, got '2.5'` |
+| Negative digit count | `maxFractionDigits must not be negative, got '-1'` |
 | Minimum above maximum | `minFractionDigits (3) must not be greater than maxFractionDigits (2)` |
-| Unknown `compact` value | `compact must be "short" or "long", but was "tiny"` |
-| Unknown `roundingMode` value | `roundingMode must be one of "halfUp", "halfEven", …, but was "nearest"` |
+| Unknown `compact` value | `compact must be "short" or "long", got 'tiny'` |
+| Unknown `roundingMode` value | `roundingMode must be "up", "down", …, "halfEven" or "unnecessary", got 'nearest'` |
 
-Unknown option names are not checked yet, so a misspelled option is ignored.
+A misspelled option fails when the view is loaded, with a hint: `Filter 'number': unknown argument 'maxFractionDigit', did you mean 'maxFractionDigits'?`.

@@ -1,5 +1,6 @@
 package dev.siluet.filter.string
 
+import dev.siluet.filter.DeclaredFilter
 import dev.siluet.adapter.ValueAdapters
 import dev.siluet.render.RenderContext
 import dev.siluet.render.attribute.RenderAttributes
@@ -14,7 +15,7 @@ import kotlin.test.assertEquals
  */
 class TruncateFilterGraphemeTest {
 
-    private val filter = TruncateFilter()
+    private val filter = DeclaredFilter("truncate", TruncateFilter(), "Siluet")
 
     private fun truncate(value: String, length: Int, locale: Locale = Locale.ENGLISH): Any? =
         filter.apply(value, listOf(length), emptyMap(), RenderContext(

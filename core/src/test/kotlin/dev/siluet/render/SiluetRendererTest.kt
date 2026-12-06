@@ -4,9 +4,11 @@ import dev.siluet.blueprint.Template
 import dev.siluet.directive.Directive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
+import dev.siluet.support.rawFilter
 import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
+import dev.siluet.support.declared
 import dev.siluet.support.testTheme
 import java.util.Locale
 
@@ -27,7 +29,7 @@ class SiluetRendererTest {
     private fun render(
         template: String,
         model: Any = Unit,
-        filters: Map<String, Filter> = emptyMap(),
+        filters: Map<String, SiluetFilter<*>> = emptyMap(),
         directives: Map<String, Directive> = emptyMap()
     ): String {
         val tokens = SiluetLexer(template).tokenize()
@@ -37,11 +39,11 @@ class SiluetRendererTest {
             maxLoopIterations = 100,
             maxRenderDepth = 32,
             strictMode = false,
-            filters = filters,
+            filters = filters.declared(),
             directives = directives,
         )
 
-        val theme = testTheme(renderer, filters = filters)
+        val theme = testTheme(renderer, filters = filters.declared())
 
         return renderer.render(ast, model, Template(
             layout = "",
@@ -102,7 +104,7 @@ class SiluetRendererTest {
     @Test
     fun `should apply registered single filter without arguments`() {
         val filters = mapOf(
-            "uppercase" to Filter { value, _, _, _ -> value?.toString()?.uppercase() }
+            "uppercase" to rawFilter { value, _, _, _ -> value?.toString()?.uppercase() }
         )
         val model = Customer("alice", "alice@example.com", null)
 
@@ -113,7 +115,7 @@ class SiluetRendererTest {
     @Test
     fun `should apply filter with custom arguments`() {
         val filters = mapOf(
-            "currency" to Filter { value, args, _, _ ->
+            "currency" to rawFilter { value, args, _, _ ->
                 val symbol = args.firstOrNull()?.toString() ?: "$"
                 val num = (value as? Number)?.toDouble() ?: 0.0
                 String.format(Locale.US, "%s%.2f", symbol, num)

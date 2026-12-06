@@ -1,7 +1,8 @@
 package dev.siluet.render
 
 import dev.siluet.exception.internal.RenderException
-import dev.siluet.filter.Filter
+import dev.siluet.filter.SiluetFilter
+import dev.siluet.support.rawFilter
 import dev.siluet.filter.date.DateFilter
 import dev.siluet.filter.string.CapitalizeFilter
 import dev.siluet.filter.string.DefaultFilter
@@ -19,7 +20,7 @@ import kotlin.test.assertFailsWith
  */
 class SiluetFilterErrorTest {
 
-    private val builtIns: Map<String, Filter> = mapOf(
+    private val builtIns: Map<String, SiluetFilter<*>> = mapOf(
         "uppercase" to UpperCaseFilter(),
         "lowercase" to LowerCaseFilter(),
         "capitalize" to CapitalizeFilter(),
@@ -31,7 +32,7 @@ class SiluetFilterErrorTest {
     private fun renderError(
         template: String,
         model: Any? = mapOf("number" to 42, "text" to "hello"),
-        filters: Map<String, Filter> = builtIns,
+        filters: Map<String, SiluetFilter<*>> = builtIns,
     ): RenderException = assertFailsWith<RenderException> {
         renderInline(template, model, filters = filters)
     }
@@ -44,7 +45,7 @@ class SiluetFilterErrorTest {
             val exception = renderError("{{ number | $name }}")
 
             assertEquals(
-                "Filter '$name' failed: expects a String value, but received Int",
+                "Filter '$name' failed: expected a String value, got Int",
                 exception.message
             )
         }
@@ -53,15 +54,15 @@ class SiluetFilterErrorTest {
     @Test
     fun `truncate names itself for every kind of error`() {
         assertEquals(
-            "Filter 'truncate' failed: requires a 'length' argument, e.g. truncate(20)",
+            "Filter 'truncate' failed: missing argument 'length'",
             renderError("{{ text | truncate }}").message
         )
         assertEquals(
-            "Filter 'truncate' failed: 'length' argument must be a whole number, but received String",
+            "Filter 'truncate' failed: length must be an Int, got String",
             renderError("{{ text | truncate(\"5\") }}").message
         )
         assertEquals(
-            "Filter 'truncate' failed: expects a String value, but received Int",
+            "Filter 'truncate' failed: expected a String value, got Int",
             renderError("{{ number | truncate(5) }}").message
         )
     }
@@ -69,7 +70,7 @@ class SiluetFilterErrorTest {
     @Test
     fun `default names itself when the fallback is missing`() {
         assertEquals(
-            "Filter 'default' failed: requires a fallback argument, e.g. default(\"guest\")",
+            "Filter 'default' failed: missing argument 'fallback'",
             renderError("{{ text | default }}").message
         )
     }
@@ -105,7 +106,7 @@ class SiluetFilterErrorTest {
             filters = mapOf("shout" to UpperCaseFilter())
         )
 
-        assertEquals("Filter 'shout' failed: expects a String value, but received Int", exception.message)
+        assertEquals("Filter 'shout' failed: expected a String value, got Int", exception.message)
     }
 
     @Test
@@ -113,7 +114,7 @@ class SiluetFilterErrorTest {
         val exception = renderError("{{ text | uppercase | truncate(\"x\") }}")
 
         assertEquals(
-            "Filter 'truncate' failed: 'length' argument must be a whole number, but received String",
+            "Filter 'truncate' failed: length must be an Int, got String",
             exception.message
         )
     }
@@ -132,7 +133,7 @@ class SiluetFilterErrorTest {
     fun `custom filter message is used as is`() {
         val exception = renderError(
             "{{ number | money }}",
-            filters = mapOf("money" to Filter { _, _, _, _ -> throw IllegalStateException("rate service is down") })
+            filters = mapOf("money" to rawFilter { _, _, _, _ -> throw IllegalStateException("rate service is down") })
         )
 
         assertEquals("Filter 'money' failed: rate service is down", exception.message)
@@ -144,7 +145,7 @@ class SiluetFilterErrorTest {
     fun `exception without a message is reported by its type`() {
         val exception = renderError(
             "{{ number | broken }}",
-            filters = mapOf("broken" to Filter { _, _, _, _ -> throw IllegalStateException() })
+            filters = mapOf("broken" to rawFilter { _, _, _, _ -> throw IllegalStateException() })
         )
 
         assertEquals("Filter 'broken' failed: IllegalStateException", exception.message)
@@ -154,7 +155,7 @@ class SiluetFilterErrorTest {
     fun `checked exception from a custom filter is wrapped as well`() {
         val exception = renderError(
             "{{ number | remote }}",
-            filters = mapOf("remote" to Filter { _, _, _, _ -> throw java.io.IOException("timeout") })
+            filters = mapOf("remote" to rawFilter { _, _, _, _ -> throw java.io.IOException("timeout") })
         )
 
         assertEquals("Filter 'remote' failed: timeout", exception.message)
@@ -168,7 +169,7 @@ class SiluetFilterErrorTest {
             renderInline(
                 "{{ number | fatal }}",
                 mapOf("number" to 1),
-                filters = mapOf("fatal" to Filter { _, _, _, _ -> throw FatalError() })
+                filters = mapOf("fatal" to rawFilter { _, _, _, _ -> throw FatalError() })
             )
         }
     }
