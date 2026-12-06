@@ -43,8 +43,9 @@ val siluet = Siluet {
     }
 
     // Register custom filters
-    filter("uppercase") { value, _, _ ->
-        value?.toString()?.uppercase()
+    filter<String>("shout") {
+        val mark = named("mark", default = "!")
+        apply { value, _ -> value.uppercase() + args[mark] }
     }
 
     // Register custom directives

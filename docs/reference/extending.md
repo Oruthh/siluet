@@ -6,15 +6,16 @@ Siluet can be extended from your Kotlin code with custom filters, custom directi
 
 ## Custom Filters
 
-A filter receives the value on the left of `|`, the positional arguments, the named arguments and the current `RenderContext` (locale, time zone and [render attributes](#render-attributes)). Register it with a lambda:
+A filter declares the type of value it accepts and its parameters, and Siluet does the rest: it checks every call in the templates against the declaration, converts the arguments and the value, and hands the filter typed values. Register a filter with `filter<T>(name) { }`, where `T` is the type of value it accepts:
 
 ```kotlin
 val siluet = Siluet {
-    filter("initials") { value, _, _, _ ->
-        value?.toString()
-            ?.split(" ")
-            ?.filter { it.isNotBlank() }
-            ?.joinToString("") { it.first().uppercase() }
+    filter<String>("initials") {
+        apply { value, _ ->
+            value.split(" ")
+                .filter { it.isNotBlank() }
+                .joinToString("") { it.first().uppercase() }
+        }
     }
 }
 ```
@@ -24,45 +25,149 @@ val siluet = Siluet {
 <!-- If fullName is "Jane Doe", renders: <span class="avatar">JD</span> -->
 ```
 
-Arguments are evaluated before the filter is called, so they can be literals or any expression. Filters that depend on the reader's language should use the locale from the render context:
+`apply` receives the value and the current `RenderContext` (locale, time zone, [render attributes](#render-attributes) and [value adapters](#value-adapters)). Filters that depend on the reader's language should use the locale from the context.
+
+### Parameters
+
+Declare parameters before `apply`. Each declaration returns a typed key, and `args[key]` reads the argument of the call, already converted to the declared type:
 
 ```kotlin
-filter("filesize") { value, _, namedArgs, context ->
-    val bytes = (value as? Number)?.toDouble() ?: return@filter value
-    val unit = namedArgs["unit"]?.toString() ?: "MB"
-    val divisor = when (unit) {
-        "KB" -> 1e3
-        "MB" -> 1e6
-        "GB" -> 1e9
-        else -> throw IllegalArgumentException("unknown unit '$unit'")
+enum class SizeUnit(val label: String, val divisor: Double) {
+    KB("KB", 1e3),
+    MB("MB", 1e6),
+    GB("GB", 1e9),
+}
+
+filter<Number>("filesize") {
+    val unit = named("unit", default = SizeUnit.MB)
+    val decimals = named("decimals", default = 1)
+
+    apply { value, context ->
+        NumberFormat.getNumberInstance(context.locale)
+            .apply { maximumFractionDigits = args[decimals] }
+            .format(value.toDouble() / args[unit].divisor) + " " + args[unit].label
     }
-    NumberFormat.getNumberInstance(context.locale)
-        .apply { maximumFractionDigits = 1 }
-        .format(bytes / divisor) + " " + unit
 }
 ```
 
 ```html
-<p class="download">{{ file.size | filesize(unit = "GB") }}</p>
+<p class="download">{{ file.size | filesize(unit = "gb") }}</p>
 <!-- 1 500 000 000 bytes: "1.5 GB" in English, "1,5 GB" in Polish -->
+```
+
+| Declaration | In the template | Type |
+| :--- | :--- | :--- |
+| `positional<Int>("length")` | `truncate(80)`, required | `Int` |
+| `positional("suffix", default = "…")` | `truncate(80, "…")`, optional | from the default: `String` |
+| `named<Currency>("currency")` | `money(currency = order.currency)`, required | `Currency` |
+| `named("display", default = Display.SYMBOL)` | `money(display = "code")`, optional | from the default: `Display` |
+
+- **Positional or named:** a parameter is one or the other. `truncate(length = 80)` fails with `unknown argument 'length'` when `length` is positional. Positional arguments come before named ones in a call.
+- **Required first:** required positional parameters must be declared before optional ones; declaring them in another order fails when the filter is registered.
+- **Defaults:** an argument that the call doesn't give takes the default. An explicit `null` stays `null`, and is accepted only by a nullable parameter, e.g. `named<Currency?>("fallback", default = null)`.
+- **Descriptions:** add one for docs and editor tooling in the last block: `positional<Int>("length") { description = "Maximum number of characters." }`, and `description = "..."` for the filter itself.
+
+::: tip Enum template values
+An enum parameter takes its constants by their camelCase names: `SYMBOL` is `"symbol"`, `HALF_EVEN` is `"halfEven"`, `GB` is `"gb"`. Template values are case-sensitive, and an unknown one fails with a list of the allowed values: `unit must be "kb", "mb" or "gb", got 'GB'`.
+:::
+
+### Argument types
+
+Arguments are converted to the declared type when the filter runs. Numbers are widened only when no information is lost; nothing is parsed from strings:
+
+| Parameter | Accepts |
+| :--- | :--- |
+| `Int` | `Byte`, `Short`, `Int` |
+| `Long` | `Byte`, `Short`, `Int`, `Long` |
+| `Double` | `Float`, `Double`, `Byte`, `Short`, `Int` |
+| `BigDecimal` | any integer type, `Float`, `Double` |
+| `Number` | any number, unchanged |
+| `Boolean` | `true` or `false` |
+| an enum | the template value of a constant, or the constant itself |
+| anything else | an instance of that class |
+
+Integer literals in templates are `Int` (`Long` when they don't fit) and decimal literals are `Double`, so declare a parameter meant for any whole number as `Long` or `Number`. A wrong argument fails the render with a message for the template author:
+
+```text
+Filter 'money' failed: display must be "symbol" or "code", got 'name'
+Filter 'money' failed: hideZeroDecimals must be true or false, got 'yes'
+Filter 'excerpt' failed: length must be a whole number, got '2.5'
+Filter 'filesize' failed: decimals must be an Int, got String
+```
+
+Arguments are checked before the value, so a wrong argument fails even when the value is `null`.
+
+### Accepted values
+
+Before `apply` runs, the value on the left of `|` is matched against the accepted type:
+
+1. **`null`** prints nothing and the filter is not called, unless the accepted type is nullable: `filter<String?>("orEmpty")` receives `null`.
+2. **A value of the accepted type** (or a subtype) is passed as it is.
+3. **Any other value** is passed to the [value adapters](#value-adapters) registered for the accepted type, so a filter for `Money` also formats the application's own `Price` once an adapter from `Price` to `Money` is registered.
+4. **Nothing matches:** the render fails with `Filter '<name>' failed: expected a Money value, got String`.
+
+Values are matched by class. Type arguments can't be checked at runtime, so only star projections are allowed: declare `List<*>` or `Map<*, *>` and check the elements in the filter. A concrete type argument such as `List<String>` fails when the filter is registered.
+
+### Class form
+
+For larger filters and in plugins, declare the filter as a class. Pass the accepted types to `SiluetFilter` with `type<T>()` and declare the parameters as properties:
+
+```kotlin
+class ExcerptFilter : SiluetFilter<String>(type<String>()) {
+    override val description = "Shortens a text to a number of characters."
+
+    private val length = positional<Int>("length")
+    private val suffix = named("suffix", default = "…")
+
+    override fun apply(value: String, args: Args, renderContext: RenderContext): Any? =
+        if (value.length <= args[length]) value else value.take(args[length]) + args[suffix]
+}
+
+val siluet = Siluet {
+    filter("excerpt", ExcerptFilter())
+}
+```
+
+Both forms produce the same declaration. Only the class form can accept several types, tried in the order they are given; the filter then receives their common supertype and tells them apart with `when`:
+
+```kotlin
+class CodeFilter : SiluetFilter<Any>(type<Currency>(), type<Money>()) {
+    override fun apply(value: Any, args: Args, renderContext: RenderContext): Any? = when (value) {
+        is Currency -> value.currencyCode
+        is Money -> value.currency.currencyCode
+        else -> error("unreachable")
+    }
+}
 ```
 
 For prices, use the official [Money plugin](/plugins/money).
 
-### Named arguments
+### Checked when the view is loaded
 
-When a filter has several optional settings, take them as named arguments (`name = expression`) instead of guessing the meaning of a positional value from its shape. Positional arguments arrive in `args`, named ones in `namedArgs`:
+Names and numbers of arguments don't depend on the data, so Siluet checks them when it loads a view, in every branch, including `@if` blocks and loops that the current render skips. A typo fails on the first render of the view, not when a rare branch is finally rendered:
 
-| Template | `args` | `namedArgs` |
-| :--- | :--- | :--- |
-| <span v-pre>`{{ text \| excerpt }}`</span> | `[]` | `{}` |
-| <span v-pre>`{{ text \| excerpt(80) }}`</span> | `[80]` | `{}` |
-| <span v-pre>`{{ text \| excerpt(80, suffix = "…") }}`</span> | `[80]` | `{suffix=…}` |
-| <span v-pre>`{{ price \| money(display = "code", hideZeroDecimals = true) }}`</span> | `[]` | `{display=code, hideZeroDecimals=true}` |
+```text
+Filter 'money': unknown argument 'dispaly', did you mean 'display'? at /theme/sections/cart.html:12:31
+Filter 'excerpt': missing argument 'length' at /theme/sections/hero.html:5:18
+Filter 'money': too many arguments: expected at most 0, got 1 at /theme/sections/cart.html:14:31
+Filter 'frobnicate' is not registered at /theme/layouts/main.html:8:19
+```
 
-`namedArgs` keeps the order of the template and is an empty map, never `null`, when no named arguments are given. A name missing from the call is simply absent from the map, so read it with a fallback, e.g. `namedArgs["suffix"] ?: "…"`. Positional arguments must come before named ones, and repeating a name in one call is a parse error.
+Argument values and the piped value are checked when the filter runs, because they come from the data.
 
-For larger filters, implement the `Filter` interface and register an instance with `filter("name", MyFilter())`.
+### Reading signatures
+
+`siluet.filters` lists the custom filters with their signatures: accepted types (`KType`), positional and named parameters with their types, defaults, descriptions and enum values, and the plugin that registered each filter. Use it to generate docs or editor hints for your themes:
+
+```kotlin
+siluet.filters.values.forEach { filter ->
+    val params = filter.named.joinToString { "${it.name}: ${it.type.shortName()} = ${it.defaultText}" }
+    println("${filter.name}(${params}) — ${filter.description.orEmpty()}")
+}
+// money(display: MoneyDisplay = "symbol", hideZeroDecimals: Boolean = false, accounting: Boolean = false) — …
+```
+
+Built-in filters are not listed yet.
 
 ### Returning HTML
 
@@ -72,8 +177,10 @@ A filter that produces markup, such as rendered Markdown or an inline SVG icon, 
 import dev.siluet.html.HTMLEscape
 import dev.siluet.html.asSafeHTML
 
-filter("icon") { value, _, _, _ ->
-    """<svg class="icon"><use href="#icon-${HTMLEscape.escape(value)}"/></svg>""".asSafeHTML()
+filter<String>("icon") {
+    apply { value, _ ->
+        """<svg class="icon"><use href="#icon-${HTMLEscape.escape(value)}"/></svg>""".asSafeHTML()
+    }
 }
 ```
 
@@ -87,12 +194,14 @@ filter("icon") { value, _, _, _ ->
 
 `SafeHTML` passes through filters that do not change it, such as `default`, but built-in text filters (`uppercase`, `truncate`...) reject it with `expects a String value, but received SafeHTML`, because changing HTML as plain text would break it. Put such filters before the one that returns HTML.
 
+### Rules
+
 A few rules apply to every filter:
 
-- **The result is escaped when printed**, like any other value. To output markup, return it as `SafeHTML` (see [Returning HTML](#returning-html) below).
-- **Exceptions become template errors.** If a filter throws, the render fails with a `SiluetViewException` whose location points at the filter in the template. Siluet adds the name the filter was called by, so the message reads `Filter '<name>' failed: <your message>`. Write the message as the rest of that sentence, without the filter name, e.g. `expects a number, but received String`. An exception without a message is reported by its type, e.g. `Filter 'money' failed: IllegalStateException`.
+- **The result is escaped when printed**, like any other value. To output markup, return it as `SafeHTML` (see [Returning HTML](#returning-html)).
+- **Exceptions become template errors.** If a filter throws, the render fails with a `SiluetViewException` whose location points at the filter in the template. Siluet adds the name the filter was called by, so the message reads `Filter '<name>' failed: <your message>`. Write the message as the rest of that sentence, without the filter name, e.g. `expects a positive number, got -3`. An exception without a message is reported by its type, e.g. `Filter 'money' failed: IllegalStateException`.
 - **Names are unique.** Registering a filter under the name of a built-in filter (`date`, `t`, `default`...) throws an `IllegalArgumentException`, and so does registering the same name twice, whether by the application or by a [plugin](#plugins). The error is raised by the `filter(...)` call itself and names whoever registered the name first.
-- **Filters must be thread-safe.** One `Siluet` instance renders many pages in parallel and shares its filters.
+- **Filters must be thread-safe.** One `Siluet` instance renders many pages in parallel and shares its filters; keep per-call state in local variables.
 
 ---
 
@@ -159,8 +268,8 @@ object ImagesPlugin : SiluetPlugin<ImagesConfig> {
     override fun install(builder: SiluetConfig, configure: ImagesConfig.() -> Unit) {
         val config = ImagesConfig().apply(configure)
 
-        builder.filter("image") { value, _, _, _ ->
-            "${config.baseUrl}/$value"
+        builder.filter<String>("image") {
+            apply { value, _ -> "${config.baseUrl}/$value" }
         }
     }
 }
@@ -196,9 +305,11 @@ Read it in a filter or directive through `context.attributes`. The result has th
 
 ```kotlin
 val siluet = Siluet {
-    filter("image") { value, _, _, context ->
-        val baseUrl = context.attributes[ImageAttributes.CdnBaseUrl] ?: "/images"
-        "$baseUrl/$value"
+    filter<String>("image") {
+        apply { value, context ->
+            val baseUrl = context.attributes[ImageAttributes.CdnBaseUrl] ?: "/images"
+            "$baseUrl/$value"
+        }
     }
 }
 ```
@@ -244,9 +355,11 @@ object ImagesPlugin : SiluetPlugin<ImagesConfig> {
     override fun install(builder: SiluetConfig, configure: ImagesConfig.() -> Unit) {
         val config = ImagesConfig().apply(configure)
 
-        builder.filter("image") { value, _, _, context ->
-            val baseUrl = context.attributes[ImageAttributes.CdnBaseUrl] ?: config.defaultBaseUrl
-            "$baseUrl/$value"
+        builder.filter<String>("image") {
+            apply { value, context ->
+                val baseUrl = context.attributes[ImageAttributes.CdnBaseUrl] ?: config.defaultBaseUrl
+                "$baseUrl/$value"
+            }
         }
     }
 }
@@ -267,13 +380,22 @@ val siluet = Siluet {
 }
 ```
 
-A filter or directive asks for the type it understands with `context.adapters.adapt<T>(value)`. It gets the value as is when it already has that type, the converted value when an adapter handles it, or `null`:
+A filter doesn't need to do anything: the engine asks the adapters for the types it [accepts](#accepted-values), so a filter declared for `Money` formats a `Price` as soon as the adapter above is registered:
 
 ```kotlin
-filter("money") { value, _, _, context ->
-    val money = context.adapters.adapt<Money>(value)
-        ?: throw IllegalArgumentException("unsupported value of type ${value?.let { it::class.simpleName }}")
-    formatMoney(money, context.locale)
+filter<Money>("price") {
+    apply { value, context -> formatMoney(value, context.locale) }
+}
+```
+
+A directive, or a filter that needs another type than its value (e.g. for the elements of a list), asks for the type it understands with `context.adapters.adapt<T>(value)`. It gets the value as is when it already has that type, the converted value when an adapter handles it, or `null`:
+
+```kotlin
+filter<List<*>>("total") {
+    apply { value, context ->
+        val prices = value.map { context.adapters.adapt<Money>(it) ?: throw IllegalArgumentException("expected a list of prices") }
+        formatMoney(sum(prices), context.locale)
+    }
 }
 ```
 
@@ -284,7 +406,7 @@ The built-in [`date` filter](/reference/filters#accepted-values) asks for `java.
 - **Lookup order:** adapters for the requested type are tried in registration order. An adapter registered for a supertype or an interface also receives its subclasses and implementations. Returning `null` from an adapter means "not mine", and the next one is tried.
 - **One step only:** adapters are not chained; an adapter from `A` to `B` and one from `B` to `C` don't convert an `A` into a `C`.
 - **Classes, not type arguments:** generic type arguments are erased at runtime, so an adapter for `List<Foo>` also receives a `List<Bar>`.
-- **Only when asked for:** printing, property access, `@if`, comparisons and `@for` always see the original value. Templates never notice adapters; only filters and directives that call `adapt` do.
+- **Only when asked for:** printing, property access, `@if`, comparisons and `@for` always see the original value. Templates never notice adapters; only filters (for the types they accept) and directives or filters that call `adapt` do.
 - **Errors:** an exception thrown by an adapter fails the render as an error of the filter or directive that asked, e.g. `Filter 'money' failed: <message>`.
 - **Thread-safe:** adapters are called from concurrent renders, so keep them stateless.
 

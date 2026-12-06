@@ -58,6 +58,14 @@ Filter 'truncate' failed: requires a 'length' argument, e.g. truncate(20) at /th
 Filter 'date' failed: invalid date pattern 'jj-yy': Unknown pattern letter: j at /theme/layouts/main.html:8:19
 ```
 
+Calls of [declared filters](/reference/extending#custom-filters) are also checked when a view is loaded, before anything is rendered: an unknown filter, an unknown argument (with a hint when a declared name is close), a missing required argument or too many positional arguments fail with `Filter '<name>':` and the reason, even in parts of the view that the current render skips:
+
+```text
+Filter 'money': unknown argument 'dispaly', did you mean 'display'? at /theme/sections/cart.html:12:31
+Filter 'excerpt': missing argument 'length' at /theme/sections/hero.html:5:18
+Filter 'frobnicate' is not registered at /theme/layouts/main.html:8:19
+```
+
 Errors raised by a custom directive start with `Directive '<name>' failed:` in the same way. An error inside the directive's block is reported where it happened, not as an error of the directive:
 
 ```text

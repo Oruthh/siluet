@@ -42,7 +42,7 @@ class SiluetFilterErrorReportingTest {
     @Test
     fun `custom filter exception without a message does not break error reporting`() {
         val siluetTheme = siluetTheme("<p>{{ price | broken }}</p>") {
-            filter("broken") { _, _, _, _ -> throw IllegalStateException() }
+            filter<Any?>("broken") { apply { _, _ -> throw IllegalStateException() } }
         }
 
         val exception = assertFailsWith<SiluetViewException> {

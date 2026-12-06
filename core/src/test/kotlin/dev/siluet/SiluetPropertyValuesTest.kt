@@ -131,9 +131,9 @@ class SiluetPropertyValuesTest {
             """{ "labels": [ "Shipping", "Returns" ] }""",
             "{{ section.properties.labels | describe }}",
         ) {
-            filter("describe") { value, _, _, _ ->
+            filter<Any?>("describe") { apply { value, _ ->
                 (value as List<*>).joinToString(",") { "${it!!::class.simpleName}:$it" }
-            }
+            } }
         }
 
         assertEquals("String:Shipping,String:Returns", theme.renderIn("pl"))

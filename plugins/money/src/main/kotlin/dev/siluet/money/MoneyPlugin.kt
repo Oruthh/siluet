@@ -29,6 +29,8 @@ import dev.siluet.plugin.SiluetPlugin
  * arguments are `display` (`"symbol"`, the default, or `"code"`), `hideZeroDecimals` (`false` by default), which
  * drops the decimals of amounts that are whole after rounding, and `accounting` (`false` by default), which shows
  * negative amounts in the accounting format of the locale, in most locales in parentheses.
+ * Unknown, misspelled and positional arguments fail when the view is loaded, e.g.
+ * `Filter 'money': unknown argument 'dispaly', did you mean 'display'?`.
  *
  * `currencySymbol` prints [java.util.Currency.getSymbol] in the render locale for a `Currency` or for the currency of
  * a [Money] value (also an adapted one), and takes no arguments.

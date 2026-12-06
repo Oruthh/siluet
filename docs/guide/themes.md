@@ -20,7 +20,7 @@ The engine holds everything that is the same for every theme. Each theme brings 
 val siluet = Siluet {
     defaultLocale = Locale.ENGLISH
     strictMode = true
-    filter("initials") { value, _, _, _ -> /* ... */ }
+    filter<String>("initials") { apply { value, _ -> /* ... */ } }
 }
 
 val theme = siluet.theme {

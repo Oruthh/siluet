@@ -500,8 +500,8 @@ class SiluetTest {
     fun `custom filter returning safe html renders unescaped`() {
         val theme = Siluet {
             defaultLocale = Locale.ENGLISH
-            filter("icon") { value, _, _, _ -> "<svg class=\"icon\">$value</svg>".asSafeHTML() }
-            filter("plain") { value, _, _, _ -> "<svg class=\"icon\">$value</svg>" }
+            filter<Any?>("icon") { apply { value, _ -> "<svg class=\"icon\">$value</svg>".asSafeHTML() } }
+            filter<Any?>("plain") { apply { value, _ -> "<svg class=\"icon\">$value</svg>" } }
         }.theme {
             assetLoader = ResourceSiluetAssetLoader("test22")
         }

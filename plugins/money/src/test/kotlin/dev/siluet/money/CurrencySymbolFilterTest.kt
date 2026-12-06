@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.util.Currency
 import java.util.Locale
+import kotlin.reflect.typeOf
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -113,11 +114,21 @@ class CurrencySymbolFilterTest {
     }
 
     @Test
-    fun `positional argument fails`() {
+    fun `positional argument fails when the view is loaded`() {
         assertEquals(
-            "Filter 'currencySymbol' failed: unexpected positional argument 'code'",
-            moneyError("""{{ value | currencySymbol("code") }}""", currency("PLN")),
+            "Filter 'currencySymbol': too many arguments: expected at most 0, got 1",
+            moneyError("""@if(false) {<b>{{ value | currencySymbol("code") }}</b>}""", currency("PLN")),
         )
+    }
+
+    @Test
+    fun `signature accepts Currency and Money and declares no parameters`() {
+        val signature = Siluet { install(MoneyPlugin) }.filters.getValue("currencySymbol")
+
+        assertEquals(listOf(typeOf<Currency>(), typeOf<Money>()), signature.accepts)
+        assertEquals(emptyList(), signature.positional)
+        assertEquals(emptyList(), signature.named)
+        assertEquals("MoneyPlugin", signature.owner)
     }
 
     // --- registration ----------------------------------------------------------------------------
@@ -128,7 +139,7 @@ class CurrencySymbolFilterTest {
             Siluet {
                 defaultLocale = Locale.ENGLISH
                 install(MoneyPlugin)
-                filter("currencySymbol") { value, _, _, _ -> value }
+                filter<Any?>("currencySymbol") { apply { value, _ -> value } }
             }
         }
 

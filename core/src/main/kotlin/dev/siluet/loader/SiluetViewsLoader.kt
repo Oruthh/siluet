@@ -10,10 +10,12 @@ import dev.siluet.parser.ParseResult
 import dev.siluet.parser.SiluetParser
 import dev.siluet.view.SiluetSectionView
 import dev.siluet.view.SiluetView
+import dev.siluet.view.ViewValidator
 
 internal class SiluetViewsLoader(
     val assetLoader: SiluetAssetLoader,
-    val cache: ThemeCache
+    val cache: ThemeCache,
+    private val validator: ViewValidator
 ) {
     fun getOrCompileLayoutView(name: String): SiluetView {
         return cache.computeIfAbsent(CacheKey.Layout(name)) {
@@ -49,10 +51,15 @@ internal class SiluetViewsLoader(
     }
 
     private fun parse(asset: SiluetAsset): ParseResult {
-        return SiluetParser(
+        val result = SiluetParser(
             tokens = SiluetLexer(
                 source = asset.content,
-                filePath = asset.sourceName).tokenize()
+                filePath = asset.sourceName
+            ).tokenize()
         ).parse()
+
+        validator.validate(result.ast)
+
+        return result
     }
 }

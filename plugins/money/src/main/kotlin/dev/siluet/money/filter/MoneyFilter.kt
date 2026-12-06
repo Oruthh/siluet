@@ -1,6 +1,8 @@
 package dev.siluet.money.filter
 
-import dev.siluet.filter.Filter
+import dev.siluet.declaration.Args
+import dev.siluet.declaration.type
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.money.Money
 import dev.siluet.render.RenderContext
 import java.math.RoundingMode
@@ -10,38 +12,27 @@ import java.util.Locale
 
 internal class MoneyFilter(
     private val roundingMode: RoundingMode,
-) : Filter {
+) : SiluetFilter<Money>(type<Money>()) {
+    private val display = named<MoneyDisplay>("display", MoneyDisplay.SYMBOL)
+    private val hideZeroDecimals = named<Boolean>("hideZeroDecimals", false)
+    private val accounting = named<Boolean>("accounting", false)
+
     override fun apply(
-        value: Any?,
-        args: List<Any?>,
-        namedArgs: Map<String, Any?>,
+        value: Money,
+        args: Args,
         renderContext: RenderContext
     ): Any? {
-        args.firstOrNull()?.let {
-            throw IllegalArgumentException("unexpected positional argument '$it'")
-        }
-        val display = namedArgs["display"]?.let(MoneyDisplay::fromArgument) ?: MoneyDisplay.SYMBOL
-        val hideZeroDecimals = namedArgs.booleanArgument("hideZeroDecimals", default = false)
-        val accounting = namedArgs.booleanArgument("accounting", false)
+         val digits = value.currency.defaultFractionDigits.takeIf { it >= 0 }
+            ?: value.amount.scale().coerceAtLeast(0)
 
-        if(value == null){
-            return null
-        }
-
-        val money = renderContext.adapters.adapt<Money>(value)
-            ?: throw IllegalArgumentException("expected a Money value, got ${value::class.simpleName}")
-
-        val digits = money.currency.defaultFractionDigits.takeIf { it >= 0 }
-            ?: money.amount.scale().coerceAtLeast(0)
-
-        val rounded = money.amount.setScale(digits, roundingMode)
-        val shownDigits = if (hideZeroDecimals && rounded.stripTrailingZeros().scale() <= 0) {
+        val rounded = value.amount.setScale(digits, roundingMode)
+        val shownDigits = if (args[hideZeroDecimals] && rounded.stripTrailingZeros().scale() <= 0) {
             0
         } else {
             digits
         }
 
-        val locale = if (accounting) {
+        val locale = if (args[accounting]) {
             Locale.Builder()
                 .setLocale(renderContext.locale)
                 .setUnicodeLocaleKeyword("cf", "account")
@@ -51,25 +42,17 @@ internal class MoneyFilter(
         }
 
         val format = NumberFormat.getCurrencyInstance(locale) as DecimalFormat
-        format.currency = money.currency
+        format.currency = value.currency
         format.minimumFractionDigits = shownDigits
         format.maximumFractionDigits = shownDigits
         format.roundingMode = roundingMode
 
-        if(display == MoneyDisplay.CODE) {
+        if(args[display] == MoneyDisplay.CODE) {
             format.decimalFormatSymbols = format.decimalFormatSymbols.apply {
-                currencySymbol = money.currency.currencyCode
+                currencySymbol = value.currency.currencyCode
             }
         }
 
         return format.format(rounded)
-    }
-
-    private fun Map<String, Any?>.booleanArgument(name: String, default: Boolean): Boolean {
-        return when (val raw = this[name]) {
-            null -> default
-            is Boolean -> raw
-            else -> throw IllegalArgumentException("$name must be true or false, got '$raw'")
-        }
     }
 }

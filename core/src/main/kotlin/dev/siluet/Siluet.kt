@@ -1,5 +1,6 @@
 package dev.siluet
 
+import dev.siluet.filter.FilterSignature
 import dev.siluet.theme.SiluetTheme
 import dev.siluet.theme.SiluetThemeConfig
 
@@ -30,6 +31,14 @@ import dev.siluet.theme.SiluetThemeConfig
  * @see SiluetTheme
  */
 interface Siluet {
+    /**
+     * Read-only signatures of the custom filters registered on this engine (by the application and by plugins),
+     * keyed by filter name, for docs generation and editor tooling.
+     *
+     * Built-in filters are not included yet.
+     */
+    val filters: Map<String, FilterSignature>
+
     /**
      * Creates a new [SiluetTheme] that renders with this engine.
      *

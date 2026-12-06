@@ -6,13 +6,16 @@ import kotlin.reflect.KClass
  * Read-only view of the value adapters registered on the engine, available to filters and directives as
  * [dev.siluet.render.RenderContext.adapters].
  *
- * A filter or directive asks for the type it understands, and gets the value converted by a registered
- * [ValueAdapter], or `null` when no adapter handles it:
+ * A filter adapts its value without calling this class: it declares the types it accepts (see
+ * [dev.siluet.filter.SiluetFilter]) and the engine asks the adapters for them. A directive, or a filter that needs
+ * another type than its value (e.g. for an element of a list), asks for the type it understands and gets the value
+ * converted by a registered [ValueAdapter], or `null` when no adapter handles it:
  * ```kotlin
- * filter("money") { value, _, _, ctx ->
- *     val money = ctx.adapters.adapt<Money>(value)
- *         ?: throw IllegalArgumentException("unsupported value of type ${value?.let { it::class.simpleName }}")
- *     format(money, ctx.locale)
+ * filter<List<*>>("total") {
+ *     apply { value, ctx ->
+ *         val prices = value.map { ctx.adapters.adapt<Money>(it) ?: throw IllegalArgumentException("expected a list of prices") }
+ *         format(sum(prices), ctx.locale)
+ *     }
  * }
  * ```
  *

@@ -19,9 +19,11 @@ package dev.siluet.render.attribute
  * ### Example:
  * ```kotlin
  * val siluet = Siluet {
- *     filter("image") { value, _, _, ctx ->
- *         val baseUrl = ctx.attributes[ImageAttributes.CdnBaseUrl] ?: "/images"
- *         "$baseUrl/$value"
+ *     filter<String>("image") {
+ *         apply { value, ctx ->
+ *             val baseUrl = ctx.attributes[ImageAttributes.CdnBaseUrl] ?: "/images"
+ *             "$baseUrl/$value"
+ *         }
  *     }
  * }
  *

@@ -115,7 +115,7 @@ class SiluetThemeDefaultLocaleTest {
         val theme = theme(
             """<p>{{ "x" | localeTag }}</p>""",
             themeDefault = polish,
-            engine = { filter("localeTag") { _, _, _, context -> context.locale.toLanguageTag() } },
+            engine = { filter<Any?>("localeTag") { apply { _, context -> context.locale.toLanguageTag() } } },
         )
 
         assertEquals("<p>pl</p>", theme.render("home"))

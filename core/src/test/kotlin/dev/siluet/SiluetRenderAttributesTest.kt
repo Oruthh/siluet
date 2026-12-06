@@ -33,7 +33,7 @@ class SiluetRenderAttributesTest {
 
     /** Prints the [TestAttributes.Greeting] attribute, or `-` when it is not set. */
     private val greetingFilter: SiluetConfig.() -> Unit = {
-        filter("greeting") { _, _, _, ctx -> ctx.attributes[TestAttributes.Greeting] ?: "-" }
+        filter<Any?>("greeting") { apply { _, ctx -> ctx.attributes[TestAttributes.Greeting] ?: "-" } }
     }
 
     private fun theme(
@@ -109,10 +109,10 @@ class SiluetRenderAttributesTest {
         val theme = theme(
             "{{ 100 | discounted }}",
             configure = {
-                filter("discounted") { value, _, _, ctx ->
+                filter<Any?>("discounted") { apply { value, ctx ->
                     val discount: Int = ctx.attributes[TestAttributes.Discount] ?: 0
                     (value as Int) - discount
-                }
+                } }
             },
         )
 
@@ -131,11 +131,11 @@ class SiluetRenderAttributesTest {
         val theme = theme(
             "{{ null | probe }}",
             configure = {
-                filter("probe") { _, _, _, ctx ->
+                filter<Any?>("probe") { apply { _, ctx ->
                     seen += "greeting=${ctx.attributes.contains(TestAttributes.Greeting)}"
                     seen += "discount=${ctx.attributes.contains(TestAttributes.Discount)}"
                     ""
-                }
+                } }
             },
             themeAttributes = { attributes { this[TestAttributes.Greeting] = "theme" } },
         )
@@ -174,9 +174,9 @@ class SiluetRenderAttributesTest {
         val theme = theme(
             "{{ null | both }}",
             configure = {
-                filter("both") { _, _, _, ctx ->
+                filter<Any?>("both") { apply { _, ctx ->
                     "${ctx.attributes[TestAttributes.Greeting]}|${ctx.attributes[TestAttributes.Discount]}"
-                }
+                } }
             },
             themeAttributes = {
                 attributes {
@@ -196,9 +196,9 @@ class SiluetRenderAttributesTest {
         val theme = theme(
             "{{ null | both }}",
             configure = {
-                filter("both") { _, _, _, ctx ->
+                filter<Any?>("both") { apply { _, ctx ->
                     "${ctx.attributes[TestAttributes.Greeting]}|${ctx.attributes[TestAttributes.Discount]}"
-                }
+                } }
             },
         )
 
@@ -216,9 +216,9 @@ class SiluetRenderAttributesTest {
         val theme = theme(
             "{{ null | both }}",
             configure = {
-                filter("both") { _, _, _, ctx ->
+                filter<Any?>("both") { apply { _, ctx ->
                     "${ctx.attributes[TestAttributes.Greeting]}|${ctx.attributes[TestAttributes.Discount]}"
-                }
+                } }
             },
             themeAttributes = {
                 attributes { this[TestAttributes.Greeting] = "first" }
@@ -239,9 +239,9 @@ class SiluetRenderAttributesTest {
         val theme = theme(
             "{{ null | keys }}",
             configure = {
-                filter("keys") { _, _, _, ctx ->
+                filter<Any?>("keys") { apply { _, ctx ->
                     "${ctx.attributes[first]}|${ctx.attributes[second]}|${ctx.attributes.contains(second)}"
-                }
+                } }
             },
         )
 
@@ -360,10 +360,10 @@ class SiluetRenderAttributesTest {
         val theme = theme(
             "{{ null | probe }}",
             configure = {
-                filter("probe") { _, _, _, ctx ->
+                filter<Any?>("probe") { apply { _, ctx ->
                     greeting = ctx.attributes[TestAttributes.Greeting]
                     ""
-                }
+                } }
             },
         )
 

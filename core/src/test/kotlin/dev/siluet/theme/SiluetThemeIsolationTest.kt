@@ -124,7 +124,7 @@ class SiluetThemeIsolationTest {
     fun `engine filters are available in every theme`() {
         val siluet = Siluet {
             defaultLocale = Locale.ENGLISH
-            filter("shout") { value, _, _, _ -> "$value!" }
+            filter<Any?>("shout") { apply { value, _ -> "$value!" } }
         }
         val layout = """<p>{{ "hi" | shout }}</p>"""
         val first = siluet.theme { assetLoader = assets(layout) }

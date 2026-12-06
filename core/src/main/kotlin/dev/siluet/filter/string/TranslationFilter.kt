@@ -4,7 +4,6 @@ import dev.siluet.exception.internal.InvalidTranslationParameterException
 import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.exception.internal.MissingTranslationParameterException
 import dev.siluet.filter.Filter
-import dev.siluet.locale.LocaleRegistry
 import dev.siluet.locale.TranslationKeys
 import dev.siluet.render.RenderContext
 

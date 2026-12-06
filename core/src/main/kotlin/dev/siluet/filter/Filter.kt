@@ -3,28 +3,14 @@ package dev.siluet.filter
 import dev.siluet.render.RenderContext
 
 /**
- * Functional interface representing an extensible data transformation filter in Siluet templates.
+ * Raw filter contract used inside the engine: the piped value and the evaluated arguments as they come from the
+ * template.
  *
- * Filters are invoked within template expressions using the pipe operator:
- * `{{ expression | filterName(arg1, arg2, option = value) }}`. Positional arguments come first,
- * named arguments (`name = expression`) after them.
- *
- * Because this is a [fun interface], custom implementations can be declared either
- * by implementing the interface directly or using a lambda:
- *
- * ```kotlin
- * val excerptFilter = Filter { value, args, namedArgs, _ ->
- *     val length = args.firstOrNull() as? Int ?: 80
- *     val suffix = namedArgs["suffix"]?.toString() ?: "…"
- *     val text = value?.toString() ?: ""
- *     if (text.length <= length) text else text.take(length) + suffix
- * }
- * ```
- *
- * Filters have access to the active [RenderContext], allowing them to respect contextual
- * state such as the current locale, timezone, or environment variables.
+ * Custom filters are declared with [SiluetFilter] or [dev.siluet.SiluetConfig.filter] and run through
+ * [DeclaredFilter], which implements this interface. Built-in filters still implement it directly until they declare
+ * their signatures.
  */
-fun interface Filter {
+internal fun interface Filter {
     /**
      * Applies the transformation logic to the piped [value].
      *

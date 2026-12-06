@@ -10,28 +10,36 @@ import dev.siluet.loader.SiluetAssetLoader
 import dev.siluet.loader.SiluetSectionsGroupLoader
 import dev.siluet.loader.SiluetTemplateLoader
 import dev.siluet.filter.BuiltInFilter
+import dev.siluet.filter.FilterSignature
 import dev.siluet.locale.LocaleRegistry
 import dev.siluet.reflect.CachedReflectionPropertyAccessor
 import dev.siluet.theme.SiluetTheme
 import dev.siluet.theme.SiluetThemeConfig
+import dev.siluet.view.ViewValidator
 import kotlin.time.TimeSource
 
 class DefaultSiluet(
-    private val config: SiluetConfig
+    private val config: SiluetConfig,
 ) : Siluet {
+    override val filters: Map<String, FilterSignature> = config.filters
+
+    private val viewValidator: ViewValidator
+
     private val json = Json { ignoreUnknownKeys = true }
-
     private val timeSource: TimeSource.WithComparableMarks = config.timeSource
-
     private val renderer: SiluetRenderer
-
     private val cacheBudget: CacheBudget
 
     init {
         config.cacheConfig.validate()
 
         val defaultFilters = BuiltInFilter.createAll()
-
+        val allFilters = config.declaredFilters + defaultFilters
+        
+        viewValidator = ViewValidator(
+            filters = allFilters
+        )
+        
         val propertyAccessor = CachedReflectionPropertyAccessor(
             securityPolicy = config.securityPolicy,
         )
@@ -41,7 +49,7 @@ class DefaultSiluet(
             maxRenderDepth = config.maxRenderDepth,
             strictMode = config.strictMode,
             accessor = propertyAccessor,
-            filters = config.filters + defaultFilters,
+            filters = allFilters,
             directives = config.directives,
             valueAdapters = ValueAdapters(
                 adapters = config.adapters
@@ -83,6 +91,7 @@ class DefaultSiluet(
             viewsLoader = SiluetViewsLoader(
                 cache = themeCache,
                 assetLoader = assetLoader,
+                validator = viewValidator
             ),
             sectionsGroupsLoader = SiluetSectionsGroupLoader(
                 assetLoader = assetLoader,

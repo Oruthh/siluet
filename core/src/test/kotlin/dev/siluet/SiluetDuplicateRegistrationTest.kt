@@ -3,6 +3,7 @@ package dev.siluet
 import dev.siluet.plugin.SiluetPlugin
 import dev.siluet.directive.Directive
 import dev.siluet.support.InMemorySiluetAssetLoader
+import dev.siluet.support.PassThroughFilter
 import dev.siluet.theme.SiluetTheme
 import org.junit.jupiter.api.Test
 import java.util.Locale
@@ -13,14 +14,14 @@ private val noop = Directive { _, _, _, _, _ -> }
 
 private object MoneyPlugin : SiluetPlugin<Unit> {
     override fun install(builder: SiluetConfig, configure: Unit.() -> Unit) {
-        builder.filter("money") { value, _, _, _ -> value }
+        builder.filter<Any?>("money") { apply { value, _ -> value } }
         builder.directive("price", noop)
     }
 }
 
 private object ShopPlugin : SiluetPlugin<Unit> {
     override fun install(builder: SiluetConfig, configure: Unit.() -> Unit) {
-        builder.filter("money") { value, _, _, _ -> value }
+        builder.filter<Any?>("money") { apply { value, _ -> value } }
     }
 }
 
@@ -32,14 +33,14 @@ private object PricingPlugin : SiluetPlugin<Unit> {
 
 private object InnerPlugin : SiluetPlugin<Unit> {
     override fun install(builder: SiluetConfig, configure: Unit.() -> Unit) {
-        builder.filter("inner") { value, _, _, _ -> value }
+        builder.filter<Any?>("inner") { apply { value, _ -> value } }
     }
 }
 
 private object OuterPlugin : SiluetPlugin<Unit> {
     override fun install(builder: SiluetConfig, configure: Unit.() -> Unit) {
         builder.install(InnerPlugin)
-        builder.filter("outer") { value, _, _, _ -> value }
+        builder.filter<Any?>("outer") { apply { value, _ -> value } }
     }
 }
 
@@ -66,8 +67,8 @@ class SiluetDuplicateRegistrationTest {
         assertEquals(
             "Filter 'money' is already registered by the application.",
             duplicateError {
-                filter("money") { value, _, _, _ -> value }
-                filter("money") { value, _, _, _ -> value }
+                filter<Any?>("money") { apply { value, _ -> value } }
+                filter<Any?>("money") { apply { value, _ -> value } }
             }
         )
     }
@@ -78,7 +79,7 @@ class SiluetDuplicateRegistrationTest {
             "Filter 'money' is already registered by MoneyPlugin.",
             duplicateError {
                 install(MoneyPlugin)
-                filter("money") { value, _, _, _ -> value }
+                filter<Any?>("money") { apply { value, _ -> value } }
             }
         )
     }
@@ -88,7 +89,7 @@ class SiluetDuplicateRegistrationTest {
         assertEquals(
             "Filter 'money' is already registered by the application.",
             duplicateError {
-                filter("money") { value, _, _, _ -> value }
+                filter<Any?>("money") { apply { value, _ -> value } }
                 install(MoneyPlugin)
             }
         )
@@ -110,8 +111,8 @@ class SiluetDuplicateRegistrationTest {
         assertEquals(
             "Filter 'money' is already registered by the application.",
             duplicateError {
-                filter("money", dev.siluet.filter.Filter { value, _, _, _ -> value })
-                filter("money") { value, _, _, _ -> value }
+                filter("money", PassThroughFilter())
+                filter<Any?>("money") { apply { value, _ -> value } }
             }
         )
     }
@@ -170,7 +171,7 @@ class SiluetDuplicateRegistrationTest {
             "Filter 'outer' is already registered by OuterPlugin.",
             duplicateError {
                 install(OuterPlugin)
-                filter("outer") { value, _, _, _ -> value }
+                filter<Any?>("outer") { apply { value, _ -> value } }
             }
         )
     }
@@ -181,7 +182,7 @@ class SiluetDuplicateRegistrationTest {
             "Filter 'inner' is already registered by InnerPlugin.",
             duplicateError {
                 install(OuterPlugin)
-                filter("inner") { value, _, _, _ -> value }
+                filter<Any?>("inner") { apply { value, _ -> value } }
             }
         )
     }
@@ -192,8 +193,8 @@ class SiluetDuplicateRegistrationTest {
             "Filter 'local' is already registered by the application.",
             duplicateError {
                 install(MoneyPlugin)
-                filter("local") { value, _, _, _ -> value }
-                filter("local") { value, _, _, _ -> value }
+                filter<Any?>("local") { apply { value, _ -> value } }
+                filter<Any?>("local") { apply { value, _ -> value } }
             }
         )
     }
@@ -203,10 +204,10 @@ class SiluetDuplicateRegistrationTest {
     @Test
     fun `duplicate is rejected at the registration call`() {
         val config = SiluetConfig()
-        config.filter("money") { value, _, _, _ -> value }
+        config.filter<Any?>("money") { apply { value, _ -> value } }
 
         val exception = assertFailsWith<IllegalArgumentException> {
-            config.filter("money") { value, _, _, _ -> value }
+            config.filter<Any?>("money") { apply { value, _ -> value } }
         }
 
         assertEquals("Filter 'money' is already registered by the application.", exception.message)
@@ -215,7 +216,7 @@ class SiluetDuplicateRegistrationTest {
     @Test
     fun `built-in name is rejected at the registration call`() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            SiluetConfig().filter("date") { value, _, _, _ -> value }
+            SiluetConfig().filter<Any?>("date") { apply { value, _ -> value } }
         }
 
         assertEquals("Filter 'date' is built in and cannot be replaced.", exception.message)
@@ -243,7 +244,7 @@ class SiluetDuplicateRegistrationTest {
     @Test
     fun `guard - a filter and a directive may share a name`() {
         build {
-            filter("alert") { value, _, _, _ -> value }
+            filter<Any?>("alert") { apply { value, _ -> value } }
             directive("alert", noop)
         }
     }

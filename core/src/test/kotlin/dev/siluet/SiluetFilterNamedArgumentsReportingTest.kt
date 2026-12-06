@@ -14,10 +14,10 @@ class SiluetFilterNamedArgumentsReportingTest {
 
     private fun siluetTheme(layout: String, configure: SiluetConfig.() -> Unit = {}) = Siluet {
         defaultLocale = Locale.ENGLISH
-        filter("money") { value, _, namedArgs, _ ->
-            val currency = namedArgs["currency"] ?: "USD"
-            val display = namedArgs["display"] ?: "symbol"
-            "$value $currency ($display)"
+        filter<Any?>("money") {
+            val currency = named("currency", default = "USD")
+            val display = named("display", default = "symbol")
+            apply { value, _ -> "$value ${args[currency]} (${args[display]})" }
         }
         configure()
     }.theme {

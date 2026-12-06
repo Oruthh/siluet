@@ -15,9 +15,6 @@ import dev.siluet.global.GlobalObjects
 import dev.siluet.global.LocalizationInfo
 import dev.siluet.global.toLocaleInfo
 import dev.siluet.html.HTMLEscape
-import dev.siluet.loader.SiluetSectionsGroupLoader
-import dev.siluet.loader.SiluetViewsLoader
-import dev.siluet.locale.LocaleRegistry
 import dev.siluet.pagination.PaginationContext
 import dev.siluet.pagination.PaginationSource
 import dev.siluet.parser.ComponentNode

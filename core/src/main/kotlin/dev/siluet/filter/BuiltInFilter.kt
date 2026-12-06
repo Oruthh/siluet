@@ -10,7 +10,6 @@ import dev.siluet.filter.string.RawHTMLFilter
 import dev.siluet.filter.string.TranslationFilter
 import dev.siluet.filter.string.TruncateFilter
 import dev.siluet.filter.string.UpperCaseFilter
-import dev.siluet.locale.LocaleRegistry
 
 internal enum class BuiltInFilter(val filterName: String, private val create: () -> Filter) {
     RAW_HTML("rawHTML", { RawHTMLFilter() }),

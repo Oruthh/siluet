@@ -49,9 +49,9 @@ class SiluetValueAdaptersTest {
 
     /** Prints the adapted [AdaptedPrice] as `<amount> <currency>`, or `unsupported` when nothing adapts the value. */
     private val priceFilter: SiluetConfig.() -> Unit = {
-        filter("price") { value, _, _, ctx ->
+        filter<Any?>("price") { apply { value, ctx ->
             ctx.adapters.adapt<AdaptedPrice>(value)?.let { "${it.amount} ${it.currency}" } ?: "unsupported"
-        }
+        } }
     }
 
     private fun theme(layout: String, configure: SiluetConfig.() -> Unit): SiluetTheme =
@@ -127,10 +127,10 @@ class SiluetValueAdaptersTest {
         val original = AdaptedPrice(42, "USD")
         var seen: AdaptedPrice? = null
         val theme = theme("{{ price | probe }}") {
-            filter("probe") { value, _, _, ctx ->
+            filter<Any?>("probe") { apply { value, ctx ->
                 seen = ctx.adapters.adapt<AdaptedPrice>(value)
                 ""
-            }
+            } }
             adapter<AdaptedPrice, AdaptedPrice> { calls.incrementAndGet(); AdaptedPrice(0, "XXX") }
         }
 
@@ -212,10 +212,10 @@ class SiluetValueAdaptersTest {
     fun `adapters are not chained`() {
         var seen: Any? = "not read"
         val theme = theme("{{ value | probe }}") {
-            filter("probe") { value, _, _, ctx ->
+            filter<Any?>("probe") { apply { value, ctx ->
                 seen = ctx.adapters.adapt<ChainEnd>(value)
                 ""
-            }
+            } }
             adapter<ChainStart, ChainMiddle> { ChainMiddle(it.value) }
             adapter<ChainMiddle, ChainEnd> { ChainEnd(it.value) }
         }
@@ -262,9 +262,9 @@ class SiluetValueAdaptersTest {
     @Test
     fun `value can be adapted with a KClass target`() {
         val theme = theme("{{ order | probe }}") {
-            filter("probe") { value, _, _, ctx ->
+            filter<Any?>("probe") { apply { value, ctx ->
                 ctx.adapters.adapt(value, AdaptedPrice::class)?.currency ?: "unsupported"
-            }
+            } }
             adapter<AdaptableOrder, AdaptedPrice> { AdaptedPrice(it.total, "GBP") }
         }
 

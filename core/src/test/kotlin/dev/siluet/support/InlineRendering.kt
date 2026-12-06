@@ -28,7 +28,7 @@ internal fun renderInline(
         directives = directives,
     )
 
-    val theme = testTheme(renderer)
+    val theme = testTheme(renderer, filters = filters)
 
     return renderer.render(ast, model, Template(layout = "", sections = emptyList()), theme)
 }

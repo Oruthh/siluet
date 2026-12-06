@@ -135,7 +135,14 @@ The format comes from the locale's CLDR accounting pattern (the `cf-account` loc
 
 Arguments can be combined: <span v-pre>`{{ price | money(display = "code", hideZeroDecimals = true) }}`</span> renders `1 299 PLN`, and <span v-pre>`{{ refund | money(accounting = true, display = "code") }}`</span> renders `(USD1,299.50)` in `en-US`.
 
-A positional argument, an unknown `display`, or a `hideZeroDecimals` or `accounting` that is not `true` or `false` fails the render, even when the value is `null`, so a typo in a template shows up on the first render:
+An unknown or misspelled argument, or a positional one, fails as soon as the view is loaded, even in a part of the page that isn't rendered:
+
+```
+Filter 'money': unknown argument 'dispaly', did you mean 'display'?
+Filter 'money': too many arguments: expected at most 0, got 1
+```
+
+An unknown `display`, or a `hideZeroDecimals` or `accounting` that is not `true` or `false`, fails the render, even when the value is `null`:
 
 ```
 Filter 'money' failed: display must be "symbol" or "code", got 'name'
@@ -150,7 +157,7 @@ Prints the symbol of a currency in the reader's locale, e.g. for a currency pick
 <!-- pl-PL, PLN: Razem (zł)    en-US, PLN: Total (PLN)    en-US, USD: Total ($) -->
 ```
 
-When the locale has no symbol of its own for a currency, the ISO code is printed. `null` prints nothing; a string such as `"PLN"`, a number or any other value fails the render with `Filter 'currencySymbol' failed: expected a Currency or Money value, got String`. The filter takes no arguments.
+When the locale has no symbol of its own for a currency, the ISO code is printed. `null` prints nothing; a string such as `"PLN"`, a number or any other value fails the render with `Filter 'currencySymbol' failed: expected a Currency or Money value, got String`. The filter takes no arguments; giving one fails when the view is loaded.
 
 ## Configuration
 

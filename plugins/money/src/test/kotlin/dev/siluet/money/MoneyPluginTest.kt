@@ -9,6 +9,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Currency
 import java.util.Locale
+import kotlin.reflect.typeOf
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -122,10 +123,26 @@ class MoneyPluginTest {
     // --- invalid arguments -----------------------------------------------------------------------
 
     @Test
-    fun `positional argument fails`() {
+    fun `positional argument fails when the view is loaded`() {
         assertEquals(
-            "Filter 'money' failed: unexpected positional argument 'code'",
-            moneyError("""{{ value | money("code") }}""", money("1", "PLN")),
+            "Filter 'money': too many arguments: expected at most 0, got 1",
+            moneyError("""@if(false) {<b>{{ value | money("code") }}</b>}""", money("1", "PLN")),
+        )
+    }
+
+    @Test
+    fun `misspelled argument suggests the declared name`() {
+        assertEquals(
+            "Filter 'money': unknown argument 'dispaly', did you mean 'display'?",
+            moneyError("""{{ value | money(dispaly = "code") }}""", money("1", "PLN")),
+        )
+    }
+
+    @Test
+    fun `boolean argument does not accept a string`() {
+        assertEquals(
+            "Filter 'money' failed: accounting must be true or false, got 'true'",
+            moneyError("""{{ value | money(accounting = "true") }}""", money("1", "PLN")),
         )
     }
 
@@ -185,6 +202,19 @@ class MoneyPluginTest {
     }
 
     @Test
+    fun `signature of the money filter`() {
+        val signature = Siluet { install(MoneyPlugin) }.filters.getValue("money")
+
+        assertEquals(listOf(typeOf<Money>()), signature.accepts)
+        assertEquals(emptyList(), signature.positional)
+        assertEquals(listOf("display", "hideZeroDecimals", "accounting"), signature.named.map { it.name })
+        assertEquals(listOf("symbol", "code"), signature.named[0].allowedValues)
+        assertEquals(listOf("\"symbol\"", "false", "false"), signature.named.map { it.defaultText })
+        assertEquals(listOf(typeOf<Boolean>(), typeOf<Boolean>()), signature.named.drop(1).map { it.type })
+        assertEquals("MoneyPlugin", signature.owner)
+    }
+
+    @Test
     fun `installing the plugin twice fails`() {
         assertFailsWith<IllegalArgumentException> {
             Siluet {
@@ -201,7 +231,7 @@ class MoneyPluginTest {
             Siluet {
                 defaultLocale = Locale.ENGLISH
                 install(MoneyPlugin)
-                filter("money") { value, _, _, _ -> value }
+                filter<Any?>("money") { apply { value, _ -> value } }
             }
         }
 

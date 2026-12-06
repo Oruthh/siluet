@@ -4,15 +4,18 @@ import dev.siluet.adapter.AdapterKey
 import dev.siluet.adapter.ValueAdapter
 import dev.siluet.cache.CacheConfig
 import dev.siluet.directive.BuiltInDirective
-import dev.siluet.loader.SiluetAssetLoader
 import dev.siluet.reflect.SecurityPolicy
 import dev.siluet.directive.Directive
 import dev.siluet.filter.BuiltInFilter
-import dev.siluet.filter.Filter
+import dev.siluet.filter.FilterBuilder
+import dev.siluet.filter.FilterSignature
+import dev.siluet.filter.DeclaredFilter
+import dev.siluet.filter.SiluetFilter
 import dev.siluet.plugin.SiluetPlugin
 import dev.siluet.render.RenderContext
 import java.util.Locale
 import kotlin.reflect.KClass
+import kotlin.reflect.typeOf
 import kotlin.time.TimeSource
 
 /**
@@ -29,8 +32,8 @@ import kotlin.time.TimeSource
  *     defaultLocale = Locale.ENGLISH
  *     maxLoopIterations = 5_000
  *
- *     filter("reverse") { value, _, _, _ ->
- *         value?.toString()?.reversed()
+ *     filter<String>("reverse") {
+ *         apply { value, _ -> value.reversed() }
  *     }
  *
  *     install(MoneyPlugin) {
@@ -160,14 +163,18 @@ class SiluetConfig {
      */
     var strictMode: Boolean = false
 
-    private val registeredFilters = mutableMapOf<String, Registration<Filter>>()
+    private val registeredFilters = mutableMapOf<String, Registration<DeclaredFilter>>()
 
     /**
-     * Read-only view of the custom filters registered so far, keyed by filter name.
+     * Read-only signatures of the custom filters registered so far, keyed by filter name; the same as
+     * [Siluet.filters] of the engine built from this configuration.
      *
      * Register filters with [filter]; built-in filters are not included.
      */
-    val filters: Map<String, Filter>
+    val filters: Map<String, FilterSignature>
+        get() = registeredFilters.mapValues { it.value.value.signature }
+
+    internal val declaredFilters: Map<String, DeclaredFilter>
         get() = registeredFilters.mapValues { it.value.value }
 
     private val registeredDirectives = mutableMapOf<String, Registration<Directive>>()
@@ -186,20 +193,28 @@ class SiluetConfig {
         get() = registeredAdapters.mapValues { it.value.value }
 
     /**
-     * Registers a custom [Filter] instance under the specified [name].
+     * Registers a filter declared as a [SiluetFilter] class under the specified [name].
      *
      * Registered filters can be applied in templates using the pipe operator:
-     * `{{ value | name(args) }}`.
+     * `{{ value | name(args) }}`. Calls are checked against the declaration when a view is loaded (unknown,
+     * missing and surplus arguments) and when it is rendered (argument and value types); see [SiluetFilter].
      *
      * Each name can be registered only once, by the application or by one [SiluetPlugin].
      *
+     * ### Example:
+     * ```kotlin
+     * filter("excerpt", ExcerptFilter())
+     * ```
+     *
      * @param name The filter name used within template expressions.
-     * @param filter The filter implementation instance.
+     * @param filter The filter; its parameters must be declared before this call.
      * @throws IllegalArgumentException if [name] is the name of a built-in filter (such as `date`
      * or `t`), or if a filter with this name is already registered. The message names who
-     * registered it first, e.g. `Filter 'money' is already registered by MoneyPlugin.`
+     * registered it first, e.g. `Filter 'money' is already registered by MoneyPlugin.` Also thrown for an
+     * invalid declaration: no accepted type, a type argument other than `*` (`List<String>`), a parameter declared
+     * twice, or a required positional parameter after an optional one.
      */
-    fun filter(name: String, filter: Filter) {
+    fun <T> filter(name: String, filter: SiluetFilter<T>) {
         if(BuiltInFilter.names.contains(name)) {
             throw IllegalArgumentException("Filter '$name' is built in and cannot be replaced.")
         }
@@ -208,29 +223,39 @@ class SiluetConfig {
             val registrationOwner = registeredFilter?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
             throw IllegalArgumentException("Filter '$name' is already registered by $registrationOwner.")
         }
-        registeredFilters[name] = Registration(filter, installingPlugin?.javaClass)
+
+        val declaredFilter = DeclaredFilter(
+            name = name,
+            filter = filter,
+            owner = installingPlugin?.javaClass?.simpleName
+        )
+
+        registeredFilters[name] = Registration(declaredFilter, installingPlugin?.javaClass)
     }
 
     /**
-     * Registers an inline filter using a functional lambda expression.
+     * Declares and registers a filter in the short form: [T] is the type of value it accepts, the block declares
+     * its parameters and sets what it does with [FilterBuilder.apply].
      *
      * ### Example:
      * ```kotlin
-     * filter("prefix") { value, args, namedArgs, _ ->
-     *     val prefix = args.firstOrNull()?.toString() ?: ""
-     *     val separator = namedArgs["separator"]?.toString() ?: ""
-     *     "$prefix$separator$value"
+     * filter<String>("excerpt") {
+     *     val length = positional<Int>("length")
+     *     val suffix = named("suffix", default = "…")
+     *     apply { value, _ -> if (value.length <= args[length]) value else value.take(args[length]) + args[suffix] }
      * }
      * ```
      *
+     * Make [T] nullable (`filter<String?>`) for a filter that receives `null`; otherwise `null` prints nothing and
+     * the filter is not called. The short form declares the same as a [SiluetFilter] class with one accepted type.
+     *
      * @param name The filter name used within template expressions.
-     * @param filterFn Lambda receiving the piped value, the positional arguments, the named arguments
-     * (in template order, empty when none are given) and the current [RenderContext].
-     * @throws IllegalArgumentException if [name] is a built-in filter name or is already registered;
-     * see the [Filter] overload of this function.
+     * @param block Declaration of the filter; must call [FilterBuilder.apply].
+     * @throws IllegalArgumentException if the block doesn't call `apply`, and in the cases listed for the
+     * [SiluetFilter] overload of this function.
      */
-    fun filter(name: String, filterFn: (value: Any?, args: List<Any?>, namedArgs: Map<String, Any?>, renderContext: RenderContext) -> Any?) {
-        filter(name, Filter { value, args, namedArgs, renderContext -> filterFn(value, args, namedArgs, renderContext) })
+    inline fun <reified T> filter(name: String, block: FilterBuilder<T>.() -> Unit) {
+        filter(name, FilterBuilder<T>(typeOf<T>()).apply(block).build(name))
     }
 
     /**

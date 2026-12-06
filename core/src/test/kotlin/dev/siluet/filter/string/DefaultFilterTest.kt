@@ -97,7 +97,7 @@ class DefaultFilterTest {
             filters = BuiltInFilter.createAll(),
         )
 
-        val theme = testTheme(renderer)
+        val theme = testTheme(renderer, filters = BuiltInFilter.createAll())
 
         return renderer.render(ast, model, Template(layout = "", sections = emptyList()), theme)
     }

@@ -22,8 +22,8 @@ import dev.siluet.SiluetConfig
  *     override fun install(builder: SiluetConfig, configure: ImagesConfig.() -> Unit) {
  *         val config = ImagesConfig().apply(configure)
  *
- *         builder.filter("image") { value, _, _, _ ->
- *             "${config.baseUrl}/$value"
+ *         builder.filter<String>("image") {
+ *             apply { value, _ -> "${config.baseUrl}/$value" }
  *         }
  *     }
  * }

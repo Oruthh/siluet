@@ -61,9 +61,9 @@ class SiluetAdapterRegistrationTest {
         assertFailsWith<IllegalArgumentException> { build(configure) }.message
 
     private val moneyFilter: SiluetConfig.() -> Unit = {
-        filter("money") { value, _, _, ctx ->
+        filter<Any?>("money") { apply { value, ctx ->
             ctx.adapters.adapt<RegisteredMoney>(value)?.let { "${it.amount} ${it.currency}" } ?: "unsupported"
-        }
+        } }
     }
 
     @Test
