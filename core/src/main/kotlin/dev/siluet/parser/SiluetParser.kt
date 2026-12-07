@@ -324,6 +324,12 @@ internal class SiluetParser(
                     val nameToken = advance()
                     advance() // consume ASSIGN
                     val valueExpression = parseExpression()
+                    if (namedArgs.containsKey(nameToken.value)) {
+                        throw ParseException(
+                            "Duplicate named argument '${nameToken.value}' in directive '$name'.",
+                            sourceLocation = nameToken.sourceLocation
+                        )
+                    }
                     namedArgs[nameToken.value] = valueExpression
                 } else {
                     if (namedArgs.isNotEmpty()) {

@@ -1,5 +1,6 @@
 package dev.siluet
 
+import dev.siluet.directive.DirectiveSignature
 import dev.siluet.filter.FilterSignature
 import dev.siluet.theme.SiluetTheme
 import dev.siluet.theme.SiluetThemeConfig
@@ -36,6 +37,13 @@ interface Siluet {
      * `"Siluet"`) first, then the filters of the application and of plugins, for docs generation and editor tooling.
      */
     val filters: Map<String, FilterSignature>
+
+    /**
+     * Read-only signatures of the custom directives of the application and of plugins, keyed by directive name, for
+     * docs generation and editor tooling. Built-in directives such as `@if` and `@for` are language constructs with
+     * their own syntax and are not listed.
+     */
+    val directives: Map<String, DirectiveSignature>
 
     /**
      * Creates a new [SiluetTheme] that renders with this engine.

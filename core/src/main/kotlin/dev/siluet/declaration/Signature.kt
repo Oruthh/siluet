@@ -5,6 +5,7 @@ package dev.siluet.declaration
  * parameters, for docs generation and editor tooling.
  *
  * @see dev.siluet.filter.FilterSignature
+ * @see dev.siluet.directive.DirectiveSignature
  */
 interface Signature {
     /** Name used in templates, e.g. `money` in `{{ price | money }}`. */
@@ -24,4 +25,10 @@ interface Signature {
      * the type of each value. `null` when an undeclared name is an error.
      */
     val namedRest: ParamSignature?
+
+    /**
+     * Who registered it: the simple name of the plugin class, `"Siluet"` for built-in filters, or `null` for the
+     * application.
+     */
+    val owner: String?
 }

@@ -1,7 +1,8 @@
 package dev.siluet
 
 import dev.siluet.plugin.SiluetPlugin
-import dev.siluet.directive.Directive
+import dev.siluet.directive.SiluetDirective
+import dev.siluet.support.directive
 import dev.siluet.support.InMemorySiluetAssetLoader
 import dev.siluet.support.PassThroughFilter
 import dev.siluet.theme.SiluetTheme
@@ -10,7 +11,7 @@ import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-private val noop = Directive { _, _, _, _, _ -> }
+private val noop: SiluetDirective = directive { apply { _, _, _ -> } }
 
 private object MoneyPlugin : SiluetPlugin<Unit> {
     override fun install(builder: SiluetConfig, configure: Unit.() -> Unit) {

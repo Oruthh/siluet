@@ -1,7 +1,6 @@
 package dev.siluet
 
 import dev.siluet.adapter.ValueAdapter
-import dev.siluet.directive.Directive
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.support.InMemorySiluetAssetLoader
 import dev.siluet.theme.SiluetTheme
@@ -82,10 +81,13 @@ class SiluetValueAdaptersTest {
     @Test
     fun `custom directive reads an adapted value`() {
         val theme = theme("@price(order)") {
-            directive("price", Directive { args, _, _, ctx, out ->
-                val price = ctx.adapters.adapt<AdaptedPrice>(args.first())
-                out.append(price?.let { "${it.amount} ${it.currency}" } ?: "unsupported")
-            })
+            directive("price") {
+                val order = positional<Any?>("order")
+                apply { _, ctx, out ->
+                    val price = ctx.adapters.adapt<AdaptedPrice>(args[order])
+                    out.append(price?.let { "${it.amount} ${it.currency}" } ?: "unsupported")
+                }
+            }
             adapter<AdaptableOrder, AdaptedPrice> { AdaptedPrice(it.total, "EUR") }
         }
 
@@ -405,9 +407,12 @@ class SiluetValueAdaptersTest {
     @Test
     fun `adapter exception inside a directive is reported as a directive error`() {
         val theme = theme("@show(order)") {
-            directive("show", Directive { args, _, _, ctx, out ->
-                out.append(ctx.adapters.adapt<AdaptedPrice>(args.first()).toString())
-            })
+            directive("show") {
+                val order = positional<Any?>("order")
+                apply { _, ctx, out ->
+                    out.append(ctx.adapters.adapt<AdaptedPrice>(args[order]).toString())
+                }
+            }
             adapter<AdaptableOrder, AdaptedPrice> { throw IllegalStateException("adapter broke") }
         }
 

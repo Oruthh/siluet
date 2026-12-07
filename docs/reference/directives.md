@@ -170,4 +170,4 @@ Inside the `@paginate` block, your alias object provides the following data:
 
 ## Custom Directives
 
-You can register your own directives in Kotlin, e.g. `@alert("warning", dismissible = true) { ... }`. They are called with the same syntax as the built-in ones and follow the same rules. See [Extending Siluet](/reference/extending#custom-directives).
+You can register your own directives in Kotlin, e.g. `@alert("warning", dismissible = true) { ... }`. They are called with the same syntax as the built-in ones and follow the same rules. Each one declares its parameters and whether it takes a block, and every call is checked when the view is loaded. See [Extending Siluet](/reference/extending#custom-directives).

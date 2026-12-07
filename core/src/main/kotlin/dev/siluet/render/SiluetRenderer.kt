@@ -4,7 +4,7 @@ import dev.siluet.adapter.ValueAdapters
 import dev.siluet.exception.internal.ComponentViewNotFoundException
 import dev.siluet.exception.internal.SectionsGroupNotFoundException
 import dev.siluet.blueprint.Template
-import dev.siluet.directive.Directive
+import dev.siluet.directive.DeclaredDirective
 import dev.siluet.exception.SiluetBlueprintException
 import dev.siluet.exception.internal.LoopLimitExceededException
 import dev.siluet.exception.internal.RenderException
@@ -37,7 +37,7 @@ internal class SiluetRenderer(
     private val strictMode: Boolean,
     private val accessor: PropertyAccessor = CachedReflectionPropertyAccessor(),
     private val filters: Map<String, DeclaredFilter> = emptyMap(),
-    private val directives: Map<String, Directive> = emptyMap(),
+    private val directives: Map<String, DeclaredDirective> = emptyMap(),
     private val valueAdapters: ValueAdapters = ValueAdapters.EMPTY
 ) {
     fun render(

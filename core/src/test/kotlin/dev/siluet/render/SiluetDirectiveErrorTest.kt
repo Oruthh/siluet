@@ -1,6 +1,6 @@
 package dev.siluet.render
 
-import dev.siluet.directive.Directive
+import dev.siluet.directive.SiluetDirective
 import dev.siluet.exception.SiluetBlueprintException
 import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.internal.LexerException
@@ -8,6 +8,7 @@ import dev.siluet.exception.internal.LoopLimitExceededException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.filter.SiluetFilter
 import dev.siluet.filter.string.UpperCaseFilter
+import dev.siluet.support.rawDirective
 import dev.siluet.support.renderInline
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -16,7 +17,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Every exception thrown from `Directive.execute` is reported as
+ * Every exception thrown from `SiluetDirective.apply` is reported as
  * `Directive '<name as written in the template>' failed: <message>` at the directive.
  * Errors raised while rendering the directive's block keep their own message and location.
  */
@@ -24,13 +25,13 @@ class SiluetDirectiveErrorTest {
 
     private val filters: Map<String, SiluetFilter<*>> = mapOf("uppercase" to UpperCaseFilter())
 
-    private val renderBody = Directive { _, _, body, _, out -> out.append(body?.invoke().orEmpty()) }
+    private val renderBody = rawDirective { _, _, body, _, out -> out.append(body?.invoke().orEmpty()) }
 
-    private fun throwing(exception: Exception) = Directive { _, _, _, _, _ -> throw exception }
+    private fun throwing(exception: Exception) = rawDirective { _, _, _, _, _ -> throw exception }
 
     private fun renderError(
         template: String,
-        directives: Map<String, Directive>,
+        directives: Map<String, SiluetDirective>,
         model: Any? = mapOf("number" to 42, "items" to (1..200).toList()),
     ): RenderException = assertFailsWith<RenderException>("No error for:\n$template") {
         renderInline(template, model, filters = filters, directives = directives)
@@ -71,7 +72,7 @@ class SiluetDirectiveErrorTest {
 
     @Test
     fun `exception thrown after rendering the block names the directive`() {
-        val renderThenFail = Directive { _, _, body, _, out ->
+        val renderThenFail = rawDirective { _, _, body, _, out ->
             out.append(body?.invoke().orEmpty())
             throw IllegalStateException("closing tag missing")
         }
@@ -86,7 +87,7 @@ class SiluetDirectiveErrorTest {
         class FatalError : Error("fatal")
 
         assertFailsWith<FatalError> {
-            renderInline("@fatal()", directives = mapOf("fatal" to Directive { _, _, _, _, _ -> throw FatalError() }))
+            renderInline("@fatal()", directives = mapOf("fatal" to rawDirective { _, _, _, _, _ -> throw FatalError() }))
         }
     }
 

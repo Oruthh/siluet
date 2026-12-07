@@ -1,23 +1,25 @@
 package dev.siluet.render
 
-import dev.siluet.directive.Directive
+import dev.siluet.support.directive
 import dev.siluet.support.renderInline
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 /**
- * Custom directives receive evaluated positional arguments, named arguments and the rendered body (issue #19).
+ * Custom directives receive their declared positional arguments, named arguments and the rendered body (issue #19).
  */
 class SiluetCustomDirectiveTest {
 
     data class Page(val minutesLeft: Int)
 
-    private val alert = Directive { args, namedArgs, body, _, out ->
-        val level = args.firstOrNull() ?: "info"
-        val dismissible = namedArgs["dismissible"] == true
-        out.append("""<div class="alert alert-$level" data-dismissible="$dismissible">""")
-        out.append(body?.invoke() ?: "")
-        out.append("</div>")
+    private val alert = directive("alert") {
+        val level = positional("level", default = "info")
+        val dismissible = named("dismissible", default = false)
+        apply { body, _, out ->
+            out.append("""<div class="alert alert-${args[level]}" data-dismissible="${args[dismissible]}">""")
+            out.append(body?.invoke() ?: "")
+            out.append("</div>")
+        }
     }
 
     private fun render(template: String, model: Any? = Unit) =

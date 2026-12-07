@@ -20,7 +20,7 @@ class FilterSignature internal constructor(
      * Simple name of the plugin class that registered the filter, `"Siluet"` for built-in filters, or `null` for
      * the application.
      */
-    val owner: String?,
+    override val owner: String?,
 ) : Signature {
     override fun equals(other: Any?): Boolean =
         other is FilterSignature && name == other.name && description == other.description &&

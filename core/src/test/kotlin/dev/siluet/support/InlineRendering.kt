@@ -4,7 +4,7 @@ import dev.siluet.blueprint.Template
 import dev.siluet.filter.SiluetFilter
 import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
-import dev.siluet.directive.Directive
+import dev.siluet.directive.SiluetDirective
 import dev.siluet.render.SiluetRenderer
 
 /**
@@ -15,7 +15,7 @@ internal fun renderInline(
     template: String,
     model: Any? = Unit,
     filters: Map<String, SiluetFilter<*>> = emptyMap(),
-    directives: Map<String, Directive> = emptyMap(),
+    directives: Map<String, SiluetDirective> = emptyMap(),
     strictMode: Boolean = false,
 ): String {
     val tokens = SiluetLexer(template, "views/inline.html").tokenize()
@@ -25,10 +25,10 @@ internal fun renderInline(
         maxRenderDepth = 32,
         strictMode = strictMode,
         filters = filters.declared(),
-        directives = directives,
+        directives = directives.declared(),
     )
 
-    val theme = testTheme(renderer, filters = filters.declared())
+    val theme = testTheme(renderer, filters = filters.declared(), directives = directives.declared())
 
     return renderer.render(ast, model, Template(layout = "", sections = emptyList()), theme)
 }

@@ -1,7 +1,8 @@
 package dev.siluet
 
 import dev.siluet.plugin.SiluetPlugin
-import dev.siluet.directive.Directive
+import dev.siluet.directive.SiluetDirective
+import dev.siluet.support.directive
 import dev.siluet.support.InMemorySiluetAssetLoader
 import dev.siluet.support.PassThroughFilter
 import dev.siluet.theme.SiluetTheme
@@ -19,7 +20,7 @@ class SiluetReservedNamesTest {
     private val builtInFilters = listOf("rawHTML", "default", "lowercase", "uppercase", "capitalize", "truncate", "t", "date", "number", "percent")
     private val builtInDirectives = listOf("if", "else", "for", "component", "sections", "paginate", "schema")
 
-    private val noop = Directive { _, _, _, _, _ -> }
+    private val noop: SiluetDirective = directive { apply { _, _, _ -> } }
 
     private fun build(configure: SiluetConfig.() -> Unit): SiluetTheme = Siluet {
         defaultLocale = Locale.ENGLISH

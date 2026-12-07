@@ -20,10 +20,13 @@ object HTMLEscape {
      *
      * ### Example:
      * ```kotlin
-     * directive("badge") { args, _, _, _, out ->
-     *     out.append("<span class=\"badge\">")
-     *     out.append(HTMLEscape.escape(args.firstOrNull()))
-     *     out.append("</span>")
+     * directive("badge") {
+     *     val label = positional<String>("label")
+     *     apply { _, _, out ->
+     *         out.append("<span class=\"badge\">")
+     *         out.append(HTMLEscape.escape(args[label]))
+     *         out.append("</span>")
+     *     }
      * }
      * ```
      */

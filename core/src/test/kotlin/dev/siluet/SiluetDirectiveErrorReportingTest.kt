@@ -28,7 +28,10 @@ class SiluetDirectiveErrorReportingTest {
     @Test
     fun `custom directive error names the directive and the view location`() {
         val theme = siluetTheme("<div>\n  @alert(\"warning\")\n</div>") {
-            directive("alert") { _, _, _, _, _ -> throw IllegalStateException("theme has no alert styles") }
+            directive("alert") {
+                positional<String>("type")
+                apply { _, _, _ -> throw IllegalStateException("theme has no alert styles") }
+            }
         }
 
         val exception = assertFailsWith<SiluetViewException> { theme.render("home") }
@@ -43,7 +46,7 @@ class SiluetDirectiveErrorReportingTest {
     @Test
     fun `custom directive exception without a message does not break error reporting`() {
         val theme = siluetTheme("<p>@broken()</p>") {
-            directive("broken") { _, _, _, _, _ -> throw IllegalStateException() }
+            directive("broken") { apply { _, _, _ -> throw IllegalStateException() } }
         }
 
         val exception = assertFailsWith<SiluetViewException> { theme.render("home") }

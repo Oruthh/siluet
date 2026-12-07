@@ -3,6 +3,7 @@ package dev.siluet
 import dev.siluet.adapter.ValueAdapters
 import dev.siluet.cache.CacheBudget
 import dev.siluet.cache.ThemeCache
+import dev.siluet.directive.DirectiveSignature
 import kotlinx.serialization.json.Json
 import dev.siluet.loader.SiluetViewsLoader
 import dev.siluet.render.SiluetRenderer
@@ -23,6 +24,8 @@ class DefaultSiluet(
 ) : Siluet {
     override val filters: Map<String, FilterSignature>
 
+    override val directives: Map<String, DirectiveSignature>
+
     private val viewValidator: ViewValidator
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -36,8 +39,11 @@ class DefaultSiluet(
         val allFilters = BuiltInFilter.createAll() + config.declaredFilters
         filters = allFilters.mapValues { it.value.signature }
 
+        directives = config.directives
+
         viewValidator = ViewValidator(
-            filters = allFilters
+            filters = allFilters,
+            directives = config.declaredDirectives
         )
 
         val propertyAccessor = CachedReflectionPropertyAccessor(
@@ -50,7 +56,7 @@ class DefaultSiluet(
             strictMode = config.strictMode,
             accessor = propertyAccessor,
             filters = allFilters,
-            directives = config.directives,
+            directives = config.declaredDirectives,
             valueAdapters = ValueAdapters(
                 adapters = config.adapters
             )

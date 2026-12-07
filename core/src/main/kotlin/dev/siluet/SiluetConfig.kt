@@ -4,8 +4,11 @@ import dev.siluet.adapter.AdapterKey
 import dev.siluet.adapter.ValueAdapter
 import dev.siluet.cache.CacheConfig
 import dev.siluet.directive.BuiltInDirective
+import dev.siluet.directive.DeclaredDirective
 import dev.siluet.reflect.SecurityPolicy
-import dev.siluet.directive.Directive
+import dev.siluet.directive.DirectiveBuilder
+import dev.siluet.directive.DirectiveSignature
+import dev.siluet.directive.SiluetDirective
 import dev.siluet.filter.BuiltInFilter
 import dev.siluet.filter.FilterBuilder
 import dev.siluet.filter.FilterSignature
@@ -177,14 +180,18 @@ class SiluetConfig {
     internal val declaredFilters: Map<String, DeclaredFilter>
         get() = registeredFilters.mapValues { it.value.value }
 
-    private val registeredDirectives = mutableMapOf<String, Registration<Directive>>()
+    private val registeredDirectives = mutableMapOf<String, Registration<DeclaredDirective>>()
 
     /**
-     * Read-only view of the custom directives registered so far, keyed by directive name.
+     * Read-only signatures of the custom directives registered so far, keyed by directive name; the same as
+     * [Siluet.directives] of the engine built from this configuration.
      *
      * Register directives with [directive].
      */
-    val directives: Map<String, Directive>
+    val directives: Map<String, DirectiveSignature>
+        get() = registeredDirectives.mapValues { it.value.value.signature }
+
+    internal val declaredDirectives: Map<String, DeclaredDirective>
         get() = registeredDirectives.mapValues { it.value.value }
 
     private val registeredAdapters = mutableMapOf<AdapterKey, Registration<ValueAdapter<Any, Any>>>()
@@ -259,21 +266,23 @@ class SiluetConfig {
     }
 
     /**
-     * Registers a custom [Directive] under the specified [name].
+     * Registers a custom directive declared as a [SiluetDirective] class under the specified [name].
      *
-     * Custom directives can be invoked within templates via the `@` prefix:
-     * `@name(args) { ... }`.
+     * Custom directives are called in templates with the `@` prefix: `@name(args) { ... }`. Every call is checked
+     * against the declared parameters and block usage when a view is loaded.
      *
      * Each name can be registered only once, by the application or by one [SiluetPlugin].
      * A filter and a directive may share a name.
      *
      * @param name The directive name without the leading `@`.
-     * @param directive The directive implementation instance.
+     * @param directive The directive.
      * @throws IllegalArgumentException if [name] is the name of a built-in directive (`if`, `else`,
-     * `for`, `component`, `sections`, `paginate`, `schema`), or if a directive with this name is
-     * already registered. The message names who registered it first.
+     * `for`, `component`, `sections`, `paginate`, `schema`), if a directive with this name is
+     * already registered (the message names who registered it first), or if the declaration is invalid: a parameter
+     * declared twice, a required positional parameter after an optional one, a type argument other than `*`, or
+     * `namedRest` declared twice.
      */
-    fun directive(name: String, directive: Directive) {
+    fun directive(name: String, directive: SiluetDirective) {
         if(BuiltInDirective.keywords.contains(name)) {
             throw IllegalArgumentException("Directive '$name' is built in and cannot be replaced.")
         }
@@ -282,7 +291,34 @@ class SiluetConfig {
             val registrationOwner = registeredDirective?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
             throw IllegalArgumentException("Directive '$name' is already registered by $registrationOwner.")
         }
-        registeredDirectives[name] = Registration(directive, installingPlugin?.javaClass)
+
+        val declaredDirective = DeclaredDirective(
+            name = name,
+            directive = directive,
+            owner = installingPlugin?.javaClass?.simpleName
+        )
+
+        registeredDirectives[name] = Registration(declaredDirective, installingPlugin?.javaClass)
+    }
+
+    /**
+     * Registers a custom directive declared in the short form:
+     *
+     * ```kotlin
+     * directive("alert") {
+     *     body = DirectiveBodyUsage.REQUIRED
+     *     val type = named("type", default = "info")
+     *     apply { body, _, out ->
+     *         out.append("""<div class="alert alert-${HTMLEscape.escape(args[type])}">""").append(body!!()).append("</div>")
+     *     }
+     * }
+     * ```
+     *
+     * @throws IllegalArgumentException if the block doesn't call `apply`, and in the cases listed for the
+     * [SiluetDirective] overload of this function.
+     */
+    fun directive(name: String, block: DirectiveBuilder.() -> Unit) {
+        directive(name, DirectiveBuilder().apply(block).build(name))
     }
 
     /**

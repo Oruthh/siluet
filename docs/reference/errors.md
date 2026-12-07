@@ -66,10 +66,19 @@ Filter 'truncate': missing argument 'length' at /theme/sections/hero.html:5:18
 Filter 'frobnicate' is not registered at /theme/layouts/main.html:8:19
 ```
 
-Errors raised by a custom directive start with `Directive '<name>' failed:` in the same way. An error inside the directive's block is reported where it happened, not as an error of the directive:
+Errors raised by a custom directive start with `Directive '<name>' failed:` in the same way, including a wrong argument. An error inside the directive's block is reported where it happened, not as an error of the directive:
 
 ```text
 Directive 'alert' failed: theme has no alert styles at /theme/sections/hero.html:12:4
+Directive 'alert' failed: type must be "info", "warning" or "error", got 'danger' at /theme/sections/hero.html:12:4
+```
+
+Calls of [custom directives](/reference/extending#custom-directives) are checked when a view is loaded in the same way as calls of filters, together with the block: an unknown directive, an unknown, missing or surplus argument, a missing block or a block the directive doesn't take fail with `Directive '<name>':` and the reason:
+
+```text
+Directive 'alert': unknown argument 'tpye', did you mean 'type'? at /theme/sections/hero.html:12:4
+Directive 'alert': requires a block at /theme/sections/hero.html:12:4
+Directive 'alret' is not registered at /theme/sections/hero.html:12:4
 ```
 
 ::: warning Not yet wrapped

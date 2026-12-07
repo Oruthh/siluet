@@ -4,7 +4,7 @@ import dev.siluet.blueprint.Template
 import dev.siluet.blueprint.property.ArrayPropertyValue
 import dev.siluet.blueprint.property.ObjectPropertyValue
 import dev.siluet.blueprint.property.PropertyValue
-import dev.siluet.directive.Directive
+import dev.siluet.directive.DeclaredDirective
 import dev.siluet.filter.DeclaredFilter
 import dev.siluet.global.GlobalObjects
 import dev.siluet.reflect.PropertyAccessor
@@ -15,7 +15,7 @@ internal class EvaluationContext(
     val globals: GlobalObjects,
     private val accessor: PropertyAccessor,
     val filters: Map<String, DeclaredFilter> = emptyMap(),
-    val directives: Map<String, Directive> = emptyMap(),
+    val directives: Map<String, DeclaredDirective> = emptyMap(),
     val template: Template,
 ) {
     private val scopeStack = ArrayDeque<MutableMap<String, Any?>>()

@@ -2,6 +2,7 @@ package dev.siluet.support
 
 import dev.siluet.cache.CacheBudget
 import dev.siluet.cache.ThemeCache
+import dev.siluet.directive.DeclaredDirective
 import dev.siluet.filter.DeclaredFilter
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import dev.siluet.loader.SiluetAssetLoader
@@ -28,6 +29,7 @@ internal fun testTheme(
     assetLoader: SiluetAssetLoader = ResourceSiluetAssetLoader(),
     maxEntries: Int = 1000,
     filters: Map<String, DeclaredFilter> = emptyMap(),
+    directives: Map<String, DeclaredDirective> = emptyMap(),
 ): SiluetTheme {
     val timeSource = TimeSource.Monotonic
     val budget = CacheBudget(
@@ -39,7 +41,7 @@ internal fun testTheme(
     val json = Json { ignoreUnknownKeys = true }
 
     return SiluetTheme(
-        viewsLoader = SiluetViewsLoader(assetLoader = assetLoader, cache = cache, validator = ViewValidator(filters)),
+        viewsLoader = SiluetViewsLoader(assetLoader = assetLoader, cache = cache, validator = ViewValidator(filters, directives)),
         sectionsGroupsLoader = SiluetSectionsGroupLoader(assetLoader = assetLoader, json = json, cache = cache),
         templateLoader = SiluetTemplateLoader(assetLoader = assetLoader, json = json, cache = cache),
         translations = LocaleRegistry(defaultLocale = Locale.ENGLISH, assetLoader = assetLoader, strictMode = false, cache = cache),

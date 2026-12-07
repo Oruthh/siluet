@@ -1,6 +1,7 @@
 package dev.siluet.render
 
-import dev.siluet.directive.Directive
+import dev.siluet.declaration.Args
+import dev.siluet.directive.SiluetDirective
 import dev.siluet.exception.internal.LexerException
 import dev.siluet.filter.SiluetFilter
 import dev.siluet.filter.string.DefaultFilter
@@ -22,20 +23,15 @@ class SiluetDirectiveBoundaryRenderTest {
     )
 
     /** Records how it was called and prints `[box:<first arg>|<body or "-">]`. */
-    private class RecordingBox : Directive {
+    private class RecordingBox : SiluetDirective() {
+        private val label = positional<String?>("label", default = null)
         var calls = 0
         var lastBody: String? = null
 
-        override fun execute(
-            args: List<Any?>,
-            namedArgs: Map<String, Any?>,
-            body: (() -> String)?,
-            renderContext: RenderContext,
-            out: Appendable,
-        ) {
+        override fun apply(args: Args, body: (() -> String)?, renderContext: RenderContext, out: Appendable) {
             calls++
             lastBody = body?.invoke()
-            out.append("[box:${args.firstOrNull() ?: ""}|${lastBody ?: "-"}]")
+            out.append("[box:${args[label] ?: ""}|${lastBody ?: "-"}]")
         }
     }
 

@@ -1,7 +1,9 @@
 package dev.siluet.render
 
 import dev.siluet.blueprint.Template
-import dev.siluet.directive.Directive
+import dev.siluet.directive.SiluetDirective
+import dev.siluet.support.declared
+import dev.siluet.support.directive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import dev.siluet.filter.SiluetFilter
@@ -30,7 +32,7 @@ class SiluetRendererTest {
         template: String,
         model: Any = Unit,
         filters: Map<String, SiluetFilter<*>> = emptyMap(),
-        directives: Map<String, Directive> = emptyMap()
+        directives: Map<String, SiluetDirective> = emptyMap()
     ): String {
         val tokens = SiluetLexer(template).tokenize()
         val ast = SiluetParser(tokens).parseAsNodeList()
@@ -40,10 +42,10 @@ class SiluetRendererTest {
             maxRenderDepth = 32,
             strictMode = false,
             filters = filters.declared(),
-            directives = directives,
+            directives = directives.declared(),
         )
 
-        val theme = testTheme(renderer, filters = filters.declared())
+        val theme = testTheme(renderer, filters = filters.declared(), directives = directives.declared())
 
         return renderer.render(ast, model, Template(
             layout = "",
@@ -178,9 +180,11 @@ class SiluetRendererTest {
     @Test
     fun `should execute custom block directive with transformed body`() {
         val directives = mapOf(
-            "quote" to Directive { _, _, body, _, out ->
-                val inner = body?.invoke() ?: ""
-                out.append("> ").append(inner.trim())
+            "quote" to directive {
+                apply { body, _, out ->
+                    val inner = body?.invoke() ?: ""
+                    out.append("> ").append(inner.trim())
+                }
             }
         )
 

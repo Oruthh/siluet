@@ -75,7 +75,7 @@ abstract class ParamDeclarations internal constructor() {
         description: String?,
     ): Param<T> {
         check(!frozen) {
-            "Parameters must be declared before the filter is registered"
+            DECLARED_AFTER_REGISTRATION
         }
         val param = Param<T>(name)
         declared += Declared(param, positional, type, required, default, description)
@@ -88,7 +88,9 @@ abstract class ParamDeclarations internal constructor() {
         type: KType,
         description: String?,
     ): Param<Map<String, T>> {
-        check(!frozen) { "Parameters must be declared before the filter is registered" }
+        check(!frozen) {
+            DECLARED_AFTER_REGISTRATION
+        }
         if(rest != null) {
             restDeclaredTwice = true
         }
@@ -207,5 +209,9 @@ abstract class ParamDeclarations internal constructor() {
             type = typeOf<T>(),
             description = ParamOptions().apply(options).description
         )
+    }
+
+    private companion object {
+        const val DECLARED_AFTER_REGISTRATION = "Parameters must be declared before registration"
     }
 }

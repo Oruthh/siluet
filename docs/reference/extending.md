@@ -252,20 +252,26 @@ A few rules apply to every filter:
 
 ## Custom Directives
 
-A directive receives its positional arguments, named arguments, an optional body and the render context, and writes its output to `out`:
+A directive declares its parameters and whether it takes a block, and Siluet checks every call in the templates against the declaration, converts the arguments and hands the directive typed values, the same way as for [filters](#custom-filters). Register a directive with `directive(name) { }`:
 
 ```kotlin
-val siluet = Siluet {
-    directive("alert") { args, namedArgs, body, _, out ->
-        val level = args.firstOrNull()?.toString() ?: "info"
-        val dismissible = namedArgs["dismissible"] == true
+enum class AlertType { INFO, WARNING, ERROR }
 
-        out.append("""<div class="alert alert-${HTMLEscape.escape(level)}">""")
-        out.append(body?.invoke() ?: "")
-        if (dismissible) {
-            out.append("""<button class="alert-close" aria-label="Close">×</button>""")
+val siluet = Siluet {
+    directive("alert") {
+        description = "A highlighted message box."
+        body = DirectiveBodyUsage.REQUIRED
+        val type = positional("type", default = AlertType.INFO)
+        val dismissible = named("dismissible", default = false)
+
+        apply { body, _, out ->
+            out.append("""<div class="alert alert-${args[type].name.lowercase()}">""")
+            out.append(body!!())
+            if (args[dismissible]) {
+                out.append("""<button class="alert-close" aria-label="Close">×</button>""")
+            }
+            out.append("</div>")
         }
-        out.append("</div>")
     }
 }
 ```
@@ -276,27 +282,93 @@ val siluet = Siluet {
 }
 ```
 
-How a directive is called in a template:
+`apply` receives the block, the current `RenderContext` (locale, time zone, [render attributes](#render-attributes) and [value adapters](#value-adapters)) and `out`, where the directive writes its output. The arguments of the call are read with `args[key]`.
 
-| Template | `args` | `namedArgs` | `body` |
-| :--- | :--- | :--- | :--- |
-| `@alert()` | `[]` | `{}` | `null` |
-| `@alert() { ... }` | `[]` | `{}` | renders the block |
-| `@alert("warning")` | `["warning"]` | `{}` | `null` |
-| `@alert("warning", dismissible = true)` | `["warning"]` | `{dismissible=true}` | `null` |
-| `@alert("warning") { ... }` | `["warning"]` | `{}` | renders the block |
+### Parameters
 
-A directive is always called with parentheses, even without arguments. Positional arguments must come before named ones. All arguments are evaluated before the directive runs. Number literals arrive as `Int` (`Long` when too large for `Int`) or `Double` when written with a decimal point, so `@stars(5)` passes `5` as an `Int`.
+Directives declare parameters with the same `positional`, `named` and `namedRest` as filters, with the same defaults, descriptions and enum template values, and their arguments are converted by the same rules: see [Parameters](#parameters), [Argument types](#argument-types) and [Any named arguments](#any-named-arguments). `namedRest` suits directives that pass attributes through:
 
-`body` is a function: call it to render the block, skip it to leave the block out, or call it several times to repeat it. It returns the rendered HTML of the block, with the block's own expressions already escaped.
+```kotlin
+directive("tag") {
+    val name = positional<String>("name")
+    val attributes = namedRest<Any?>("attributes")
+    apply { body, _, out ->
+        out.append("<${args[name]}")
+        args[attributes].forEach { (key, value) -> out.append(" $key=\"${HTMLEscape.escape(value)}\"") }
+        out.append(">${body?.invoke().orEmpty()}</${args[name]}>")
+    }
+}
+```
+
+A directive is always called with parentheses, even without arguments, and positional arguments come before named ones. A named argument given twice, such as `@alert(type = "info", type = "error")`, fails when the view is parsed. A wrong argument fails the render with `Directive '<name>' failed:` and the reason, e.g. `Directive 'alert' failed: type must be "info", "warning" or "error", got 'danger'`; the block is not rendered then.
+
+### The block
+
+`body` declares whether the directive takes a block:
+
+| `body` | `@alert() { ... }` | `@alert()` |
+| :--- | :--- | :--- |
+| `DirectiveBodyUsage.OPTIONAL` (default) | block passed | `null` passed |
+| `DirectiveBodyUsage.REQUIRED` | block passed | fails: `requires a block` |
+| `DirectiveBodyUsage.NONE` | fails: `takes no block` | `null` passed |
+
+The block is a function: call it to render the block, skip it to leave the block out, or call it several times to repeat it. It returns the rendered HTML of the block, with the block's own expressions already escaped. An empty block, `@alert() {}`, counts as a block.
 
 ::: warning Directive output is not escaped
-Everything a directive writes to `out` goes to the page as it is. Escape any value that comes from arguments or from the model with `HTMLEscape.escape(...)` from `dev.siluet.html` before writing it, as the example above does with `level`. Only the result of `body()` is safe to write directly. `HTMLEscape.escape` returns an empty string for `null` and writes `SafeHTML` as it is.
+Everything a directive writes to `out` goes to the page as it is. Escape any value that comes from arguments or from the model with `HTMLEscape.escape(...)` from `dev.siluet.html` before writing it, as the `tag` example above does with the attribute values. Only the result of the block is safe to write directly. `HTMLEscape.escape` returns an empty string for `null` and writes `SafeHTML` as it is.
 :::
 
-Directives follow the same [syntax rules](/reference/syntax#where-template-syntax-is-active) as the built-in ones: they work in HTML content, inside tags and in comments, but not inside attribute values, `<style>` or `<script>`. The names of built-in directives (`if`, `else`, `for`, `component`, `sections`, `paginate`, `schema`) are reserved, and as with filters, registering a reserved name or the same name twice throws an `IllegalArgumentException`. A filter and a directive may share a name. As with filters, directives must be thread-safe.
+### Class form
 
-If a directive throws, the render fails with a `SiluetViewException` that points at the directive in the template, with the message `Directive '<name>' failed: <your message>` (or the exception type when there is no message). As with filters, write the message without the directive name. Errors raised while rendering the block you get from `body`, such as a failing filter or another directive inside it, are reported as they are, with their own message and location, not as an error of your directive.
+For larger directives and in plugins, extend `SiluetDirective`, pass the block usage to its constructor and declare the parameters as properties:
+
+```kotlin
+class AlertDirective : SiluetDirective(body = DirectiveBodyUsage.REQUIRED) {
+    override val description = "A highlighted message box."
+
+    private val type = positional("type", default = AlertType.INFO)
+    private val title = named<String?>("title", default = null)
+
+    override fun apply(args: Args, body: (() -> String)?, renderContext: RenderContext, out: Appendable) {
+        out.append("""<div class="alert alert-${args[type].name.lowercase()}">""")
+        args[title]?.let { out.append("<strong>${HTMLEscape.escape(it)}</strong>") }
+        out.append(body!!())
+        out.append("</div>")
+    }
+}
+
+val siluet = Siluet {
+    directive("alert", AlertDirective())
+}
+```
+
+Both forms produce the same declaration.
+
+### Checked when the view is loaded
+
+As with filters, Siluet checks every directive call when it loads a view, in every branch, including `@if` blocks, loops and components that the current render skips:
+
+```text
+Directive 'alert': unknown argument 'tpye', did you mean 'type'? at /theme/sections/hero.html:4:2
+Directive 'tag': missing argument 'name' at /theme/sections/hero.html:9:6
+Directive 'alert': too many arguments: expected at most 1, got 2 at /theme/sections/hero.html:4:2
+Directive 'alert': requires a block at /theme/sections/hero.html:4:2
+Directive 'divider': takes no block at /theme/sections/hero.html:11:2
+Directive 'alret' is not registered at /theme/layouts/main.html:8:2
+```
+
+Argument values are checked when the directive runs, because they come from the data.
+
+### Reading signatures
+
+`siluet.directives` lists the custom directives of the application and of plugins with their signatures: positional and named parameters, the rest of named arguments, the block usage (`body`) and the owner, the plugin's class name or `null` for the application. Built-in directives such as `@if` and `@for` are language constructs with their own syntax and are not listed. `SiluetConfig.directives` gives the same signatures while the configuration is being built.
+
+### Rules
+
+- **Exceptions become template errors.** If a directive throws, the render fails with a `SiluetViewException` that points at the directive in the template, with the message `Directive '<name>' failed: <your message>` (or the exception type when there is no message). As with filters, write the message without the directive name. Errors raised while rendering the block, such as a failing filter or another directive inside it, are reported as they are, with their own message and location, not as an error of your directive.
+- **Names are unique.** The names of built-in directives (`if`, `else`, `for`, `component`, `sections`, `paginate`, `schema`) are reserved, and as with filters, registering a reserved name or the same name twice throws an `IllegalArgumentException`. A filter and a directive may share a name.
+- **Syntax rules.** Directives follow the same [syntax rules](/reference/syntax#where-template-syntax-is-active) as the built-in ones: they work in HTML content, inside tags and in comments, but not inside attribute values, `<style>` or `<script>`.
+- **Directives must be thread-safe.** One `Siluet` instance renders many pages in parallel and shares its directives; keep per-call state in local variables.
 
 ---
 

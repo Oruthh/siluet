@@ -59,6 +59,22 @@ class SiluetCustomDirectiveArgumentsTest {
     }
 
     @Test
+    fun `duplicate named argument is rejected at the second name`() {
+        val e = assertFailsWith<ParseException> { parseDirective("""@alert(type = "info", type = "error")""") }
+
+        assertEquals("Parse error: Duplicate named argument 'type' in directive 'alert'.", e.message)
+        assertEquals(1 to 23, e.sourceLocation.line to e.sourceLocation.column)
+    }
+
+    @Test
+    fun `duplicate named argument with a block body is rejected`() {
+        val e = assertFailsWith<ParseException> { parseDirective("@card(title = a,\n  title = b) { body }") }
+
+        assertEquals("Parse error: Duplicate named argument 'title' in directive 'card'.", e.message)
+        assertEquals(2 to 3, e.sourceLocation.line to e.sourceLocation.column)
+    }
+
+    @Test
     fun `comparison is a positional argument, not a named one`() {
         val directive = parseDirective("""@alert(dismissible == true)""")
 

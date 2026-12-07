@@ -1,6 +1,5 @@
 package dev.siluet
 
-import dev.siluet.directive.Directive
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.render.attribute.RenderAttributeKey
 import dev.siluet.support.InMemorySiluetAssetLoader
@@ -75,9 +74,11 @@ class SiluetRenderAttributesTest {
         val theme = theme(
             "@greet()",
             configure = {
-                directive("greet", Directive { _, _, _, ctx, out ->
-                    out.append(ctx.attributes[TestAttributes.Greeting] ?: "-")
-                })
+                directive("greet") {
+                    apply { _, ctx, out ->
+                        out.append(ctx.attributes[TestAttributes.Greeting] ?: "-")
+                    }
+                }
             },
         )
 
