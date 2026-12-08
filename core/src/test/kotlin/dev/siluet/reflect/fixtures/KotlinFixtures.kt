@@ -1,9 +1,13 @@
 package dev.siluet.reflect.fixtures
 
+import dev.siluet.security.annotation.SiluetIgnore
+import dev.siluet.security.annotation.SiluetModel
+
 // Fixtures live in their own package on purpose: the accessor (dev.siluet.reflect) must not get
 // package-private access to them, otherwise visibility problems would be hidden in tests.
 
 /** Model from issue #7. */
+@SiluetModel
 data class Product(val price: Int, val discount: Int) {
     val isOnSale: Boolean get() = discount > 0
     val finalPrice: Int get() = price - discount
@@ -19,6 +23,7 @@ data class Product(val price: Int, val discount: Int) {
 
 class FatalTestError : Error("fatal test error")
 
+@SiluetModel
 interface Labeled {
     val code: String
     val label: String get() = "default label"
@@ -42,6 +47,7 @@ fun anonymousLabeled(): Labeled = object : Labeled {
     override val code: String = "anonymous"
 }
 
+@SiluetModel
 private class Unreachable {
     val value: String get() = "must not be readable"
 }
@@ -51,11 +57,17 @@ fun unreachable(): Any = Unreachable()
 
 enum class Status { ACTIVE, ARCHIVED }
 
+@SiluetModel
 class Profile(val nickname: String?)
 
+@SiluetModel
 class Account(val login: String, private val secret: String) {
     val isAdmin: Boolean get() = true
+    @get:SiluetIgnore
     val passwordHash: String get() = "secret-hash"
+
+    @get:SiluetIgnore
+    val isSuperuser: Boolean get() = true
 
     var deleteCalls: Int = 0
         private set
@@ -72,6 +84,7 @@ class Account(val login: String, private val secret: String) {
     }
 }
 
+@SiluetModel
 class ThreadHolder {
     val thread: Thread get() = Thread.currentThread()
     val classLoaderHolder: ClassLoader get() = ThreadHolder::class.java.classLoader

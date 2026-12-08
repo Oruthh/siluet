@@ -10,16 +10,20 @@ import dev.siluet.filter.SiluetFilter
 import dev.siluet.support.rawFilter
 import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
-import dev.siluet.support.declared
+import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.testTheme
 import java.util.Locale
 
 class SiluetRendererTest {
 
     // Sample DTOs for testing
+    @SiluetModel
     data class Address(val city: String, val zipCode: String?)
+    @SiluetModel
     data class Customer(val name: String, val email: String, val address: Address?)
+    @SiluetModel
     data class OrderItem(val title: String, val price: Double)
+    @SiluetModel
     data class OrderDto(
         val orderId: String,
         val customer: Customer,

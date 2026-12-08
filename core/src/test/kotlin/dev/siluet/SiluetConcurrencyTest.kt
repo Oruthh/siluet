@@ -1,6 +1,7 @@
 package dev.siluet
 
 import dev.siluet.loader.ResourceSiluetAssetLoader
+import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.theme.SiluetTheme
 import org.junit.jupiter.api.Test
 import java.time.ZoneOffset
@@ -16,12 +17,14 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
+@SiluetModel
 data class ConcurrencyTestProduct(
     val name: String,
     val price: Int,
     val inStock: Boolean,
 )
 
+@SiluetModel
 data class ConcurrencyTestStore(
     val storeName: String,
     val products: List<ConcurrencyTestProduct>,

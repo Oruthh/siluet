@@ -2,6 +2,7 @@ package dev.siluet.render
 
 import dev.siluet.exception.SiluetLocaleException
 import dev.siluet.exception.SiluetLocaleNotFoundException
+import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.internal.PropertyAccessException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.parser.BinaryOpNode
@@ -109,6 +110,14 @@ internal class ExpressionEvaluator(
     private inline fun <T> withPropertyErrorLocation(node: ExpressionNode, block: () -> T): T {
         return try {
             block()
+        } catch (e: SiluetSecurityException) {
+            if(e.sourceLocation != null){
+                throw e
+            }
+            throw SiluetSecurityException(
+                e.rawMessage,
+                sourceLocation = node.sourceLocation
+            )
         } catch (e: PropertyAccessException) {
             throw RenderException(
                 e.message!!,

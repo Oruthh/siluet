@@ -32,9 +32,9 @@ features:
     linkText: Template syntax
   - icon: 🛡️
     title: Safe by default
-    details: Every printed value is escaped, templates can only read getters, and a security policy blocks dangerous classes.
-    link: /reference/data-model
-    linkText: Data model & security
+    details: Every printed value is escaped, and templates can only read getters of classes you mark with @SiluetModel.
+    link: /reference/security
+    linkText: Security
   - icon: 🌍
     title: Built-in localization
     details: JSON dictionaries per locale with parameters, plurals and a fallback chain, printed with the t filter.
@@ -104,7 +104,7 @@ val theme = siluet.theme {
     assetLoader = ResourceSiluetAssetLoader("theme")
 }
 
-// model: your view model, e.g. a data class with featuredProducts
+// model: your view model, e.g. a @SiluetModel data class with featuredProducts
 val html = theme.render("home", model) {
     locale = Locale.ENGLISH
 }

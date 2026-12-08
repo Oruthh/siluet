@@ -1,5 +1,6 @@
 package dev.siluet.render
 
+import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.directive
 import dev.siluet.support.renderInline
 import org.junit.jupiter.api.Test
@@ -10,6 +11,7 @@ import kotlin.test.assertEquals
  */
 class SiluetCustomDirectiveTest {
 
+    @SiluetModel
     data class Page(val minutesLeft: Int)
 
     private val alert = directive("alert") {

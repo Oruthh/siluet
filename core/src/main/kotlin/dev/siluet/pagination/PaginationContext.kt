@@ -1,5 +1,7 @@
 package dev.siluet.pagination
 
+import dev.siluet.security.annotation.SiluetModel
+
 /**
  * Encapsulates a paginated collection of [items] alongside navigation metadata.
  *
@@ -34,6 +36,7 @@ package dev.siluet.pagination
  * @property previousPage The 1-based index of the preceding page, or `null` if [currentPage] is the first page.
  * @property nextPage The 1-based index of the subsequent page, or `null` if [currentPage] is the last page.
  */
+@SiluetModel
 data class PaginationContext<T>(
     val items: List<T>,
     val currentPage: Int,

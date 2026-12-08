@@ -47,7 +47,7 @@ class DefaultSiluet(
         )
 
         val propertyAccessor = CachedReflectionPropertyAccessor(
-            securityPolicy = config.securityPolicy,
+            securityPolicy = config.securityConfig.build(),
         )
 
         renderer = SiluetRenderer(

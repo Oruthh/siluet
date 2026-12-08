@@ -5,7 +5,6 @@ import dev.siluet.adapter.ValueAdapter
 import dev.siluet.cache.CacheConfig
 import dev.siluet.directive.BuiltInDirective
 import dev.siluet.directive.DeclaredDirective
-import dev.siluet.reflect.SecurityPolicy
 import dev.siluet.directive.DirectiveBuilder
 import dev.siluet.directive.DirectiveSignature
 import dev.siluet.directive.SiluetDirective
@@ -16,6 +15,7 @@ import dev.siluet.filter.DeclaredFilter
 import dev.siluet.filter.SiluetFilter
 import dev.siluet.plugin.SiluetPlugin
 import dev.siluet.render.RenderContext
+import dev.siluet.security.SecurityConfig
 import java.util.Locale
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
@@ -83,18 +83,29 @@ class SiluetConfig {
         cacheConfig = CacheConfig().apply(block)
     }
 
+    internal val securityConfig = SecurityConfig()
+
     /**
-     * Security policy regulating reflection, member access, and forbidden types
-     * during expression evaluation on context data models.
+     * Configures which objects templates may read.
      *
-     * Templates can read every public getter of the objects in the model (including computed
-     * and interface properties); the policy is checked before each getter is invoked.
-     * Prefer passing dedicated view models to templates and use [dev.siluet.reflect.DefaultSecurityPolicy]
-     * with `blockedMembers` / `blockedPackages` to deny additional members.
+     * Templates read only classes annotated with [dev.siluet.security.annotation.SiluetModel] and a set of
+     * always-readable types (see [SecurityConfig]). Allow other types with [SecurityConfig.allow]. Can be called
+     * several times; plugins can allow their types in [SiluetPlugin.install].
      *
-     * Defaults to [SecurityPolicy.Default].
+     * ### Example:
+     * ```kotlin
+     * val siluet = Siluet {
+     *     security {
+     *         allow(LibraryPrice::class)
+     *     }
+     * }
+     * ```
+     *
+     * @param block Configuration applied to the security settings of this engine.
      */
-    var securityPolicy: SecurityPolicy = SecurityPolicy.Default
+    fun security(block: SecurityConfig.() -> Unit) {
+        securityConfig.apply(block)
+    }
 
     /**
      * Maximum allowed iterations for loop directives (e.g., `@for`) to prevent infinite

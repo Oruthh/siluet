@@ -108,10 +108,8 @@ class SiluetComputedPropertiesTest {
     // --- Security through templates -------------------------------------------------------------
 
     @Test
-    fun `class cannot be read from a template`() {
-        assertFailsWith<SiluetSecurityException> {
-            render("{{ product.class }}", mapOf("product" to Product(100, 0)))
-        }
+    fun `class is not exposed to a template`() {
+        assertEquals("[]", render("[{{ product.class }}]", mapOf("product" to Product(100, 0))))
     }
 
     @Test

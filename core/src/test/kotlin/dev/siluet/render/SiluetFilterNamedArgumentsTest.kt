@@ -4,6 +4,7 @@ import dev.siluet.exception.internal.RenderException
 import dev.siluet.filter.SiluetFilter
 import dev.siluet.filter.string.TruncateFilter
 import dev.siluet.filter.string.UpperCaseFilter
+import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.rawFilter
 import dev.siluet.support.renderInline
 import org.junit.jupiter.api.Test
@@ -11,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /** Counts and records reads of its properties, to check how often and in which order arguments are evaluated. */
+@SiluetModel
 class ArgumentReadRecorder {
     val reads = mutableListOf<String>()
 

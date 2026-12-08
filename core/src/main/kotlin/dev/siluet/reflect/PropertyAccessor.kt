@@ -9,7 +9,7 @@ package dev.siluet.reflect
  * reflection-free code generation—from the core template runtime.
  *
  * @see CachedReflectionPropertyAccessor
- * @see SecurityPolicy
+ * @see dev.siluet.security.SecurityConfig
  */
 interface PropertyAccessor {
 

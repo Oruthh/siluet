@@ -35,7 +35,7 @@ Instead of monolithic page templates, Siluet separates **what is on a page** fro
 - **Pages composed in JSON.** Templates and section groups describe which sections a page contains, in which order and with which properties and blocks.
 - **Views in plain HTML.** Inline `<style>` and `<script>`, JSON-LD, `mailto:` links and JSON in `data-*` attributes work as written. Template syntax is only active where it belongs.
 - **Compiled to an AST.** Views are parsed once into a syntax tree, cached and reused across requests. Syntax errors point to the file, line and column.
-- **Safe by default.** Every printed value is HTML-escaped, templates can only read getters, and a security policy blocks reflection, I/O and other dangerous classes.
+- **Safe by default.** Every printed value is HTML-escaped, templates can only read getters, and only of classes you mark with `@SiluetModel`.
 - **Built-in localization.** JSON dictionaries per locale with parameters, plural and select messages, a fallback chain from regional to general locales, and the `t` filter in views.
 - **Extensible.** Custom filters, directives, value adapters and plugins, and asset loaders that read themes from the classpath, a database or any other store. Official plugins, such as [Money](https://siluet.dev/plugins/money.html), ship as separate artifacts.
 - **Many themes, one engine.** Each theme (e.g., one per tenant) has its own files, translations and bounded cache, while filters, directives and settings are shared.
@@ -85,7 +85,7 @@ val theme = siluet.theme {
     assetLoader = ResourceSiluetAssetLoader("theme")
 }
 
-// model: your view model, e.g. a data class with featuredProducts
+// model: your view model, e.g. a @SiluetModel data class with featuredProducts
 val html = theme.render("home", model) {
     locale = Locale.ENGLISH
 }

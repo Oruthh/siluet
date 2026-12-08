@@ -1,6 +1,6 @@
-# Data Model & Security
+# Data Model
 
-The model you pass to `theme.render(...)` is what layouts and sections see. Components see only the arguments passed to them (see [`@component`](/reference/directives#component)). This page explains how expressions such as <span v-pre>`{{ product.finalPrice }}`</span> are resolved against it, and how to keep templates from reaching data they should not.
+The model you pass to `theme.render(...)` is what layouts and sections see. Components see only the arguments passed to them (see [`@component`](/reference/directives#component)). This page explains how expressions such as <span v-pre>`{{ product.finalPrice }}`</span> are resolved against it. Which objects templates may read at all is described in [Security](/reference/security).
 
 ---
 
@@ -9,6 +9,7 @@ The model you pass to `theme.render(...)` is what layouts and sections see. Comp
 Build a small class (DTO / view model) for each page and put in it **only** what the templates need:
 
 ```kotlin
+@SiluetModel
 data class ProductView(
     val name: String,
     val price: BigDecimal,
@@ -22,7 +23,7 @@ val model = mapOf("product" to ProductView(entity.name, entity.price, entity.dis
 theme.render("product", model)
 ```
 
-Templates can read **every public getter** of the objects in the model. Passing a view model instead of your domain objects means:
+Templates can read the public getters of classes annotated with `@SiluetModel` (see [Security](/reference/security)). Passing a view model instead of your domain objects means:
 
 - templates see only fields you chose to expose, not password hashes, internal flags or API keys added to an entity later,
 - framework objects never reach the template. JPA/Hibernate entities, for example, are often runtime proxies whose public getters expose ORM internals,
@@ -84,59 +85,8 @@ Failed to read property 'finalPrice' of 'com.example.ProductView': ArithmeticExc
 
 ---
 
-## Security Policy
+## Security
 
-Every property access is checked by a `SecurityPolicy` before the getter is invoked. Both the name used in the template and the name of the JVM method are checked.
+Templates read only classes annotated with `@SiluetModel`, types allowed with `security { allow(...) }` and a short list of always-readable value types. Hide single properties with `@SiluetIgnore`. A forbidden read fails the render with `SiluetSecurityException`.
 
-The default policy (`DefaultSecurityPolicy`) blocks:
-
-| Rule | Blocked |
-| :--- | :--- |
-| Members | `class`, `classLoader`, `declaringClass`, `protectionDomain` (and their `get...` methods), `wait`, `notify`, `notifyAll` |
-| Classes (and subclasses) | `Class`, `ClassLoader`, `Runtime`, `Process`, `ProcessBuilder`, `System`, `Thread`, `ThreadGroup`, `Module`, `ModuleLayer` |
-| Packages | `java.lang.reflect`, `java.lang.invoke`, `java.lang.management`, `java.io`, `java.nio`, `java.net`, `java.security`, `kotlin.reflect`, `jdk.internal`, `sun.`, `com.sun.` |
-
-A violation fails the render with `SiluetSecurityException` (see [Error Handling](/reference/errors)).
-
-### Blocking Your Own Members and Packages
-
-```kotlin
-val siluet = Siluet {
-    securityPolicy = DefaultSecurityPolicy(
-        blockedMembers = setOf("passwordHash", "apiKey"),
-        blockedPackages = setOf("com.example.internal"),
-    )
-}
-```
-
-Custom rules are added on top of the defaults. Use the **template name** of a property (`passwordHash`, Kotlin `isAdmin`) or its getter name (`getPasswordHash`). Because every property has a single template name, a blocked property cannot be reached under another spelling.
-
-::: warning
-The security policy applies to objects, not to `Map` entries. Keys of a `Map` in the model are always readable, so do not put data that templates must not see into maps passed to the model.
-:::
-
-### Custom Policy
-
-For an allow-list approach, implement `SecurityPolicy` yourself:
-
-```kotlin
-class AllowListPolicy(private val allowedPackages: Set<String>) : SecurityPolicy {
-    private val defaults = SecurityPolicy.Default
-
-    override fun checkAccess(targetClass: Class<*>, memberName: String) {
-        defaults.checkAccess(targetClass, memberName)
-
-        val allowed = targetClass.isPrimitive ||
-            targetClass.packageName.startsWith("java.lang") ||
-            targetClass.packageName.startsWith("java.time") ||
-            targetClass.packageName.startsWith("java.math") ||
-            allowedPackages.any { targetClass.packageName.startsWith(it) }
-
-        if (!allowed) {
-            throw SiluetSecurityException("Class '${targetClass.name}' is not allowed in templates.")
-        }
-    }
-}
-```
-
-Security policies are not a replacement for view models. They limit damage, but the most reliable way to control what templates can see is to pass only what they need.
+See [Security](/reference/security) for the full rules and the always-readable types.

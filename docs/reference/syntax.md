@@ -95,7 +95,7 @@ The same expression language is used in <span v-pre>`{{ }}`</span> and in direct
 
 Whole numbers are `Int` (or `Long` when they do not fit in `Int`) and numbers with a decimal point are `Double`, the same as in Kotlin, so <span v-pre>`{{ 3 }}`</span> prints `3` and <span v-pre>`{{ 3.0 }}`</span> prints `3.0`. Numbers are compared by value, so `1 == 1.0` is `true`. `&&` and `||` stop as soon as the result is known.
 
-How properties are read from your Kotlin objects, and which members templates may never access, is described in [Data Model & Security](/reference/data-model).
+How properties are read from your Kotlin objects is described in [Data Model](/reference/data-model), and which objects templates may read at all in [Security](/reference/security).
 
 ### Truthiness
 

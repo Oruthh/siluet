@@ -155,8 +155,8 @@ class SiluetDirectiveErrorTest {
     fun `security error inside the block is not reported as a directive error`() {
         val exception = assertFailsWith<SiluetSecurityException> {
             renderInline(
-                "@card() { {{ number.class }} }",
-                mapOf("number" to 42),
+                "@card() { {{ thread.name }} }",
+                mapOf("thread" to Thread.currentThread()),
                 directives = mapOf("card" to renderBody)
             )
         }

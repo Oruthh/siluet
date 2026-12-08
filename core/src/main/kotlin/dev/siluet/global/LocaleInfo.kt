@@ -1,7 +1,9 @@
 package dev.siluet.global
 
+import dev.siluet.security.annotation.SiluetModel
 import java.util.Locale
 
+@SiluetModel
 internal class LocaleInfo(
     val tag: String,
     val language: String,

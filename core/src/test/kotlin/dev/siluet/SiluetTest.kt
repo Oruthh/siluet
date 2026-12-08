@@ -5,6 +5,7 @@ import dev.siluet.html.asSafeHTML
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import dev.siluet.pagination.PaginationContext
 import dev.siluet.pagination.PaginationSource
+import dev.siluet.security.annotation.SiluetModel
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import java.util.Locale
@@ -155,9 +156,11 @@ class SiluetTest {
         }
 
         val list = listOf("Test 1", "Test 2", "Test 3")
-        val model = object {
+        @SiluetModel
+        class Model {
             val list = list
         }
+        val model = Model()
 
         val rendered = theme.render("main", model)
         assertEquals("<!DOCTYPE html>\n" +
@@ -184,12 +187,14 @@ class SiluetTest {
             assetLoader = ResourceSiluetAssetLoader("test9")
         }
 
-        val model = object {
+        @SiluetModel
+        class Model {
             val arg1 = true
             val arg2 = false
             val arg3 = 5
             val arg4 = "arg4"
         }
+        val model = Model()
 
         val rendered = theme.render("main", model)
         assertEquals("<!DOCTYPE html>\n" +
@@ -230,11 +235,13 @@ class SiluetTest {
             assetLoader = ResourceSiluetAssetLoader("test10")
         }
 
-        val model = object {
+        @SiluetModel
+        class Model {
             val list by lazy {
                 listOf("Lazy1", "Lazy2", "Lazy3")
             }
         }
+        val model = Model()
 
         val rendered = theme.render("main", model)
         assertEquals("<!DOCTYPE html>\n" +
@@ -261,10 +268,12 @@ class SiluetTest {
             assetLoader = ResourceSiluetAssetLoader("test11")
         }
 
-        val model = object {
+        @SiluetModel
+        class Model {
             val list = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
             val pageNumber = 1
         }
+        val model = Model()
 
         val rendered = theme.render("main", model)
         assertEquals("<!DOCTYPE html>\n" +
@@ -300,10 +309,12 @@ class SiluetTest {
                 "</body>\n" +
                 "</html>", rendered)
 
-        val model2 = object {
+        @SiluetModel
+        class Model2 {
             val list = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
             val pageNumber = 2
         }
+        val model2 = Model2()
         val rendered2 = theme.render("main", model2)
         assertEquals("<!DOCTYPE html>\n" +
                 "<html lang=\"en\">\n" +
@@ -350,10 +361,12 @@ class SiluetTest {
             }
         }
 
-        val model = object {
+        @SiluetModel
+        class Model {
             val list = paginationSource
             val pageNumber = 1
         }
+        val model = Model()
         val rendered = theme.render("main", model)
         assertEquals("<!DOCTYPE html>\n" +
                 "<html lang=\"en\">\n" +
@@ -388,10 +401,12 @@ class SiluetTest {
                 "</body>\n" +
                 "</html>", rendered)
 
-        val model2 = object {
+        @SiluetModel
+        class Model2 {
             val list = paginationSource
             val pageNumber = 2
         }
+        val model2 = Model2()
         val rendered2 = theme.render("main", model2)
         assertEquals("<!DOCTYPE html>\n" +
                 "<html lang=\"en\">\n" +
@@ -456,9 +471,11 @@ class SiluetTest {
 
         val now = LocalDateTime.of(2026, 11, 3, 18,48, 10)
 
-        val model = object {
+        @SiluetModel
+        class Model {
             val testDate = now
         }
+        val model = Model()
 
         val rendered = theme.render("main", model)
         assertEquals("<!DOCTYPE html>\n" +
@@ -482,9 +499,11 @@ class SiluetTest {
 
         val now = emptyMap<String, String>()
 
-        val model = object {
+        @SiluetModel
+        class Model {
             val testDate = now
         }
+        val model = Model()
 
         val exception = assertFailsWith<SiluetException> {
             theme.render("main", model)

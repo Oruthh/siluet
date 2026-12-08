@@ -2,6 +2,7 @@ package dev.siluet
 
 import dev.siluet.adapter.ValueAdapter
 import dev.siluet.exception.SiluetViewException
+import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.InMemorySiluetAssetLoader
 import dev.siluet.theme.SiluetTheme
 import org.junit.jupiter.api.Test
@@ -20,6 +21,7 @@ import kotlin.test.fail
 
 data class AdaptedPrice(val amount: Int, val currency: String)
 
+@SiluetModel
 data class AdaptableOrder(val id: Int, val total: Int)
 
 interface AdaptableAmount {

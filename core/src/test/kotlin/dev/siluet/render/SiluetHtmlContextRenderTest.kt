@@ -1,10 +1,9 @@
 package dev.siluet.render
 
-import dev.siluet.exception.internal.RenderException
+import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.renderInline
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 
 /**
  * End-to-end (lexer → parser → renderer) checks for the HTML-aware lexer (issue #18, closes #1 and #2).
@@ -12,17 +11,26 @@ import kotlin.test.assertFailsWith
  */
 class SiluetHtmlContextRenderTest {
 
+    @SiluetModel
     data class SliderProps(val slider: Boolean)
+    @SiluetModel
     data class SliderSection(val properties: SliderProps)
+    @SiluetModel
     data class SliderPage(val section: SliderSection)
 
+    @SiluetModel
     data class Theme(val color: String)
+    @SiluetModel
     data class ThemePage(val theme: Theme)
 
+    @SiluetModel
     data class Product(val name: String, val price: String)
+    @SiluetModel
     data class ProductPage(val product: Product)
 
+    @SiluetModel
     data class Option(val id: Int, val name: String, val selected: Boolean)
+    @SiluetModel
     data class SelectPage(val options: List<Option>)
 
     // --- #2 ------------------------------------------------------------------------------------

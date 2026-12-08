@@ -3,12 +3,14 @@ package dev.siluet
 import dev.siluet.exception.SiluetException
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.loader.ResourceSiluetAssetLoader
+import dev.siluet.security.annotation.SiluetModel
 import org.junit.jupiter.api.Test
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
+@SiluetModel
 data class CategoryNode(
     val name: String,
     val children: List<CategoryNode> = emptyList(),

@@ -16,14 +16,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.fail
 
 /**
- * Security guarantees of [CachedReflectionPropertyAccessor] after switching from field-based
- * to getter-based resolution (issue #7).
+ * Security guarantees of [CachedReflectionPropertyAccessor] with the default security policy.
  *
- * Getter-based resolution exposes more members than the old field-based one, so these tests pin down
- * what must still never be reachable from a template:
- * - reflection / classloader members and dangerous receivers ([DefaultSecurityPolicy]),
+ * Templates may read only getters declared by classes annotated with `@SiluetModel` (or registered with
+ * `allow(...)`, or always allowed). These tests pin down what must still never be reachable from a template,
+ * even on an annotated model:
+ * - reflection / classloader members and dangerous receivers returned by getters,
  * - methods that are not getters (side effects), static methods, `Object` methods,
- * - any second spelling of a property that would bypass `blockedMembers`.
+ * - any second spelling of a property hidden with `@SiluetIgnore`.
  */
 class CachedReflectionPropertyAccessorSecurityTest {
 
@@ -39,37 +39,34 @@ class CachedReflectionPropertyAccessorSecurityTest {
         assertEquals(PropertyLookup.Missing, accessor.getProperty(target, property))
     }
 
-    private fun accessorBlocking(vararg members: String) =
-        CachedReflectionPropertyAccessor(DefaultSecurityPolicy(blockedMembers = members.toSet()))
-
-    // --- Forbidden members ----------------------------------------------------------------------
+    // --- Reflection members ---------------------------------------------------------------------
 
     @Test
-    fun `class and getClass are forbidden`() {
-        assertFailsWith<SiluetSecurityException> { read(Product(100, 0), "class") }
-        assertFailsWith<SiluetSecurityException> { read(Product(100, 0), "getClass") }
+    fun `class and getClass are not exposed`() {
+        assertMissing(Product(100, 0), "class")
+        assertMissing(Product(100, 0), "getClass")
     }
 
     @Test
-    fun `classLoader is forbidden on any object`() {
-        assertFailsWith<SiluetSecurityException> { read(Product(100, 0), "classLoader") }
-        assertFailsWith<SiluetSecurityException> { read(Product(100, 0), "getClassLoader") }
+    fun `classLoader is not exposed`() {
+        assertMissing(Product(100, 0), "classLoader")
+        assertMissing(Product(100, 0), "getClassLoader")
     }
 
     @Test
     fun `enum declaringClass is forbidden`() {
         assertFailsWith<SiluetSecurityException> { read(Status.ACTIVE, "declaringClass") }
-        assertFailsWith<SiluetSecurityException> { read(Status.ACTIVE, "getDeclaringClass") }
+        assertMissing(Status.ACTIVE, "getDeclaringClass")
     }
 
     @Test
-    fun `thread control methods are forbidden`() {
-        assertFailsWith<SiluetSecurityException> { read(Product(100, 0), "wait") }
-        assertFailsWith<SiluetSecurityException> { read(Product(100, 0), "notify") }
-        assertFailsWith<SiluetSecurityException> { read(Product(100, 0), "notifyAll") }
+    fun `thread control methods are not exposed`() {
+        assertMissing(Product(100, 0), "wait")
+        assertMissing(Product(100, 0), "notify")
+        assertMissing(Product(100, 0), "notifyAll")
     }
 
-    // --- Forbidden receivers reached through getters --------------------------------------------
+    // --- Dangerous receivers reached through getters --------------------------------------------
 
     @Test
     fun `members of a Class object are forbidden`() {
@@ -113,7 +110,6 @@ class CachedReflectionPropertyAccessorSecurityTest {
 
     @Test
     fun `members of JDK internal sun classes are forbidden`() {
-        // Charsets.UTF_8 is an instance of sun.nio.cs.UTF_8
         assertFailsWith<SiluetSecurityException> { read(Charsets.UTF_8, "name") }
     }
 
@@ -189,54 +185,34 @@ class CachedReflectionPropertyAccessorSecurityTest {
         assertMissing(LegacyBean(), "enabled")
     }
 
-    // --- blockedMembers cannot be bypassed ------------------------------------------------------
+    // --- @SiluetIgnore cannot be bypassed ------------------------------------------------------
 
     @Test
-    fun `blocked Kotlin property cannot be read through its getter name`() {
-        val blocking = accessorBlocking("passwordHash")
+    fun `ignored Kotlin property cannot be read under any name`() {
         val account = Account("john", "s3cret")
 
-        assertFailsWith<SiluetSecurityException> { blocking.getProperty(account, "passwordHash") }
-        assertEquals(PropertyLookup.Missing, blocking.getProperty(account, "getPasswordHash"))
+        assertMissing(account, "passwordHash")
+        assertMissing(account, "getPasswordHash")
     }
 
     @Test
-    fun `blocked Java property cannot be read through its getter name`() {
-        val blocking = accessorBlocking("passwordHash")
-
-        assertFailsWith<SiluetSecurityException> { blocking.getProperty(JavaBean(), "passwordHash") }
-        assertEquals(PropertyLookup.Missing, blocking.getProperty(JavaBean(), "getPasswordHash"))
+    fun `ignored Java property cannot be read under any name`() {
+        assertMissing(JavaBean(), "passwordHash")
+        assertMissing(JavaBean(), "getPasswordHash")
     }
 
     @Test
-    fun `blocked Kotlin is property cannot be read without the prefix`() {
-        val blocking = accessorBlocking("isAdmin")
+    fun `ignored Kotlin is property cannot be read under any name`() {
         val account = Account("john", "s3cret")
 
-        assertFailsWith<SiluetSecurityException> { blocking.getProperty(account, "isAdmin") }
-        assertEquals(PropertyLookup.Missing, blocking.getProperty(account, "admin"))
+        assertMissing(account, "isSuperuser")
+        assertMissing(account, "superuser")
+        assertMissing(account, "getIsSuperuser")
     }
 
     @Test
-    fun `blocked Java boolean property cannot be read with the is prefix`() {
-        val blocking = accessorBlocking("active")
-
-        assertFailsWith<SiluetSecurityException> { blocking.getProperty(JavaBean(), "active") }
-        assertEquals(PropertyLookup.Missing, blocking.getProperty(JavaBean(), "isActive"))
-    }
-
-    @Test
-    fun `blocked badly named Java property cannot be read under a second name`() {
-        val blocking = accessorBlocking("isEnabled")
-
-        assertFailsWith<SiluetSecurityException> { blocking.getProperty(LegacyBean(), "isEnabled") }
-        assertEquals(PropertyLookup.Missing, blocking.getProperty(LegacyBean(), "enabled"))
-    }
-
-    @Test
-    fun `blocking a getter method name blocks its property too`() {
-        val blocking = accessorBlocking("getPasswordHash")
-
-        assertFailsWith<SiluetSecurityException> { blocking.getProperty(JavaBean(), "passwordHash") }
+    fun `ignored Java boolean property cannot be read under any name`() {
+        assertMissing(JavaBean(), "internal")
+        assertMissing(JavaBean(), "isInternal")
     }
 }

@@ -69,19 +69,22 @@ dependencies {
 
 ### Step 2: Define the Data Model
 
-Create standard Kotlin data classes representing the view model. In this case, we are building a simple storefront:
+Create Kotlin data classes representing the view model and annotate them with `@SiluetModel`: templates may read only classes marked as template models. In this case, we are building a simple storefront:
 
 ```kotlin
 package dev.siluet.quickstart
 
+import dev.siluet.security.annotation.SiluetModel
 import java.time.LocalDateTime
 
+@SiluetModel
 data class Product(
     val id: String,
     val name: String,
     val price: Double
 )
 
+@SiluetModel
 data class StorefrontModel(
     val storeName: String,
     val activeUser: String?,
@@ -93,7 +96,7 @@ data class StorefrontModel(
 Computed properties work too, e.g. `val isOnSale: Boolean get() = discount > 0` can be used in a template as `@if(product.isOnSale)`.
 
 ::: tip
-Pass a dedicated view model like this one rather than your domain or database entities: templates can read every public getter of the objects in the model. See [Data Model & Security](/reference/data-model).
+Pass a dedicated view model like this one rather than your domain or database entities. A class without `@SiluetModel` fails the render when a template reads it, and `@SiluetIgnore` hides single properties. See [Security](/reference/security).
 :::
 
 ### Step 3: Configure the Engine & Render
@@ -111,7 +114,8 @@ import java.util.Locale
 
 fun main() {
     // 1. Create the engine. Everything shared by all themes is configured here:
-    //    filters, directives, plugins, the security policy and render limits.
+    //    filters, directives, plugins, security settings and render limits.
+    //    Templates read only classes annotated with @SiluetModel (see Product and StorefrontModel).
     //    The default locale is used by every theme that does not set its own: for renders
     //    without a locale and for translations missing from the requested locale's files.
     val siluet = Siluet {
@@ -174,10 +178,10 @@ val siluet = Siluet {
         evictIdleThemesAfter = 1.hours    // release the cache of a theme that has not rendered (default: 30 minutes)
     }
 
-    // Extra members and packages that templates must never read (added on top of the defaults)
-    securityPolicy = DefaultSecurityPolicy(
-        blockedMembers = setOf("passwordHash")
-    )
+    // Types of other libraries that templates may read without @SiluetModel
+    security {
+        allow(MonetaryAmount::class)
+    }
 }
 ```
 
@@ -419,6 +423,7 @@ Encapsulated UI fragments accepting local arguments passed from parent sections.
 - [Directives](/reference/directives) and [Built-in Filters](/reference/filters): everything you can use in views.
 - [Template Configuration](/reference/template-configuration): templates, sections, blocks and section groups in JSON.
 - [Localization](/reference/i18n): translations and locale files.
-- [Data Model & Security](/reference/data-model): what templates can read from your model.
+- [Data Model](/reference/data-model): how templates read your model.
+- [Security](/reference/security): which objects templates may read, `@SiluetModel` and `@SiluetIgnore`.
 - [Extending Siluet](/reference/extending): custom filters, directives, plugins and asset loaders.
 - [Error Handling](/reference/errors): exceptions and error messages.

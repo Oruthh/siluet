@@ -54,6 +54,7 @@ val siluet = Siluet {
 The filter formats a `Money` value: an amount and a currency. Put it into your view models wherever a template shows a price:
 
 ```kotlin
+@SiluetModel
 data class ProductView(val name: String, val price: Money)
 
 val product = ProductView("Mug", Money(BigDecimal("1299.00"), Currency.getInstance("PLN")))
@@ -65,6 +66,8 @@ val total = Money("1299.00", "PLN")
 The amount is a `BigDecimal`, so `1299.005` is really `1299.005`, not the nearest binary fraction. A plain number, a string or any other value fails the render with `Filter 'money' failed: expected a Money value, got Int`: the filter never guesses the currency.
 
 `null` prints nothing, like in the other filters.
+
+`Money` is a [template model](/reference/security), so templates can also read its properties, e.g. <span v-pre>`{{ product.price.amount }}`</span> or <span v-pre>`{{ product.price.currency.currencyCode }}`</span>, with or without the plugin installed.
 
 ### Your Own Price Type
 

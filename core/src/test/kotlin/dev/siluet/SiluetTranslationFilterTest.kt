@@ -1,6 +1,7 @@
 package dev.siluet
 
 import dev.siluet.exception.SiluetViewException
+import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.InMemorySiluetAssetLoader
 import org.junit.jupiter.api.Test
 import java.util.Locale
@@ -31,6 +32,7 @@ class SiluetTranslationFilterTest {
         const val ESCAPED_HINT = "Say &quot;hello&quot; &amp; &lt;wave&gt;"
     }
 
+    @SiluetModel
     data class Page(val hintKey: String)
 
     private fun render(layout: String, model: Any? = null, locale: Locale = Locale.ENGLISH): String {

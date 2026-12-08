@@ -41,7 +41,8 @@ export default defineConfig({
             {
                 text: 'Kotlin Integration',
                 items: [
-                    { text: 'Data Model & Security', link: '/reference/data-model' },
+                    { text: 'Data Model', link: '/reference/data-model' },
+                    { text: 'Security', link: '/reference/security' },
                     { text: 'Extending Siluet', link: '/reference/extending' },
                     { text: 'Error Handling', link: '/reference/errors' },
                     { text: 'API Reference (KDoc)', link: '/api/index.html', target: '_self' }

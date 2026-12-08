@@ -8,7 +8,7 @@ The `:core` module provides compilation, AST parsing, runtime evaluation, securi
 
 - **Orchestrated Templates:** Render composite pages configured via JSON definitions (`templates/<name>.json`), binding layouts, dynamic sections, and section groups.
 
-- **Security & Sandboxing:** Multi-tier reflection guardrails via `SecurityPolicy` preventing access to forbidden classes (`System`, `Runtime`, `ProcessBuilder`), internal packages, and dangerous members.
+- **Template Model Security:** Templates read only classes annotated with `@SiluetModel`, types allowed with `security { allow(...) }` and safe value types; `@SiluetIgnore` hides single properties.
 
 - **Extensible Architecture:** First-class support for custom pipe filters (`Filter`), tag/block directives (`Directive`), value adapters that map application types to the types filters understand (`ValueAdapter`), and modular extensions (`SiluetPlugin`).
 
@@ -93,18 +93,18 @@ Template Source ──▶ Lexer & Parser ──▶ Compiled view (AST) ──▶
 Model Data + RenderContext ──────────────────┴─────────────▶ Rendered Output
 ```
 
-**Security & Reflection Policy**
+**Template Model Security**
 
-By default, template expressions evaluate properties via `CachedReflectionPropertyAccessor` secured by `DefaultSecurityPolicy`. Any attempt to traverse dangerous reflection paths or invoke forbidden methods throws a `SiluetSecurityException`:
+Template expressions read properties via getters, and templates may read only classes marked as template models. Reading any other object throws a `SiluetSecurityException` that points at the expression in the view:
 
 ```kotlin
-val strictSecurity = DefaultSecurityPolicy(
-    blockedMembers = setOf("passwordHash", "internalSecret"),
-    blockedPackages = setOf("com.mycompany.app.internal")
-)
+@SiluetModel
+data class AccountView(val login: String, @SiluetIgnore val email: String)
 
 val engine = Siluet {
-    securityPolicy = strictSecurity
+    security {
+        allow(MonetaryAmount::class) // a library type that cannot be annotated
+    }
 }
 ```
 
@@ -118,7 +118,9 @@ val engine = Siluet {
 | [`dev.siluet.filter`](dev.siluet.filter/index.html) | Expression pipe transformation contract (`Filter`). |
 | [`dev.siluet.directive`](dev.siluet.directive/index.html) | Statement/block directive contract (`Directive`). |
 | [`dev.siluet.render`](dev.siluet.render/index.html) | Render context (`RenderContext`) with locale and time zone. |
-| [`dev.siluet.reflect`](dev.siluet.reflect/index.html) | Property resolution (`PropertyAccessor`) and reflection sandbox policies (`SecurityPolicy`, `DefaultSecurityPolicy`). |
+| [`dev.siluet.reflect`](dev.siluet.reflect/index.html) | Property resolution (`PropertyAccessor`, `PropertyLookup`). |
+| [`dev.siluet.security`](dev.siluet.security/index.html) | Which objects templates may read: `SecurityConfig` for `Siluet { security { allow(...) } }`. |
+| [`dev.siluet.security.annotation`](dev.siluet.security.annotation/index.html) | Template model annotations: `@SiluetModel`, `@SiluetIgnore`. |
 | [`dev.siluet.loader`](dev.siluet.loader/index.html) | Asset discovery contracts (`SiluetAssetLoader`), classpath loader (`ResourceSiluetAssetLoader`) and asset kinds (`SiluetAssetType`). |
 | [`dev.siluet.pagination`](dev.siluet.pagination/index.html) | Paginated data wrappers (`PaginationContext`) and page fetching abstractions (`PaginationSource`). |
 | [`dev.siluet.plugin`](dev.siluet.plugin/index.html) | Modular plugin contract (`SiluetPlugin`) for bundling filters, directives, and configuration. |

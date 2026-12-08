@@ -13,6 +13,7 @@ SiluetException
 ├── SiluetViewException               sourceLocation   HTML views: layouts, sections, components
 ├── SiluetBlueprintException          sourceName       JSON blueprints: templates, section groups
 ├── SiluetLocaleException             sourceName, key  locale files with translations
+├── SiluetSecurityException           sourceLocation   a template reads an object it may not read
 └── SiluetAssetNotFoundException      assetType, name  an asset requested by your application does not exist
     └── SiluetLocaleNotFoundException locale           no locale file for the requested locale
 ```
@@ -22,6 +23,7 @@ SiluetException
 | `SiluetViewException` | Syntax errors in an HTML view, including an unclosed `<style>` / `<script>`, attribute value, tag or comment; filter and expression errors, a missing component or section view, undefined variables, properties, translation keys and translation parameters in [strict mode](/guide/getting-started#strict-mode), a plural translation argument that is not a number, a select translation argument that is not text, an enum or a boolean, an unknown section group name in `@sections("...")`, loop and render depth limits | `sourceLocation`: file, line and column in the HTML view |
 | `SiluetBlueprintException` | An invalid template or section group, e.g. a typo or duplicate in `sectionsOrder` / `blocksOrder`, or a [property key starting with `$`](/reference/template-configuration#reserved-keys) | `sourceName`: the JSON file. JSON errors have no line and column. |
 | `SiluetLocaleException` | An invalid [locale file](/reference/i18n#valid-locale-files): not a JSON object, a `null` or array value, keys that collide after flattening, a key segment starting with `$`, invalid parameter syntax in a translation, or an invalid plural or select object | `sourceName`: the locale file; `key`: the flattened key, or `null` when the whole file is invalid |
+| `SiluetSecurityException` | A template reads a property of a class that is not a [template model](/reference/security), or a property such a class adds to a model, e.g. a getter of an unannotated subclass | `sourceLocation`: file, line and column of the property in the HTML view |
 | `SiluetAssetNotFoundException` | The template passed to `theme.render(...)` does not exist | `assetType` and `name`, e.g. `template` / `homee` |
 | `SiluetLocaleNotFoundException` | No locale file exists for the locale of the render, and a translation is needed | `assetType` is `locale`, `name` the language tag, e.g. `pt-BR`; `locale`: the requested `Locale` |
 
@@ -46,6 +48,7 @@ Undefined variable 'prodcut' at /theme/sections/hero.html:3:12
 'heroo' listed in sectionsOrder is not defined. Defined: 'hero', 'promo'. in /theme/templates/home.json
 Translation 'nav.home' must be text or a nested object, but was null in /theme/locales/en.json
 Translation 'cart.greeting' has invalid syntax: unclosed '{' at position 7 in /theme/locales/en.json
+Class 'com.example.Customer' is not readable in templates. Annotate it with @SiluetModel or register it with allow(...). at /theme/sections/account.html:4:18
 Could not find template 'homee'
 Could not find locale 'pt-BR'
 ```
@@ -84,11 +87,10 @@ Directive 'alret' is not registered at /theme/sections/hero.html:12:4
 ::: warning Not yet wrapped
 A few failures are currently thrown without being wrapped in a `SiluetException`:
 
-- a [security policy](/reference/data-model#security-policy) violation is thrown as `SiluetSecurityException`,
 - a layout named in a template that does not exist,
 - a template or section group that is not valid JSON (`kotlinx.serialization.SerializationException`).
 
-Catch `SiluetSecurityException` separately for now. All three will be moved into the hierarchy above, so do not rely on the exception types of the last two.
+Both will be moved into the hierarchy above, so do not rely on their exception types.
 :::
 
 ---

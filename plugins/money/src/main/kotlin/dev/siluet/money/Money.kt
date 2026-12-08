@@ -1,5 +1,6 @@
 package dev.siluet.money
 
+import dev.siluet.security.annotation.SiluetModel
 import java.math.BigDecimal
 import java.util.Currency
 
@@ -8,11 +9,15 @@ import java.util.Currency
  *
  * Use it in view models wherever a template shows a price:
  * ```kotlin
+ * @SiluetModel
  * data class ProductView(val name: String, val price: Money)
  *
  * ProductView("Mug", Money(BigDecimal("1299.00"), Currency.getInstance("PLN")))
  * ProductView("Mug", Money("1299.00", "PLN"))
  * ```
+ *
+ * `Money` is a template model itself, so templates can read [amount] and [currency] too, with or without
+ * [MoneyPlugin] installed.
  *
  * `Money` only carries the value for display: it does no arithmetic and no currency conversion. As a data class,
  * it compares [amount] with [BigDecimal.equals], which includes the scale, so `Money("1.0", "PLN")` and
@@ -22,6 +27,7 @@ import java.util.Currency
  * the currency only when formatted.
  * @property currency The currency of the amount.
  */
+@SiluetModel
 data class Money(
     val amount: BigDecimal,
     val currency: Currency
