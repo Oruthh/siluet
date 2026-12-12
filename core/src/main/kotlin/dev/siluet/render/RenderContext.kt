@@ -37,6 +37,29 @@ class RenderContext internal constructor(
     val adapters: ValueAdapters,
     internal val localeRegistry: LocaleRegistry ?= null
 ) {
+
+    /**
+     * Text of [value] as `{{ }}` would print it, for filters and directives that print a value they received.
+     *
+     * Text, numbers, booleans, characters, `java.time` and `kotlin.time` values, [java.util.Locale], [java.util.UUID]
+     * and [java.util.Currency] give their text, enums give their name, [SiluetPrintable] gives its template text and
+     * `null` gives an empty text. [dev.siluet.html.SafeHTML] is returned as it is, so [dev.siluet.html.HTMLEscape.escape]
+     * leaves it unescaped. Any other value is never converted with `toString()`.
+     *
+     * ```kotlin
+     * directive("badge") {
+     *     val label = positional<Any?>("label")
+     *     apply { _, ctx, out -> out.append(HTMLEscape.escape(ctx.printableText(args[label]))) }
+     * }
+     * ```
+     *
+     * @throws dev.siluet.exception.SiluetSecurityException If [value] is not meant to be printed; the engine adds the
+     * location of the filter or directive in the view.
+     */
+    fun printableText(value: Any?): CharSequence {
+        return PrintableText.of(value)
+    }
+
     /**
      * Settings of a single render, configured in the trailing block of [dev.siluet.theme.SiluetTheme.render].
      *

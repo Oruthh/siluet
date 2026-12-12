@@ -197,6 +197,14 @@ internal class ExpressionEvaluator(
                 throw e
             } catch (e: SiluetLocaleNotFoundException){
                 throw e
+            } catch (e: SiluetSecurityException){
+                if(e.sourceLocation != null){
+                    throw e
+                }
+                throw SiluetSecurityException(
+                    e.rawMessage,
+                    sourceLocation = filterNode.sourceLocation
+                )
             } catch (e: Exception) {
                 throw RenderException(
                     "Filter '${filterNode.name}' failed: ${e.message ?: e::class.simpleName}",

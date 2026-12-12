@@ -1,5 +1,6 @@
 package dev.siluet
 
+import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.support.InMemorySiluetAssetLoader
 import dev.siluet.theme.SiluetTheme
@@ -271,9 +272,9 @@ class SiluetLocalizationVariableTest {
     }
 
     @Test
-    fun `printing the localization object prints nothing`() {
+    fun `printing the localization object fails`() {
         val theme = theme("<p>{{ \$localization }}</p>")
 
-        assertEquals("<p></p>", theme.renderIn("pl"))
+        assertFailsWith<SiluetSecurityException> { theme.renderIn("pl") }
     }
 }

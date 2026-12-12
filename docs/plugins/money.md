@@ -67,6 +67,8 @@ The amount is a `BigDecimal`, so `1299.005` is really `1299.005`, not the neares
 
 `null` prints nothing, like in the other filters.
 
+A `Money` value is printed only through the filter. <span v-pre>`{{ product.price }}`</span> on its own fails the render with a `SiluetSecurityException` that suggests the `money` filter, like any other object that is not [meant to be printed](/reference/security#printing-values).
+
 `Money` is a [template model](/reference/security), so templates can also read its properties, e.g. <span v-pre>`{{ product.price.amount }}`</span> or <span v-pre>`{{ product.price.currency.currencyCode }}`</span>, with or without the plugin installed.
 
 ### Your Own Price Type

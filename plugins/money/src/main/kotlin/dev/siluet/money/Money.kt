@@ -17,7 +17,8 @@ import java.util.Currency
  * ```
  *
  * `Money` is a template model itself, so templates can read [amount] and [currency] too, with or without
- * [MoneyPlugin] installed.
+ * [MoneyPlugin] installed. It is printed only through the `money` filter: `{{ product.price }}` on its own fails the
+ * render, like any other object.
  *
  * `Money` only carries the value for display: it does no arithmetic and no currency conversion. As a data class,
  * it compares [amount] with [BigDecimal.equals], which includes the scale, so `Money("1.0", "PLN")` and

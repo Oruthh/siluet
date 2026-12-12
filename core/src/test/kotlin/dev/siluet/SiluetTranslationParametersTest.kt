@@ -2,6 +2,7 @@ package dev.siluet
 
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.html.asSafeHTML
+import dev.siluet.render.SiluetPrintable
 import dev.siluet.support.InMemorySiluetAssetLoader
 import dev.siluet.theme.SiluetTheme
 import org.junit.jupiter.api.Test
@@ -15,8 +16,8 @@ import kotlin.test.assertFailsWith
  * filter (`{{ "cart.greeting" | t(name = user.name) }}`). Spaces inside the braces do not matter, `\{` and `\}` print
  * literal braces and `\\` prints a backslash.
  *
- * Numbers are formatted for the render locale like the `number` filter does, `null` prints nothing and other values
- * print their text. The result is escaped once when printed; a `SafeHTML` parameter is inserted as it is, with the rest
+ * Numbers are formatted for the render locale like the `number` filter does, `null` prints nothing and other
+ * printable values print their text. The result is escaped once when printed; a `SafeHTML` parameter is inserted as it is, with the rest
  * of the translation escaped. A missing parameter fails in strict mode and is printed as `{name}` without it.
  */
 class SiluetTranslationParametersTest {
@@ -62,8 +63,8 @@ class SiluetTranslationParametersTest {
     private fun renderError(layout: String, model: Map<String, Any?> = emptyMap(), tag: String = "en", strict: Boolean = true): SiluetViewException =
         assertFailsWith<SiluetViewException> { render(layout, model, tag, strict) }
 
-    private class Person(private val name: String) {
-        override fun toString(): String = name
+    private class Person(private val name: String) : SiluetPrintable {
+        override fun toTemplateText(): CharSequence = name
     }
 
     // --- substitution ---------------------------------------------------------------------------
@@ -169,7 +170,7 @@ class SiluetTranslationParametersTest {
     }
 
     @Test
-    fun `booleans and other objects print their text`() {
+    fun `booleans and printable objects print their text`() {
         assertEquals("<p>[true]</p>", render("""<p>{{ "value" | t(value = flag) }}</p>""", mapOf("flag" to true)))
         assertEquals("<p>[Ann]</p>", render("""<p>{{ "value" | t(value = person) }}</p>""", mapOf("person" to Person("Ann"))))
     }

@@ -7,6 +7,8 @@ import java.math.BigDecimal
 import java.util.Currency
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * [Money] is a template model: templates can read its properties under the default security policy, with or
@@ -24,6 +26,32 @@ class MoneyModelTest {
     @Test
     fun `properties of Money are readable without the plugin`() {
         assertEquals("12.50", renderMoney("{{ value.amount }}", price) { })
+    }
+
+    @Test
+    fun `Money itself is not printed and the money filter is suggested`() {
+        val exception = assertFailsWith<SiluetSecurityException> { renderMoney("{{ value }}", price) }
+
+        assertTrue(exception.message.orEmpty().contains("'money'"), "Message should suggest the money filter: ${exception.message}")
+    }
+
+    @Test
+    fun `money filter is not suggested without the plugin`() {
+        val exception = assertFailsWith<SiluetSecurityException> { renderMoney("{{ value }}", price) { } }
+
+        assertFalse(exception.message.orEmpty().contains("money'"), "Unexpected message: ${exception.message}")
+    }
+
+    @Test
+    fun `money filter is suggested for an application type adapted to Money`() {
+        val exception = assertFailsWith<SiluetSecurityException> {
+            renderMoney("{{ value }}", ApplicationPrice(1250, "PLN")) {
+                install(MoneyPlugin)
+                adapter<ApplicationPrice, Money> { Money(BigDecimal.valueOf(it.cents, 2), Currency.getInstance(it.currencyCode)) }
+            }
+        }
+
+        assertTrue(exception.message.orEmpty().contains("'money'"), "Message should suggest the money filter: ${exception.message}")
     }
 
     @Test

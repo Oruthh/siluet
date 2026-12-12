@@ -7,6 +7,7 @@ import dev.siluet.html.HTMLEscape
 import dev.siluet.html.SafeHTML
 import dev.siluet.html.asSafeHTML
 import dev.siluet.locale.plural.PluralRules
+import dev.siluet.render.PrintableText
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -150,7 +151,7 @@ internal object TranslationMessageFormatter {
             is Number -> NumberFormat.getNumberInstance(locale)
                 .also { NumberOptions.apply(it, null, null, RoundingMode.HALF_UP) }
                 .format(value)
-            else -> value.toString()
+            else -> PrintableText.of(value).toString()
         }
     }
 }

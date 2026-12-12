@@ -8,9 +8,9 @@ import dev.siluet.render.RenderContext
 
 internal class RawHTMLFilter : SiluetFilter<Any>(type<Any>()) {
     override fun apply(value: Any, args: Args, renderContext: RenderContext): Any {
-        return when (value) {
-            is SafeHTML -> value
-            else -> SafeHTML(value.toString())
+        return when (val text = renderContext.printableText(value)) {
+            is SafeHTML -> text
+            else -> SafeHTML(text.toString())
         }
     }
 }

@@ -2,7 +2,7 @@
 
 Templates read the model through getters, and every getter is code that runs when a template reads it. Whatever object reaches a template, the template can walk the getters of that object, of the objects they return, and so on. Siluet therefore lets templates read only the classes you mark as template models, plus a short list of value types that are always safe.
 
-This page explains which objects a template may read, how to mark your models, how to hide single properties, and how to allow types you cannot annotate.
+This page explains which objects a template may read, how to mark your models, how to hide single properties, how to allow types you cannot annotate, and which values a template may print.
 
 ---
 
@@ -93,7 +93,7 @@ public class AccountBean {
 }
 ```
 
-A property hidden in a class or an interface stays hidden in every subclass and implementation that overrides it.
+A property hidden in a class or an interface stays hidden in every subclass and implementation that overrides it. Because objects are never [printed](#printing-values) with `toString()`, a hidden property cannot leak through <span v-pre>`{{ account }}`</span> either.
 
 An annotated field hides the getters named after it, in any case: `xApiKey` also hides `getXApiKey` (template name `XApiKey`), and a Java field `url` also hides `getURL()`. A Kotlin getter renamed with `@JvmName` has no such link to its field, so annotate the getter itself with `@get:SiluetIgnore`.
 
@@ -153,7 +153,7 @@ Atomic numbers such as `AtomicInteger` are not included: their getters, e.g. `an
 
 - **Lists, sets, other collections and arrays** can be iterated with `@for` and have `size` and `empty`, computed by Siluet: <span v-pre>`{{ cart.items.size }}`</span>, `@if(cart.items.empty)`. They expose no other properties.
 - **Maps** are read by key: <span v-pre>`{{ settings.theme }}`</span> returns `settings["theme"]`.
-- **Elements and values** are checked when their properties are read: a list of unannotated objects can be iterated and printed, but reading `item.name` fails.
+- **Elements and values** are checked when their properties are read: a list of unannotated objects can be iterated, but reading `item.name` fails.
 
 ::: warning
 Keys of a `Map` in the model are always readable. Do not put data that templates must not see into maps passed to the model.
@@ -161,13 +161,55 @@ Keys of a `Map` in the model are always readable. Do not put data that templates
 
 ---
 
+## Printing Values
+
+Reading a property and printing a value are separate steps. <span v-pre>`{{ product.name }}`</span> reads `name` and prints the text it returns. Printing an object itself would call its `toString()`, which for a data class lists every field, `@SiluetIgnore` ones included. Siluet therefore prints only values meant to be printed:
+
+| Value | Printed as |
+| :--- | :--- |
+| Text (`String`, `CharSequence`) | Its text, HTML-escaped |
+| `SafeHTML` | As it is |
+| Numbers of `java.lang` and `java.math` | Their text, e.g. `42`, `1.50` |
+| `Boolean`, `Char` | `true`, `c` |
+| Any enum | Its name, not its `toString()` |
+| `java.time` and `kotlin.time` values | Their text, e.g. `2026-12-09`, `PT1M30S`, `5s` |
+| `Locale`, `UUID`, `Currency` | Their text, e.g. `pl_PL`, `PLN` |
+| [`SiluetPrintable`](#your-own-printable-types-siluetprintable) | Its template text |
+| `null` | Nothing |
+
+Any other value, such as a template model, a list, a map, an array or `Unit`, fails the render with `SiluetSecurityException`, also without [strict mode](/guide/getting-started#strict-mode). The same rules apply wherever a value becomes text: [translation parameters](/reference/i18n#parameters), [`rawHTML`](/reference/filters#rawhtml), the names in `@component(...)` and `@sections(...)`, and custom [filters and directives](/reference/extending#printing-values) that print a value.
+
+Objects still work everywhere else: in `@if` and `@for`, with `size` and `empty`, as component arguments and as the input of filters. Print one of their properties, or format them with a filter. When a registered filter accepts the value, directly or through a [value adapter](/reference/extending#value-adapters), the error names it:
+
+```text
+Value of class 'dev.siluet.money.Money' cannot be printed in templates. Format it with the filter 'money', print one of its properties or implement SiluetPrintable. at /theme/sections/product.html:7:14
+```
+
+### Your Own Printable Types: `SiluetPrintable`
+
+Implement `SiluetPrintable` to let a type of yours be printed directly:
+
+```kotlin
+import dev.siluet.render.SiluetPrintable
+
+@SiluetModel
+data class OrderNumber(val year: Int, val sequence: Int) : SiluetPrintable {
+    override fun toTemplateText(): CharSequence = "$year/$sequence"
+}
+```
+
+<span v-pre>`{{ order.number }}`</span> prints `2026/42`, and `year` and `sequence` stay readable as properties. The text is HTML-escaped; return `SafeHTML` only for markup you fully trust. `toString()` is never used, so it stays free for logs. Filters still receive the object itself, not its text.
+
+---
+
 ## Errors
 
-A forbidden read fails the render with `SiluetSecurityException`, a [`SiluetException`](/reference/errors) that points at the expression in the view:
+A forbidden read and a value that cannot be printed fail the render with `SiluetSecurityException`, a [`SiluetException`](/reference/errors) that points at the expression in the view:
 
 ```text
 Class 'com.example.Customer' is not readable in templates. Annotate it with @SiluetModel or register it with allow(...). at /theme/sections/account.html:4:18
 Property 'costPrice' of class 'com.example.Product' is not readable in templates: it is not declared by a class annotated with @SiluetModel or registered with allow(...). at /theme/sections/product.html:9:22
+Value of class 'com.example.ProductView' cannot be printed in templates. Print one of its properties or implement SiluetPrintable. at /theme/sections/product.html:3:8
 ```
 
 A class with no readable type in its hierarchy is forbidden as a whole, so even a typo such as <span v-pre>`{{ customer.nmae }}`</span> reports the class rather than a missing property. Annotate the class first; strict mode then reports the typo.

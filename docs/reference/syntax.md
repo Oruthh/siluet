@@ -29,6 +29,8 @@ Siluet views (layouts, sections and components) are plain HTML files with two ad
 
 Every printed value is **HTML-escaped**: `<`, `>`, `&`, `"` and `'` are rendered as text. A value can therefore never inject markup into the page, and it is safe to print inside attributes. To print trusted HTML, use the [`rawHTML`](/reference/filters#rawhtml) filter, or a custom filter that returns [`SafeHTML`](/reference/extending#returning-html).
 
+Only plain values are printed: text, numbers, booleans, enums, dates and a few others. An object, a list or a map fails the render instead of printing its `toString()`, so print one of its properties or format it with a filter, e.g. <span v-pre>`{{ product.price | money }}`</span>. See [Printing Values](/reference/security#printing-values).
+
 A `null` value prints nothing. To show a fallback instead, use the [`default`](/reference/filters#default) filter.
 
 ### Global Objects

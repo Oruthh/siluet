@@ -143,8 +143,8 @@ Some filters take named arguments they can't know in advance, like the parameter
 ```kotlin
 filter<String>("replaceNamed") {
     val values = namedRest<Any?>("values") { description = "Replacements by name." }
-    apply { value, _ ->
-        args[values].entries.fold(value) { text, (name, replacement) -> text.replace("{$name}", replacement.toString()) }
+    apply { value, ctx ->
+        args[values].entries.fold(value) { text, (name, replacement) -> text.replace("{$name}", ctx.printableText(replacement).toString()) }
     }
 }
 ```
@@ -292,9 +292,9 @@ Directives declare parameters with the same `positional`, `named` and `namedRest
 directive("tag") {
     val name = positional<String>("name")
     val attributes = namedRest<Any?>("attributes")
-    apply { body, _, out ->
+    apply { body, ctx, out ->
         out.append("<${args[name]}")
-        args[attributes].forEach { (key, value) -> out.append(" $key=\"${HTMLEscape.escape(value)}\"") }
+        args[attributes].forEach { (key, value) -> out.append(" $key=\"${HTMLEscape.escape(ctx.printableText(value))}\"") }
         out.append(">${body?.invoke().orEmpty()}</${args[name]}>")
     }
 }
@@ -315,8 +315,12 @@ A directive is always called with parentheses, even without arguments, and posit
 The block is a function: call it to render the block, skip it to leave the block out, or call it several times to repeat it. It returns the rendered HTML of the block, with the block's own expressions already escaped. An empty block, `@alert() {}`, counts as a block.
 
 ::: warning Directive output is not escaped
-Everything a directive writes to `out` goes to the page as it is. Escape any value that comes from arguments or from the model with `HTMLEscape.escape(...)` from `dev.siluet.html` before writing it, as the `tag` example above does with the attribute values. Only the result of the block is safe to write directly. `HTMLEscape.escape` returns an empty string for `null` and writes `SafeHTML` as it is.
+Everything a directive writes to `out` goes to the page as it is. Escape any value that comes from arguments or from the model with `HTMLEscape.escape(...)` from `dev.siluet.html` before writing it, as the `tag` example above does with the attribute values. Only the result of the block is safe to write directly. `HTMLEscape.escape` takes text, returns an empty string for `null` and writes `SafeHTML` as it is.
 :::
+
+### Printing Values
+
+`HTMLEscape.escape` accepts only text. To print a value of another type, as the `tag` and `replaceNamed` examples above do, turn it into text with `ctx.printableText(value)` (`renderContext.printableText(value)` in the class form). It follows the same rules as <span v-pre>`{{ }}`</span>: numbers, enums, dates, [`SiluetPrintable`](/reference/security#your-own-printable-types-siluetprintable) and the other [printable values](/reference/security#printing-values) give their text, `SafeHTML` stays `SafeHTML`, and any other object fails the render with `SiluetSecurityException` at the filter or directive instead of being printed with `toString()`. Do not call `toString()` on values from the model yourself: for a data class it lists every field, hidden ones included.
 
 ### Class form
 

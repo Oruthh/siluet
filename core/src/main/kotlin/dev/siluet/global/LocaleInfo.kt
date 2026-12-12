@@ -1,5 +1,6 @@
 package dev.siluet.global
 
+import dev.siluet.render.SiluetPrintable
 import dev.siluet.security.annotation.SiluetModel
 import java.util.Locale
 
@@ -9,8 +10,8 @@ internal class LocaleInfo(
     val language: String,
     val name: String,
     val direction: String,
-) {
-    override fun toString(): String {
+) : SiluetPrintable {
+    override fun toTemplateText(): CharSequence {
         return tag
     }
 

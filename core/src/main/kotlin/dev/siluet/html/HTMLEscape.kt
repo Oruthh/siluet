@@ -5,7 +5,9 @@ package dev.siluet.html
  *
  * Directives write to their output as it is, so any value that comes from arguments or from the
  * model must be escaped with [escape] before it is written. Filters can use it to escape the
- * untrusted part of a value before marking the result as [SafeHTML].
+ * untrusted part of a value before marking the result as [SafeHTML]. [escape] takes text: turn any
+ * other value into text first with [dev.siluet.render.RenderContext.printableText], which follows
+ * the same rules as `{{ }}`.
  */
 object HTMLEscape {
     /**
@@ -13,8 +15,8 @@ object HTMLEscape {
      *
      * - `null` gives an empty string.
      * - [SafeHTML] is returned as it is, without escaping, the same way it is printed in a template.
-     * - Any other value is converted with `toString()`, and `&`, `<`, `>`, `"` and `'` are replaced
-     *   with `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&#39;`.
+     * - In any other text, `&`, `<`, `>`, `"` and `'` are replaced with `&amp;`, `&lt;`, `&gt;`,
+     *   `&quot;` and `&#39;`.
      *
      * Text that is already escaped is escaped again, so escape a value exactly once.
      *
@@ -30,10 +32,11 @@ object HTMLEscape {
      * }
      * ```
      */
-    fun escape(input: Any?): String {
+    fun escape(input: CharSequence?): String {
         if(input == null){
             return ""
         }
+
         if(input is SafeHTML) {
             return input.toString()
         }

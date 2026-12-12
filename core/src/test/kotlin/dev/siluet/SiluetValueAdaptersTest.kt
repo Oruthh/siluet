@@ -1,6 +1,7 @@
 package dev.siluet
 
 import dev.siluet.adapter.ValueAdapter
+import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.InMemorySiluetAssetLoader
@@ -336,7 +337,7 @@ class SiluetValueAdaptersTest {
 
     @Test
     fun `printing ignores adapters`() {
-        assertEquals(order.toString(), renderIgnoringAdapters("{{ order }}"))
+        assertFailsWith<SiluetSecurityException> { renderIgnoringAdapters("{{ order }}") }
         assertEquals(0, adapterCalls.get())
     }
 

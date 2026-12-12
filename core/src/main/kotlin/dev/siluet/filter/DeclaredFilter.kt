@@ -1,5 +1,6 @@
 package dev.siluet.filter
 
+import dev.siluet.adapter.ValueAdapters
 import dev.siluet.declaration.DeclaredParams
 import dev.siluet.declaration.isStarProjected
 import dev.siluet.declaration.kclass
@@ -81,6 +82,13 @@ internal class DeclaredFilter(
                 throw IllegalArgumentException(again.message)
             }
         }
+    }
+
+    fun accepts(value: Any, adapters: ValueAdapters): Boolean {
+        return filter.accepts
+            .map { it.kclass!! }
+            .filter { it != Any::class }
+            .any { it.javaObjectType.isInstance(value) || adapters.canAdapt(value, it) }
     }
 
     private fun accept(value: Any, renderContext: RenderContext): Any {

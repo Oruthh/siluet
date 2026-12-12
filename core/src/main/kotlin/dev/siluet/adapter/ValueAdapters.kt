@@ -81,6 +81,35 @@ class ValueAdapters internal constructor(
         return null
     }
 
+    /**
+     * Checks whether [value] already is a [T] or an adapter registered for [T] accepts its type, without running any
+     * adapter.
+     *
+     * `true` does not guarantee that [adapt] returns a value: an adapter may still return `null` for a particular
+     * value. `null` gives `false`.
+     */
+    inline fun <reified T : Any> canAdapt(value: Any?): Boolean = canAdapt(value, T::class)
+
+    /**
+     * Checks whether [value] already is an instance of [target] or an adapter registered for [target] accepts its type,
+     * without running any adapter. Uses the same lookup rules as [adapt].
+     *
+     * `true` does not guarantee that [adapt] returns a value: an adapter may still return `null` for a particular
+     * value. `null` gives `false`.
+     *
+     * @param value The value to check.
+     * @param target The type the caller understands.
+     */
+    fun canAdapt(value: Any?, target: KClass<*>): Boolean {
+        if(value == null) {
+            return false
+        }
+        if(target.isInstance(value)) {
+            return true
+        }
+        return candidatesByTarget[target]?.any { it.source.isInstance(value) } == true
+    }
+
     internal companion object {
         val EMPTY = ValueAdapters(emptyMap())
     }

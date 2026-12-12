@@ -32,7 +32,7 @@ features:
     linkText: Template syntax
   - icon: 🛡️
     title: Safe by default
-    details: Every printed value is escaped, and templates can only read getters of classes you mark with @SiluetModel.
+    details: Every printed value is escaped, objects are never printed through toString(), and templates can only read getters of classes you mark with @SiluetModel.
     link: /reference/security
     linkText: Security
   - icon: 🌍

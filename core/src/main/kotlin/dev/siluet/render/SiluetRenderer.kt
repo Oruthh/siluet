@@ -1,11 +1,13 @@
 package dev.siluet.render
 
+import dev.siluet.SourceLocation
 import dev.siluet.adapter.ValueAdapters
 import dev.siluet.exception.internal.ComponentViewNotFoundException
 import dev.siluet.exception.internal.SectionsGroupNotFoundException
 import dev.siluet.blueprint.Template
 import dev.siluet.directive.DeclaredDirective
 import dev.siluet.exception.SiluetBlueprintException
+import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.internal.LoopLimitExceededException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.SectionViewNotFoundException
@@ -116,11 +118,22 @@ internal class SiluetRenderer(
             is PrintNode -> {
                 val rawValue = session.evaluator.evaluate(node.expression)
                 val filteredValue = session.evaluator.applyFilters(rawValue, node.filters, session.renderContext)
-                val escapedValue = HTMLEscape.escape(filteredValue)
+                val printableValue = try{
+                    PrintableText.of(filteredValue)
+                } catch (_: SiluetSecurityException) {
+                    val value = filteredValue!!
+                    val suggestedFilters = filters.values
+                        .filter { it.accepts(value, session.renderContext.adapters) }
+                        .map { it.name }
 
-                if(filteredValue != null) {
-                    session.buffer.append(escapedValue)
+                    throw SiluetSecurityException(
+                        PrintableText.exceptionMessage(value, suggestedFilters),
+                        sourceLocation = node.sourceLocation,
+                    )
                 }
+
+                val escapedValue = HTMLEscape.escape(printableValue)
+                session.buffer.append(escapedValue)
             }
 
             is IfNode -> {
@@ -180,11 +193,13 @@ internal class SiluetRenderer(
             }
 
             is ComponentNode -> {
-                val componentName = session.evaluator.evaluate(node.componentName)?.toString()
+                val componentNameValue = session.evaluator.evaluate(node.componentName)
                     ?: throw RenderException(
                         "Component name evaluated to null",
                         sourceLocation = node.sourceLocation
                     )
+
+                val componentName = printableName(componentNameValue, node.sourceLocation)
 
                 val componentView = try {
                     session.theme.getComponentView(componentName)
@@ -229,11 +244,13 @@ internal class SiluetRenderer(
 
             is SectionsNode -> {
                 val sectionsGroupName = if(node.sectionsGroupName != null) {
-                    session.evaluator.evaluate(node.sectionsGroupName)?.toString()
+                    val groupNameValue = session.evaluator.evaluate(node.sectionsGroupName)
                         ?: throw RenderException(
                             "Sections group name evaluated to null",
                             sourceLocation = node.sourceLocation
                         )
+
+                    printableName(groupNameValue, node.sourceLocation)
                 } else {
                     null
                 }
@@ -367,6 +384,15 @@ internal class SiluetRenderer(
 
                 try{
                     directive.execute(args, namedArgs, bodySupplier, session.renderContext, session.buffer)
+                } catch (e: SiluetSecurityException) {
+                    if(e.sourceLocation != null) {
+                        throw e
+                    }
+
+                    throw SiluetSecurityException(
+                        e.rawMessage,
+                        sourceLocation = node.sourceLocation
+                    )
                 } catch (e: Exception) {
                     if(e === blockFailure) {
                         throw e
@@ -389,6 +415,14 @@ internal class SiluetRenderer(
             is Map<*, *> -> value.entries
             is Sequence<*> -> value.asIterable()
             else -> throw IllegalArgumentException("Value of type '${value::class.simpleName}' cannot be iterated in @for")
+        }
+    }
+
+    private fun printableName(value: Any, location: SourceLocation): String {
+        return try {
+            PrintableText.of(value).toString()
+        } catch (e: SiluetSecurityException) {
+            throw SiluetSecurityException(e.rawMessage, sourceLocation = location)
         }
     }
 }
