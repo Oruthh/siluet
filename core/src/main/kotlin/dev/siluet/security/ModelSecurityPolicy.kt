@@ -36,6 +36,8 @@ internal class ModelSecurityPolicy(
 ): SecurityPolicy {
     private val readableTypesCache = ConcurrentHashMap<Class<*>, Set<Class<*>>>()
     private val allowedTypes = allowedTypes.map{ it.java }.toSet()
+    private val declaredGettersCache = ConcurrentHashMap<Class<*>, Set<String>>()
+    private val decisionsCache = ConcurrentHashMap<Class<*>, ConcurrentHashMap<String, Boolean>>()
 
     override fun checkAccess(access: MemberAccess) {
         val targetClass = access.targetClass
@@ -56,9 +58,16 @@ internal class ModelSecurityPolicy(
             return
         }
 
-        if(readableTypes.any{ it.declaresGetter(getter.name) }){
+        val allowed = decisionsCache
+            .computeIfAbsent(targetClass) { ConcurrentHashMap() }
+            .computeIfAbsent(getter.name) { name ->
+                readableTypes.any { it.declaresGetter(name) }
+            }
+
+        if(allowed) {
             return
         }
+
         throw SiluetSecurityException(
             "Property '${access.propertyName}' of class '${targetClass.name}' is not readable in templates: " +
                 "it is not declared by a class annotated with @SiluetModel or registered with allow(...)."
@@ -96,12 +105,14 @@ internal class ModelSecurityPolicy(
         if(this == java.lang.Enum::class.java) {
             return methodName in ENUM_GETTERS
         }
-        val method = try {
-            getDeclaredMethod(methodName)
-        } catch(_: NoSuchMethodException) {
-            return false
-        }
-        return Modifier.isPublic(method.modifiers) && !Modifier.isStatic(method.modifiers)
+        return methodName in declaredGettersCache.computeIfAbsent(this, ::declaredGetterNames)
+    }
+
+    private fun declaredGetterNames(type: Class<*>): Set<String> {
+        return type.declaredMethods
+            .filter { Modifier.isPublic(it.modifiers) && !Modifier.isStatic(it.modifiers) && it.parameterCount == 0 }
+            .map { it.name }
+            .toSet()
     }
 
     private fun Class<*>.isAlwaysAllowed(): Boolean {
