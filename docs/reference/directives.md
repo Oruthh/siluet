@@ -92,6 +92,8 @@ A component can render other components, including itself. This makes recursive 
 </li>
 ```
 
+**Where it can be used:** `@component` works only between tags. Inside a tag, a comment or an element such as `<title>` it fails when the view loads, because the component's view starts as text between tags. To pass attributes to a tag, print them inside the component's own tag instead, see [Printing Values in Tags and Attributes](/reference/syntax#printing-values-in-tags-and-attributes).
+
 **Render depth limit:** views can be nested at most `maxRenderDepth` levels deep (default: `32`, configurable in `Siluet { }`). Every `@component` and every section mounted with `@sections` adds one level; views rendered side by side do not add up. This stops infinite recursion, such as a component that includes itself unconditionally or two components that include each other. When the limit is exceeded, the render is aborted with a `SiluetViewException` that shows the repeating chain of views and where it started, for example:
 
 ```text
@@ -116,7 +118,7 @@ Defines mount points (slots) within your base layouts or wrapper components. Sil
 </aside>
 ```
 
-Every mounted section counts toward the render depth limit (see [`@component`](#component)). Avoid mounting `@sections` inside a section that is itself part of the mounted sections, as it renders the section within itself.
+Like `@component`, `@sections` works only between tags. Every mounted section counts toward the render depth limit (see [`@component`](#component)). Avoid mounting `@sections` inside a section that is itself part of the mounted sections, as it renders the section within itself.
 
 ## Data Handling & Pagination
 

@@ -27,7 +27,7 @@ Siluet views (layouts, sections and components) are plain HTML files with two ad
 <p>{{ product.name }} costs {{ product.price }}</p>
 ```
 
-Every printed value is **HTML-escaped**: `<`, `>`, `&`, `"` and `'` are rendered as text. A value can therefore never inject markup into the page, and it is safe to print inside attributes. To print trusted HTML, use the [`rawHTML`](/reference/filters#rawhtml) filter, or a custom filter that returns [`SafeHTML`](/reference/extending#returning-html).
+Every printed value is **HTML-escaped**: `<`, `>`, `&`, `"` and `'` are rendered as text. A value can therefore never inject markup into the page, and it is safe to print inside quoted attribute values (see [Printing Values in Tags and Attributes](#printing-values-in-tags-and-attributes)). To print trusted HTML, use the [`rawHTML`](/reference/filters#rawhtml) filter, or a custom filter that returns [`SafeHTML`](/reference/extending#returning-html).
 
 Only plain values are printed: text, numbers, booleans, enums, dates and a few others. An object, a list or a map fails the render instead of printing its `toString()`, so print one of its properties or format it with a filter, e.g. <span v-pre>`{{ product.price | money }}`</span>. See [Printing Values](/reference/security#printing-values).
 
@@ -69,6 +69,60 @@ A single `=` names an argument, `==` compares: `excerpt(80, suffix == "…")` pa
 See [Built-in Filters](/reference/filters) for the full list, and [Extending Siluet](/reference/extending#custom-filters) to add your own.
 
 ---
+
+### Printing Values in Tags and Attributes {#printing-values-in-tags-and-attributes}
+
+Escaping alone does not protect a value printed **without quotes** around it: a space ends the value and anything after it becomes a new attribute, e.g. `x onmouseover=alert(1)`. Siluet therefore allows prints in two places of a tag only.
+
+**Attribute values must be quoted.** A print in an attribute value without quotes fails when the view loads:
+
+```html
+<div class="{{ label }}">…</div>        <!-- ok -->
+<div class={{ label }}>…</div>          <!-- error: Attribute values with printed values must be quoted -->
+<div class=btn-{{ variant }}>…</div>    <!-- error -->
+<input type=text>                       <!-- ok: no print -->
+```
+
+In a quoted value the quote character around it is always escaped, also in `SafeHTML` such as a translation, so a printed value can never close the attribute.
+
+**A print directly inside a tag renders attributes**, depending on the value:
+
+| Value | Output |
+| :--- | :--- |
+| Text | One or more attribute names separated by whitespace: `"required disabled"` → `required disabled` |
+| `Map` | A `name="value"` pair for each entry. `true` prints the bare name, `false` and `null` leave the entry out, other values are printed like <span v-pre>`{{ }}`</span> and escaped. |
+| `SafeHTML` | Printed as it is. Use it only for markup you fully trust. |
+| `null` | Nothing |
+| Anything else | Fails the render |
+
+```html
+<input name="email" {{ field.flags }}>   <!-- "required disabled"                    → <input name="email" required disabled> -->
+<a href="/terms" {{ link.attributes }}>  <!-- {"target": "_blank", "download": true} → <a href="/terms" target="_blank" download> -->
+```
+
+This lets a [component](/reference/directives#component) pass attributes through to its tag, e.g. <span v-pre>`<input name="{{ name }}" {{ attributes }}>`</span>.
+
+- Attribute names must match `[A-Za-z_:][-A-Za-z0-9_:.]*`. An invalid name fails the render in [strict mode](/guide/getting-started#strict-mode) and is left out otherwise.
+- The attributes are separated from what comes before them by a space, so `<input{{ attributes }}>` works too.
+- A print must stand apart from attribute names: <span v-pre>`data-{{ key }}="x"`</span>, <span v-pre>`{{ name }}="x"`</span> and <span v-pre>`{{ name }}x`</span> fail when the view loads.
+- Event handler attributes (`on…`), `style`, `srcdoc`, attributes that hold a URL (`href`, `src`, `action`, …) and SVG animation attributes (`attributeName`, `to`, `from`, `by`, `values`) cannot be printed from a map and fail with `SiluetSecurityException`. Write them in the view with a quoted value instead, e.g. <span v-pre>`href="{{ product.url }}"`</span>.
+
+**A tag name cannot be printed or come from a directive.** <span v-pre>`<{{ tag }}>`</span>, <span v-pre>`</{{ tag }}>`</span> and `<@if(...) { ... }>` fail when the view loads. Write whole tags in each branch instead:
+
+```html
+@if(section.properties.big) { <h2>{{ title }}</h2> } @else { <h3>{{ title }}</h3> }
+```
+
+Directives inside tags keep working, e.g. `<input @if(checked) { checked }>`. A block must end in the same place of the HTML where it starts, so each branch holds whole tags or whole attributes:
+
+```html
+<input @if(checked) { checked }>              <!-- ok: starts and ends inside the tag -->
+@if(link) {<a href="/x">} @else {<span>}       <!-- ok: starts and ends between tags -->
+@if(link) {<a } @else { > }                   <!-- error: the first branch ends inside a tag -->
+<a @if(c) { checked }="{{ value }}">           <!-- error: a block inside a tag followed by '=' -->
+```
+
+`@component` and `@sections` can only be used between tags, not inside a tag or a comment, because the view they render starts as text between tags.
 
 ## Expressions
 
@@ -156,6 +210,13 @@ Siluet understands the structure of the HTML around your template code. Directiv
 | HTML comments (`<!-- ... -->`) | ✓ | ✓ | copied as written |
 | Attribute values (`"..."`, `'...'`, unquoted) | ✓ | – | copied verbatim |
 | `<style>` and `<script>` | ✓ | – | copied verbatim |
+| `<textarea>`, `<title>`, `<iframe>`, `<noscript>`, `<noembed>`, `<noframes>`, `<xmp>` | ✓ | ✓ | copied as written; tags and comments inside are text |
+
+A few places need extra care, because the browser reads them differently than the rest of the page:
+
+- **HTML comments.** A `-` in a value printed inside a comment is written as `&#45;`, so a value can never end the comment early.
+- **SVG and MathML.** Inside `<svg>` and `<math>`, the browser reads `<style>`, `<script>`, `<title>` and `<textarea>` as markup, not as text. Siluet keeps <span v-pre>`{{ }}`</span> working there, and directives stay off in `<style>` and `<script>` as everywhere else, but tags and comments inside these elements fail when the view loads. `<style>` with plain CSS, `@media` included, works as usual.
+- **`<script>`.** An HTML comment `<!--` inside a script fails when the view loads, because it can hide the end of the script from the browser.
 
 In practice this means:
 
@@ -255,16 +316,29 @@ Siluet copies whitespace exactly as written, including the line breaks and inden
 
 ## Syntax Errors
 
-Syntax errors are reported when a view is compiled, with the file, line and column. Besides errors in expressions and directives, Siluet reports HTML that is never closed, because it would otherwise swallow the rest of the template:
+Syntax errors are reported when a view is compiled, with the file, line and column. Besides errors in expressions and directives, Siluet reports HTML that is never closed, because it would otherwise swallow the rest of the template, and HTML that a browser could read in a different way than Siluet around a printed value:
 
 | Error | Reported at |
 | :--- | :--- |
-| `Unclosed <style> element: missing </style>` (also `<script>`) | the opening `<style>` tag |
+| `Unclosed <style> element: missing </style>` (also `<script>`, `<textarea>`, `<title>` and the other elements in the table above) | the opening `<style>` tag |
 | `Unclosed attribute value: missing closing "` (or `'`) | the opening quote |
 | `Unclosed tag: missing '>'` | the `<` of the tag |
 | `Unclosed comment: missing '-->'` | the `<!--` |
+| `Unclosed <!DOCTYPE>: missing '>'` | the `<` of the doctype |
 | `'@shop' must be followed by '(' or '{'. Use '\@' to print a literal '@'.` | the name after `@` |
 | `Unclosed block of '@if': missing '}'.` (any directive with a block) | the name of the directive that opened the block; with nested blocks, the innermost unclosed one |
+| <span v-pre>`Attribute values with printed values must be quoted, e.g. class="{{ value }}".`</span> | the print |
+| `A value printed inside a tag must be separated from attribute names by whitespace, …` | the print |
+| `Tag names cannot be printed or come from a directive. …` | the print or the `@` |
+| `A block must end in the same place of the HTML where it starts, …` | the `}` that closes the block |
+| `A block inside a tag cannot be followed by '='. …` | the `}` that closes the block |
+| `A tag start '<' must be followed by the tag name in the same block and the same view.` | the `<`, or the `}` right after it |
+| `'@component' can only be used in text between tags, not inside a tag or a comment.` (also `@sections`) | the name of the directive |
+| `Invalid markup: '<!' must start a tag, a comment or <!DOCTYPE>. …` (also `<?`, `</` without a tag name and `<![CDATA[`) | the `<` |
+| `HTML comments '<!--' are not allowed inside <script>: …` | the `<!--` |
+| `Tags and comments are not allowed inside <style> in SVG or MathML: …` (also `<script>`, `<title>`, `<textarea>`, …) | the `<` |
+| `'</svg>' is ignored by the browser while <foreignobject> is open inside it. Close that element first.` (also `</math>` and the other elements that switch back to HTML) | the `<` of the end tag |
+| `<mglyph> is not supported in views.` (also `<malignmark>`) | the `<` of the tag |
 
 ```text
 Unclosed <style> element: missing </style> at /theme/sections/hero.html:4:5

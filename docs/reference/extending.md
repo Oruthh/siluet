@@ -316,6 +316,8 @@ The block is a function: call it to render the block, skip it to leave the block
 
 ::: warning Directive output is not escaped
 Everything a directive writes to `out` goes to the page as it is. Escape any value that comes from arguments or from the model with `HTMLEscape.escape(...)` from `dev.siluet.html` before writing it, as the `tag` example above does with the attribute values. Only the result of the block is safe to write directly. `HTMLEscape.escape` takes text, returns an empty string for `null` and writes `SafeHTML` as it is.
+
+Escaping protects text between tags and attribute values **in quotes**. Always write the quotes around a value yourself, as the `tag` example does: a space in a value without quotes, ` data-x=${...}`, starts a new attribute even after escaping.
 :::
 
 ### Printing Values

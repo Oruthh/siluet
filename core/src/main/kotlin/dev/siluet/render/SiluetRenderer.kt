@@ -17,6 +17,9 @@ import dev.siluet.global.GlobalObjects
 import dev.siluet.global.LocalizationInfo
 import dev.siluet.global.toLocaleInfo
 import dev.siluet.html.HTMLEscape
+import dev.siluet.html.SafeHTML
+import dev.siluet.html.TagAttributes
+import dev.siluet.lexer.HtmlContext
 import dev.siluet.pagination.PaginationContext
 import dev.siluet.pagination.PaginationSource
 import dev.siluet.parser.ComponentNode
@@ -118,22 +121,31 @@ internal class SiluetRenderer(
             is PrintNode -> {
                 val rawValue = session.evaluator.evaluate(node.expression)
                 val filteredValue = session.evaluator.applyFilters(rawValue, node.filters, session.renderContext)
-                val printableValue = try{
-                    PrintableText.of(filteredValue)
-                } catch (_: SiluetSecurityException) {
-                    val value = filteredValue!!
-                    val suggestedFilters = filters.values
-                        .filter { it.accepts(value, session.renderContext.adapters) }
-                        .map { it.name }
+                when (val context = node.htmlContext) {
+                    is HtmlContext.Tag -> {
+                        val escapedValue = TagAttributes.render(filteredValue, strictMode, node.afterWhitespace, node.sourceLocation)
 
-                    throw SiluetSecurityException(
-                        PrintableText.exceptionMessage(value, suggestedFilters),
-                        sourceLocation = node.sourceLocation,
-                    )
+                        session.buffer.append(escapedValue)
+                    }
+                    is HtmlContext.AttributeValue -> {
+                        val printableValue = printable(filteredValue, node, session.renderContext)
+
+                        val escapedValue = escapeQuoted(printableValue, context.quote!!)
+                        session.buffer.append(escapedValue)
+                    }
+                    is HtmlContext.Comment -> {
+                        val printableValue = printable(filteredValue, node, session.renderContext)
+
+                        val escapedValue = escapeComment(printableValue)
+                        session.buffer.append(escapedValue)
+                    }
+                    else -> {
+                        val printableValue = printable(filteredValue, node, session.renderContext)
+
+                        val escapedValue = HTMLEscape.escape(printableValue)
+                        session.buffer.append(escapedValue)
+                    }
                 }
-
-                val escapedValue = HTMLEscape.escape(printableValue)
-                session.buffer.append(escapedValue)
             }
 
             is IfNode -> {
@@ -424,5 +436,32 @@ internal class SiluetRenderer(
         } catch (e: SiluetSecurityException) {
             throw SiluetSecurityException(e.rawMessage, sourceLocation = location)
         }
+    }
+
+    private fun printable(value: Any?, node: PrintNode, renderContext: RenderContext): CharSequence {
+        return try{
+            PrintableText.of(value)
+        } catch (_: SiluetSecurityException) {
+            val value = value!!
+            val suggestedFilters = filters.values
+                .filter { it.accepts(value, renderContext.adapters) }
+                .map { it.name }
+
+            throw SiluetSecurityException(
+                PrintableText.exceptionMessage(value, suggestedFilters),
+                sourceLocation = node.sourceLocation,
+            )
+        }
+    }
+
+    private fun escapeQuoted(text: CharSequence, quote: Char): CharSequence {
+        if(text !is SafeHTML) {
+            return HTMLEscape.escape(text)
+        }
+        return text.toString().replace(quote.toString(), if(quote == '"') "&quot;" else "&#39;")
+    }
+
+    private fun escapeComment(text: CharSequence): String {
+        return HTMLEscape.escape(text).replace("-", "&#45;")
     }
 }

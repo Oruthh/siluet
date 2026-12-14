@@ -404,8 +404,9 @@ class SiluetLexerHtmlContextTest {
     }
 
     @Test
-    fun `guard - dynamic tag name is text`() {
-        assertStream("<{{ tag }}>", text("<"), openExpr, ident("tag"), closeExpr, text(">"), eof)
+    fun `print as a tag name is rejected`() {
+        assertFailsWith<LexerException> { lex("<{{ tag }}>") }
+        assertFailsWith<LexerException> { lex("</{{ tag }}>") }
     }
 
     @Test

@@ -15,11 +15,13 @@ class HtmlContextTrackerTest {
         val tracker = HtmlContextTracker(source)
         return source.indices.joinToString("") {
             when (tracker.advance(it)) {
-                HtmlContext.CONTENT -> "."
-                HtmlContext.TAG -> "T"
-                HtmlContext.ATTR_VALUE -> "A"
-                HtmlContext.RAW_TEXT -> "R"
-                HtmlContext.COMMENT -> "M"
+                HtmlContext.Content -> "."
+                is HtmlContext.Tag -> "T"
+                is HtmlContext.AttributeValue -> "A"
+                is HtmlContext.RawText -> "R"
+                is HtmlContext.ForeignText -> "F"
+                is HtmlContext.TextOnly -> "X"
+                HtmlContext.Comment -> "M"
             }
         }
     }
@@ -104,7 +106,7 @@ class HtmlContextTrackerTest {
     fun `tag start at the end of input does not read past it`() {
         assertContexts("""a <""", """...""")
         assertContexts("""<div""", """TTTT""")
-        assertContexts("""</""", """TT""")
+        assertContexts("""</""", """..""")
     }
 
     // --- raw text ------------------------------------------------------------------------------
@@ -137,7 +139,7 @@ class HtmlContextTrackerTest {
     fun `style inside svg is raw text`() {
         assertContexts(
             """<svg><style>a</style></svg>""",
-            """TTTTTTTTTTTTRTTTTTTTTTTTTTT"""
+            """TTTTTTTTTTTTFTTTTTTTTTTTTTT"""
         )
     }
 
@@ -171,21 +173,24 @@ class HtmlContextTrackerTest {
 
     @Test
     fun `unclosed raw text points at the opening tag`() {
-        assertEquals(HtmlContext.RAW_TEXT to 3, stateAfter("<p><style>.a { }"))
+        assertEquals(HtmlContext.RawText("style") to 3, stateAfter("<p><style>.a { }"))
     }
 
     @Test
     fun `unclosed quoted attribute value points at the opening quote`() {
-        assertEquals(HtmlContext.ATTR_VALUE to 8, stateAfter("<a href=\"/x>text"))
+        assertEquals(
+            HtmlContext.AttributeValue(tagName = "a", attributeName = "href", quote = '"') to 8,
+            stateAfter("<a href=\"/x>text"),
+        )
     }
 
     @Test
     fun `unclosed comment points at its start`() {
-        assertEquals(HtmlContext.COMMENT to 2, stateAfter("a <!-- b"))
+        assertEquals(HtmlContext.Comment to 2, stateAfter("a <!-- b"))
     }
 
     @Test
     fun `closed document ends in content`() {
-        assertEquals(HtmlContext.CONTENT to -1, stateAfter("""<p title="x">y</p><style>a</style>"""))
+        assertEquals(HtmlContext.Content to -1, stateAfter("""<p title="x">y</p><style>a</style>"""))
     }
 }

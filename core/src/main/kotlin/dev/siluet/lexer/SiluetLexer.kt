@@ -2,7 +2,9 @@ package dev.siluet.lexer
 
 import dev.siluet.SourceLocation
 import dev.siluet.directive.BuiltInDirective
+import dev.siluet.exception.internal.InvalidHtmlException
 import dev.siluet.exception.internal.LexerException
+import dev.siluet.html.isHtmlWhitespace
 
 internal class SiluetLexer(
     private val source: String,
@@ -23,9 +25,12 @@ internal class SiluetLexer(
     private var braceDepth: Int = 0
     private var bracketDepth: Int = 0
     private var isExpressionOpen: Boolean = false
+    private var openPrint: Pair<HtmlContext, SourceLocation>? = null
 
-    private var directiveStartLine: Int = -1;
-    private var directiveStartColumn: Int = -1;
+    private val blockContexts = ArrayDeque<HtmlContext>()
+
+    private var directiveStartLine: Int = -1
+    private var directiveStartColumn: Int = -1
 
     fun tokenize(): List<Token> {
         val tokens = mutableListOf<Token>()
@@ -50,6 +55,13 @@ internal class SiluetLexer(
             )
         }
 
+        if(source.endsWith("<") || source.endsWith("</")) {
+            throw LexerException(
+                TAG_START_CUT,
+                sourceLocation = calculateSourceLocation(source.lastIndexOf('<'))
+            )
+        }
+
         val unclosedHtml = htmlContextTracker.unclosed()
         if(unclosedHtml != null){
             throw LexerException(
@@ -67,6 +79,8 @@ internal class SiluetLexer(
                     line = line,
                     column = column
                 ),
+                htmlContext = htmlContextTracker.context,
+                afterWhitespace = isAfterWhitespace(cursor)
             )
         )
         return tokens
@@ -75,12 +89,22 @@ internal class SiluetLexer(
     private fun scanText(tokens: MutableList<Token>) {
         val startLine = line
         val startColumn = column
+        val startIndex = cursor
+        val startContext = htmlContextTracker.context
+
         val buffer = StringBuilder()
 
         while (!isAtEnd()) {
             val c = peek()
 
-            val htmlContext = htmlContextTracker.advance(cursor)
+            val htmlContext = try {
+                htmlContextTracker.advance(cursor)
+            } catch (e: InvalidHtmlException) {
+                throw LexerException(
+                    e.message.orEmpty(),
+                    sourceLocation = calculateSourceLocation(e.index)
+                )
+            }
 
             if(c == '\\' && htmlContext.directives) {
                 val next = peek(1)
@@ -92,20 +116,42 @@ internal class SiluetLexer(
             }
 
             if(c == '{' && peek(1) == '{' && htmlContext.prints) {
-                flushTextToken(buffer, startLine, startColumn, tokens)
+                flushTextToken(buffer, startLine, startColumn, startIndex, startContext, tokens)
                 val exprLine = line
                 val exprColumn = column
+                val afterWhitespace = isAfterWhitespace(cursor)
+
+                val context = htmlContextTracker.context
+                val location = SourceLocation(
+                    filePath = filePath,
+                    line = exprLine,
+                    column = exprColumn
+                )
+
+                if(context is HtmlContext.AttributeValue && context.quote == null) {
+                    throw LexerException(
+                        "Attribute values with printed values must be quoted, e.g. class=\"{{ value }}\".",
+                        sourceLocation = location
+                    )
+                }
+                if(context is HtmlContext.Tag && isGluedToAttributeName(cursor)) {
+                    throw LexerException(GLUED_PRINT, location)
+                }
+                if((context is HtmlContext.Content || context is HtmlContext.Tag) && isTagNameStart(cursor)){
+                    throw LexerException(TAG_NAME_PRINT, location)
+                }
+
+                openPrint = context to location
+
                 advance()
                 advance()
                 tokens.add(
                     Token(
                         type = TokenType.OPEN_EXPR,
                         value = "{{",
-                        sourceLocation = SourceLocation(
-                            filePath = filePath,
-                            line = exprLine,
-                            column = exprColumn
-                        )
+                        sourceLocation = location,
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
                 mode = Mode.EXPRESSION
@@ -116,6 +162,8 @@ internal class SiluetLexer(
             if (c == '}' && peek(1) == '}' && isExpressionOpen && htmlContext.prints) {
                 val braceLine = line
                 val braceColumn = column
+                val afterWhitespace = isAfterWhitespace(cursor)
+
                 advance()
                 advance()
                 tokens.add(
@@ -126,7 +174,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = braceLine,
                             column = braceColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
                 isExpressionOpen = false
@@ -134,9 +184,14 @@ internal class SiluetLexer(
             }
 
             if (c == '}' && braceDepth > 0 && htmlContext.directives) {
-                flushTextToken(buffer, startLine, startColumn, tokens)
+                flushTextToken(buffer, startLine, startColumn, startIndex, startContext, tokens)
+
+                checkBlockEnd(blockContexts.removeLast())
+
                 val braceLine = line
                 val braceColumn = column
+                val afterWhitespace = isAfterWhitespace(cursor)
+
                 advance()
                 braceDepth--
                 tokens.add(
@@ -147,16 +202,30 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = braceLine,
                             column = braceColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
                 return
             }
 
             if(c == '@' && peek(1).isLetter() && htmlContext.directives) {
-                flushTextToken(buffer, startLine, startColumn, tokens)
+                if(isTagNameStart(cursor)) {
+                    throw LexerException(
+                        TAG_NAME_PRINT,
+                        sourceLocation = SourceLocation(
+                            filePath = filePath,
+                            line = line,
+                            column = column
+                        )
+                    )
+                }
+                flushTextToken(buffer, startLine, startColumn, startIndex, startContext, tokens)
                 val atLine = line
                 val atColumn = column
+                val afterWhitespace = isAfterWhitespace(cursor)
+
                 advance()
                 tokens.add(
                     Token(
@@ -166,7 +235,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = atLine,
                             column = atColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
                 mode = Mode.DIRECTIVE
@@ -178,13 +249,15 @@ internal class SiluetLexer(
             buffer.append(advance())
         }
 
-        flushTextToken(buffer, startLine, startColumn, tokens)
+        flushTextToken(buffer, startLine, startColumn, startIndex, startContext, tokens)
     }
 
     private fun flushTextToken(
         buffer: StringBuilder,
         startLine: Int,
         startColumn: Int,
+        startIndex: Int,
+        startContext: HtmlContext,
         tokens: MutableList<Token>
     ) {
         if(buffer.isNotEmpty()) {
@@ -196,7 +269,9 @@ internal class SiluetLexer(
                         filePath = filePath,
                         line = startLine,
                         column = startColumn
-                    )
+                    ),
+                    htmlContext = startContext,
+                    afterWhitespace = isAfterWhitespace(startIndex)
                 )
             )
             buffer.setLength(0)
@@ -211,11 +286,28 @@ internal class SiluetLexer(
 
         val tokenLine = line
         val tokenColumn = column
+        val afterWhitespace = isAfterWhitespace(cursor)
+
         val c = advance()
 
         when(c) {
             '}' -> {
                 if(peek() == '}'){
+                    val print = openPrint
+
+                    if(print != null && print.first is HtmlContext.Tag){
+                        var i = cursor + 1
+                        if(i < source.length && joinsAttributeName(source[i])) {
+                            throw LexerException(GLUED_PRINT, print.second)
+                        }
+                        while(i < source.length && source[i].isHtmlWhitespace()) {
+                            i++
+                        }
+                        if(i < source.length && source[i] == '=') {
+                            throw LexerException(GLUED_PRINT, print.second)
+                        }
+                    }
+
                     advance()
                     tokens.add(
                         Token(
@@ -225,11 +317,14 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                     mode = Mode.TEXT
                     isExpressionOpen = false
+                    openPrint = null
                 } else {
                     tokens.add(
                         Token(
@@ -239,13 +334,16 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 }
             }
             '{' -> {
                 braceDepth++
+                blockContexts.addLast(htmlContextTracker.context)
                 tokens.add(
                     Token(
                         type = TokenType.LBRACE,
@@ -254,7 +352,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = tokenLine,
                             column = tokenColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
                 mode = Mode.TEXT
@@ -269,7 +369,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = tokenLine,
                             column = tokenColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
             }
@@ -283,7 +385,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = tokenLine,
                             column = tokenColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
 
@@ -308,7 +412,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 } else {
@@ -320,7 +426,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 }
@@ -334,7 +442,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = tokenLine,
                             column = tokenColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
             }
@@ -347,7 +457,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = tokenLine,
                             column = tokenColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
             }
@@ -361,7 +473,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 } else {
@@ -373,7 +487,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 }
@@ -388,7 +504,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 } else {
@@ -400,7 +518,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 }
@@ -415,7 +535,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 } else {
@@ -427,7 +549,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 }
@@ -442,7 +566,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 } else {
@@ -454,7 +580,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 }
@@ -469,7 +597,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = afterWhitespace
                         )
                     )
                 } else {
@@ -521,6 +651,8 @@ internal class SiluetLexer(
         val tokenLine = line
         val tokenColumn = column
         val currentToken = tokens.last()
+        val afterWhitespace = isAfterWhitespace(cursor)
+
         val c = advance()
 
         when(c) {
@@ -536,6 +668,7 @@ internal class SiluetLexer(
                     )
                 }
                 braceDepth++
+                blockContexts.addLast(htmlContextTracker.context)
                 tokens.add(
                     Token(
                         type = TokenType.LBRACE,
@@ -544,7 +677,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = tokenLine,
                             column = tokenColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
                 mode = Mode.TEXT
@@ -559,7 +694,9 @@ internal class SiluetLexer(
                             filePath = filePath,
                             line = tokenLine,
                             column = tokenColumn
-                        )
+                        ),
+                        htmlContext = htmlContextTracker.context,
+                        afterWhitespace = afterWhitespace
                     )
                 )
                 mode = Mode.EXPRESSION
@@ -601,6 +738,8 @@ internal class SiluetLexer(
 
         val startLine = line
         val startColumn = column
+        val startContext = htmlContextTracker.context
+        var textStartIndex = cursor
 
         val buffer = StringBuilder()
 
@@ -609,6 +748,7 @@ internal class SiluetLexer(
         while(!isAtEnd()) {
             val tokenLine = line
             val tokenColumn = column
+            val tokenStart = cursor
 
             val c = advance()
 
@@ -619,7 +759,7 @@ internal class SiluetLexer(
                         continue
                     }
                     if(depth == 0) {
-                        flushTextToken(buffer, startLine, startColumn, tokens)
+                        flushTextToken(buffer, startLine, startColumn, textStartIndex, startContext, tokens)
                         tokens.add(Token(
                             type = TokenType.LBRACE,
                             value = "{",
@@ -627,8 +767,11 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = isAfterWhitespace(tokenStart)
                         ))
+                        textStartIndex = cursor
                     } else {
                         buffer.append(c)
                     }
@@ -641,7 +784,7 @@ internal class SiluetLexer(
                     }
                     depth--
                     if(depth == 0) {
-                        flushTextToken(buffer, startLine, startColumn, tokens)
+                        flushTextToken(buffer, startLine, startColumn, textStartIndex, startContext, tokens)
                         tokens.add(Token(
                             type = TokenType.RBRACE,
                             value = "}",
@@ -649,7 +792,9 @@ internal class SiluetLexer(
                                 filePath = filePath,
                                 line = tokenLine,
                                 column = tokenColumn
-                            )
+                            ),
+                            htmlContext = htmlContextTracker.context,
+                            afterWhitespace = isAfterWhitespace(tokenStart)
                         ))
                         break
                     } else {
@@ -673,10 +818,12 @@ internal class SiluetLexer(
             }
         }
 
-        flushTextToken(buffer, startLine, startColumn, tokens)
+        flushTextToken(buffer, startLine, startColumn, textStartIndex, startContext, tokens)
     }
 
     private fun scanStringLiteral(quote: Char, tokenLine: Int, tokenColumn: Int, tokens: MutableList<Token>){
+        val afterWhitespace = isAfterWhitespace(cursor - 1)
+
         val buffer = StringBuilder()
         while(!isAtEnd() && peek() != quote) {
             val c = advance()
@@ -713,13 +860,18 @@ internal class SiluetLexer(
                     filePath = filePath,
                     line = tokenLine,
                     column = tokenColumn
-                )
+                ),
+                htmlContext = htmlContextTracker.context,
+                afterWhitespace = afterWhitespace
             )
         )
     }
 
     private fun scanNumberLiteral(firstChar: Char, tokenLine: Int, tokenColumn: Int, tokens: MutableList<Token>){
+        val afterWhitespace = isAfterWhitespace(cursor-1)
+
         val buffer = StringBuilder().append(firstChar)
+
         while(!isAtEnd() && (peek().isDigit() || peek() == '.')) {
             if(peek() == '.' && peek(1) == '.') {
                 break
@@ -734,7 +886,9 @@ internal class SiluetLexer(
                     filePath = filePath,
                     line = tokenLine,
                     column = tokenColumn
-                )
+                ),
+                htmlContext = htmlContextTracker.context,
+                afterWhitespace = afterWhitespace
             )
         )
     }
@@ -751,6 +905,8 @@ internal class SiluetLexer(
             )
         }
 
+        val afterWhitespace = isAfterWhitespace(cursor)
+
         val buffer = StringBuilder()
         while(!isAtEnd() && (peek().isLetterOrDigit() || peek() == '_')) {
             buffer.append(advance())
@@ -764,12 +920,16 @@ internal class SiluetLexer(
                     filePath = filePath,
                     line = tokenLine,
                     column = tokenColumn
-                )
+                ),
+                htmlContext = htmlContextTracker.context,
+                afterWhitespace = afterWhitespace
             )
         )
     }
 
     private fun scanIdentifierOrKeyword(firstChar: Char, tokenLine: Int, tokenColumn: Int, tokens: MutableList<Token>){
+        val afterWhitespace = isAfterWhitespace(cursor - 1)
+
         val buffer = StringBuilder().append(firstChar)
         while(!isAtEnd() && (peek().isLetterOrDigit() || peek() == '_')) {
             buffer.append(advance())
@@ -793,9 +953,45 @@ internal class SiluetLexer(
                     filePath = filePath,
                     line = tokenLine,
                     column = tokenColumn
-                )
+                ),
+                htmlContext = htmlContextTracker.context,
+                afterWhitespace = afterWhitespace
             )
         )
+    }
+
+    private fun checkBlockEnd(openedIn: HtmlContext) {
+        val context = htmlContextTracker.context
+        val location = SourceLocation(
+            filePath = filePath,
+            line = line,
+            column = column
+        )
+
+        if(context != openedIn) {
+            throw LexerException(
+                "A block must end in the same place of the HTML where it starts, e.g. inside the same tag or between tags. Write whole tags in each block.",
+                sourceLocation = location
+            )
+        }
+        if(isTagNameStart(cursor)) {
+            throw LexerException(
+                TAG_START_CUT,
+                sourceLocation = location
+            )
+        }
+        if(context is HtmlContext.Tag) {
+            var i = cursor + 1
+            while(i < source.length && source[i].isHtmlWhitespace()) {
+                i++
+            }
+            if(i < source.length && source[i] == '=') {
+                throw LexerException(
+                    "A block inside a tag cannot be followed by '='. Write the attribute name and its value outside the block or both inside it.",
+                    sourceLocation = location
+                )
+            }
+        }
     }
 
     private fun peek(offset: Int = 0): Char {
@@ -848,6 +1044,32 @@ internal class SiluetLexer(
         return cursor >= source.length
     }
 
+    private fun isAfterWhitespace(start: Int): Boolean {
+        return start > 0 && source[start - 1].isHtmlWhitespace()
+    }
+
+    private fun isGluedToAttributeName(index: Int): Boolean {
+        val previous = source.getOrNull(index - 1)
+            ?: return false
+
+        if(!joinsAttributeName(previous)) {
+            return false
+        }
+        val tagStart = source.lastIndexOf('<', index)
+        return (tagStart until index).any {
+            source[it].isHtmlWhitespace()
+        }
+    }
+
+    private fun joinsAttributeName(c: Char): Boolean {
+        return c.isLetterOrDigit() || c == '-' || c == '_' || c == ':' || c == '.'
+    }
+
+    private fun isTagNameStart(index: Int): Boolean {
+        val previous = source.getOrNull(index - 1)
+        return previous == '<' || (previous == '/' && source.getOrNull(index - 2) == '<')
+    }
+
     private fun calculateSourceLocation(index: Int): SourceLocation {
         val before = source.substring(0, index)
         val line = before.count { it == '\n' } + 1
@@ -858,5 +1080,14 @@ internal class SiluetLexer(
             line = line,
             column = column
         )
+    }
+
+    private companion object {
+        const val GLUED_PRINT =
+            "A value printed inside a tag must be separated from attribute names by whitespace, e.g. <input {{ attributes }}>."
+        const val TAG_NAME_PRINT =
+            "Tag names cannot be printed or come from a directive. Write whole tags in the view, e.g. @if(big) { <h2>…</h2> } @else { <h3>…</h3> }."
+        const val TAG_START_CUT =
+            "A tag start '<' must be followed by the tag name in the same block and the same view."
     }
 }

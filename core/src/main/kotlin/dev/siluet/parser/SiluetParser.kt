@@ -3,6 +3,7 @@ package dev.siluet.parser
 import dev.siluet.directive.BuiltInDirective
 import dev.siluet.SourceLocation
 import dev.siluet.exception.internal.ParseException
+import dev.siluet.lexer.HtmlContext
 import dev.siluet.lexer.Token
 import dev.siluet.lexer.TokenType
 import dev.siluet.schema.SectionSchema
@@ -57,6 +58,7 @@ internal class SiluetParser(
     }
 
     private fun parsePrintNode(): PrintNode {
+        val startToken = previous()
         val expr = parseExpression()
         val filters = mutableListOf<FilterCallNode>()
 
@@ -107,15 +109,26 @@ internal class SiluetParser(
         return PrintNode(
             expression = expr,
             filters = filters,
+            htmlContext = startToken.htmlContext,
+            afterWhitespace = startToken.afterWhitespace,
             sourceLocation = expr.sourceLocation
         )
     }
 
     private fun parseDirective(): SiluetNode? {
+        val atToken = previous()
         val nameToken = consume(TokenType.IDENTIFIER, "Expected a directive name after '@'.")
         val sourceLocation = nameToken.sourceLocation
+        val directive = BuiltInDirective.of(nameToken.value)
 
-        return when (BuiltInDirective.of(nameToken.value)) {
+        if((directive == BuiltInDirective.COMPONENT || directive == BuiltInDirective.SECTIONS) && atToken.htmlContext != HtmlContext.Content) {
+            throw ParseException(
+                "'@${nameToken.value}' can only be used in text between tags, not inside a tag or a comment.",
+                sourceLocation = sourceLocation
+            )
+        }
+
+        return when (directive) {
             BuiltInDirective.IF -> parseIfDirective(sourceLocation)
             BuiltInDirective.FOR -> parseForDirective(sourceLocation)
             BuiltInDirective.COMPONENT -> parseComponentDirective(sourceLocation)

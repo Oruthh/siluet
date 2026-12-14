@@ -1,22 +1,33 @@
 package dev.siluet.lexer
 
+import dev.siluet.exception.internal.InvalidHtmlException
+import dev.siluet.html.isHtmlWhitespace
+
 internal class HtmlContextTracker(
     private val source: String
 ) {
-    var context = HtmlContext.CONTENT
+    var context: HtmlContext = HtmlContext.Content
         private set
     var contextSwitchedAt: Int = -1
         private set
 
     private var resumeAt = -1
-    private var lookaheadContext = HtmlContext.CONTENT
+    private var lookaheadContext: HtmlContext = HtmlContext.Content
 
     private var tagStartIndex: Int = -1
-    private var tagName: String = ""
-    private var rawTextTagName: String = ""
-    private var isEndTag: Boolean = false
     private var afterEquals: Boolean = false
-    private var quote: Char? = null
+    private var hasAttributeName: Boolean = false
+
+    private class ForeignLevel(val tagName: String, val namespace: String) {
+        val integrationPoints = ArrayDeque<String>()
+    }
+
+    private val foreignLevels = ArrayDeque<ForeignLevel>()
+    private var tagOpenedInHtml: Boolean = true
+
+    private var attributeName: String = ""
+
+    private lateinit var currentTag: HtmlContext.Tag
 
     fun advance(currentIndex: Int): HtmlContext {
         if(resumeAt > currentIndex) {
@@ -25,143 +36,304 @@ internal class HtmlContextTracker(
 
         val c = source[currentIndex]
 
-        return when(context) {
-            HtmlContext.CONTENT -> advanceContent(currentIndex, c)
-            HtmlContext.COMMENT -> advanceComment(currentIndex, c)
-            HtmlContext.TAG -> advanceTag(currentIndex, c)
-            HtmlContext.ATTR_VALUE -> advanceAttributeValue(c)
-            HtmlContext.RAW_TEXT -> advanceRawTextTag(currentIndex, c)
+        return when(val current = context) {
+            HtmlContext.Content -> advanceContent(currentIndex, c)
+            HtmlContext.Comment -> advanceComment(currentIndex, c)
+            is HtmlContext.Tag -> advanceTag(currentIndex, c)
+            is HtmlContext.AttributeValue -> advanceAttributeValue(current, c)
+            is HtmlContext.RawText -> advanceRawTextTag(current, currentIndex, c)
+            is HtmlContext.ForeignText -> advanceForeignText(current, currentIndex, c)
+            is HtmlContext.TextOnly -> {
+                if(c == '<' && peek(currentIndex + 1) == '/' && isRawTextEndTagAt(current.tagName, currentIndex + 2)) {
+                    openTag(currentIndex, currentIndex + 2, isEndTag = true)
+                    currentTag
+                } else {
+                    current
+                }
+            }
         }
     }
 
-    fun unclosed(): UnclosedHtml? = when (context) {
-        HtmlContext.CONTENT -> null
-        HtmlContext.RAW_TEXT -> UnclosedHtml(
-            "Unclosed <$rawTextTagName> element: missing </$rawTextTagName>", contextSwitchedAt
+    fun unclosed(): UnclosedHtml? = when (val current = context) {
+        HtmlContext.Content -> null
+        is HtmlContext.RawText -> UnclosedHtml(
+            "Unclosed <${current.tagName}> element: missing </${current.tagName}>", contextSwitchedAt
         )
-        HtmlContext.ATTR_VALUE -> quote
+        is HtmlContext.ForeignText -> UnclosedHtml(
+            "Unclosed <${current.tagName}> element: missing </${current.tagName}>", contextSwitchedAt
+        )
+        is HtmlContext.TextOnly -> UnclosedHtml(
+            "Unclosed <${current.tagName}> element: missing </${current.tagName}>", contextSwitchedAt
+        )
+        is HtmlContext.AttributeValue -> current.quote
             ?.let { UnclosedHtml("Unclosed attribute value: missing closing $it", contextSwitchedAt) }
-            ?: UnclosedHtml("Unclosed tag: missing '>'", tagStartIndex)  // wartość bez cudzysłowu = niedomknięty tag
-        HtmlContext.TAG -> UnclosedHtml("Unclosed tag: missing '>'", contextSwitchedAt)
-        HtmlContext.COMMENT -> UnclosedHtml("Unclosed comment: missing '-->'", contextSwitchedAt)
+            ?: UnclosedHtml("Unclosed tag: missing '>'", tagStartIndex)
+        is HtmlContext.Tag -> UnclosedHtml("Unclosed tag: missing '>'", contextSwitchedAt)
+        is HtmlContext.Comment -> UnclosedHtml("Unclosed comment: missing '-->'", contextSwitchedAt)
     }
 
     private fun advanceContent(index: Int, c: Char): HtmlContext {
         if(c != '<'){
-            return HtmlContext.CONTENT
+            return HtmlContext.Content
         }
 
         if(source.startsWith("<!--", index)) {
-            switchTo(HtmlContext.COMMENT, index)
-            skipTo(HtmlContext.COMMENT, index + 4)
-            return HtmlContext.COMMENT
+            return openComment(index)
         }
 
         val nextC = peek(index + 1)
+        val afterSlash = peek(index + 2)
         when {
-            nextC.isLetter() -> openTag(index, index + 1, false)
-            nextC == '/' -> openTag(index, index + 2, true)
-            nextC == '!' -> openTag(index, index + 2, false) // <!DOCTYPE>
-            else -> return HtmlContext.CONTENT
+            nextC.isAsciiLetter() -> openTag(index, index + 1, false)
+            nextC == '/' && afterSlash.isAsciiLetter() -> openTag(index, index + 2, true)
+            nextC == '!' && matchesAsciiIgnoreCase(index + 2, "doctype") -> return skipDoctype(index)
+            nextC == '!' || nextC == '?' || (nextC == '/' && afterSlash != '{' && afterSlash != '@' && afterSlash != '\u0000') ->
+                throw InvalidHtmlException(
+                    "Invalid markup: '<${nextC}' must start a tag, a comment or <!DOCTYPE>. Use &lt; to print a literal '<'.",
+                    index
+                )
+            else -> return HtmlContext.Content
         }
 
-        return HtmlContext.TAG
+        return context
     }
 
     private fun advanceTag(index: Int, c: Char): HtmlContext {
-        if(afterEquals && !c.isWhitespace()) {
+        if(afterEquals && !c.isHtmlWhitespace()) {
             afterEquals = false
 
             when(c) {
-                '"', '\'' -> {
-                    quote = c
-                    switchTo(HtmlContext.ATTR_VALUE, index)
-                    return HtmlContext.ATTR_VALUE
-                }
-                '>' -> {
-
-                }
-                else -> {
-                    quote = null
-                    switchTo(HtmlContext.ATTR_VALUE, index)
-                    return HtmlContext.ATTR_VALUE
-                }
+                '"', '\'' -> return enterAttributeValue(index, quote = c)
+                '>' -> {}
+                else -> return enterAttributeValue(index, quote = null)
             }
         }
-        when (c) {
-            '=' -> afterEquals = true
-            '>' -> closeTag()
+        when {
+            c == '>' -> closeTag(selfClosing = source.getOrNull(index - 1) == '/')
+            c == '/' -> hasAttributeName = false
+            c.isHtmlWhitespace() -> {}
+            c == '=' && hasAttributeName -> {
+                afterEquals = true
+                attributeName = attributeNameBefore(index)
+            }
+            else -> hasAttributeName = true
         }
-        return HtmlContext.TAG
+        return currentTag
     }
 
-    private fun advanceAttributeValue(c: Char): HtmlContext {
-        val quote = quote
+    private fun enterAttributeValue(index: Int, quote: Char?): HtmlContext {
+        val value = HtmlContext.AttributeValue(
+            tagName = currentTag.tagName,
+            attributeName = attributeName,
+            quote = quote
+        )
+        switchTo(value, index)
+        return value
+    }
+
+    private fun attributeNameBefore(equalsIndex: Int): String {
+        var end = equalsIndex
+        while(end > 0 && source[end - 1].isHtmlWhitespace()) {
+            end--
+        }
+        var start = end
+        while (start > 0 && isAttributeNameChar(source[start - 1])) {
+            start--
+        }
+        return source.substring(start, end)
+    }
+
+    private fun isAttributeNameChar(c: Char): Boolean {
+        return !c.isHtmlWhitespace() && c != '"' && c != '\'' && c != '>' && c != '/' && c != '='
+    }
+
+    private fun advanceAttributeValue(value: HtmlContext.AttributeValue, c: Char): HtmlContext {
+        val quote = value.quote
         if(quote != null){
             if(quote == c){
-                switchTo(HtmlContext.TAG, tagStartIndex)
+                hasAttributeName = false
+                switchTo(currentTag, tagStartIndex)
             }
-            return HtmlContext.ATTR_VALUE
+            return value
         }
 
         return when {
-            c.isWhitespace() -> {
-                switchTo(HtmlContext.TAG, tagStartIndex)
-                HtmlContext.TAG
+            c.isHtmlWhitespace() -> {
+                hasAttributeName = false
+                switchTo(currentTag, tagStartIndex)
+                currentTag
             }
             c == '>' -> {
-                closeTag()
-                HtmlContext.TAG
+                closeTag(selfClosing = false)
+                currentTag
             }
-            else -> HtmlContext.ATTR_VALUE
+            else -> value
         }
     }
 
-    private fun advanceRawTextTag(index: Int, c: Char): HtmlContext {
-        if (c == '<' && peek(index + 1) == '/' && isRawTextEndTagAt(index + 2)) {
-            openTag(index, index + 2, isEndTag = true)
-            return HtmlContext.TAG
+    private fun advanceRawTextTag(rawText: HtmlContext.RawText, index: Int, c: Char): HtmlContext {
+        if (c == '<' && rawText.tagName.asciiLowercase() == "script" && source.startsWith("<!--", index)) {
+            throw InvalidHtmlException(
+                "HTML comments '<!--' are not allowed inside <script>: they can hide its end tag from the browser.",
+                index
+            )
         }
-        return HtmlContext.RAW_TEXT
+        if (c == '<' && peek(index + 1) == '/' && isRawTextEndTagAt(rawText.tagName, index + 2)) {
+            openTag(index, index + 2, isEndTag = true)
+            return currentTag
+        }
+        return rawText
+    }
+
+    private fun advanceForeignText(text: HtmlContext.ForeignText, index: Int, c: Char): HtmlContext {
+        if(c != '<') {
+            return text
+        }
+        val next = peek(index + 1)
+        if(next == '/' && isRawTextEndTagAt(text.tagName, index + 2)) {
+            openTag(index, index + 2, isEndTag = true)
+            return currentTag
+        }
+        if(next.isAsciiLetter() || next == '/' || next == '!' || next == '?') {
+            throw InvalidHtmlException(
+                "Tags and comments are not allowed inside <${text.tagName}> in SVG or MathML: the browser may read them as text or as markup.",
+                index
+            )
+        }
+        return text
+    }
+
+    private fun openComment(index: Int): HtmlContext {
+        val bodyStart = index + 4
+        val abruptEnd = COMMENT_ABRUPT_ENDS.firstOrNull{
+            source.startsWith(it, bodyStart)
+        }
+        if(abruptEnd != null){
+            skipTo(HtmlContext.Comment, bodyStart + abruptEnd.length)
+            return HtmlContext.Comment
+        }
+
+        switchTo(HtmlContext.Comment, index)
+        skipTo(HtmlContext.Comment, bodyStart)
+        return HtmlContext.Comment
     }
 
     private fun advanceComment(index: Int, c: Char): HtmlContext {
-        if (source.startsWith("-->", index)) {
-            switchTo(HtmlContext.CONTENT, -1)
-            skipTo(HtmlContext.COMMENT, index + 3)
-        }
-        return HtmlContext.COMMENT
+        val end = COMMENT_ENDS.firstOrNull {
+            source.startsWith(it, index)
+        } ?: return HtmlContext.Comment
+
+        switchTo(HtmlContext.Content, -1)
+        skipTo(HtmlContext.Comment, index + end.length)
+        return HtmlContext.Comment
     }
 
     private fun openTag(index: Int, nameStartIndex: Int, isEndTag: Boolean) {
+        hasAttributeName = false
+
         var nameEndIndex = nameStartIndex
         while(nameEndIndex < source.length && isTagNameChar(source[nameEndIndex])){
             nameEndIndex++
         }
 
         tagStartIndex = index
-        tagName = source.substring(nameStartIndex, nameEndIndex)
-        this.isEndTag = isEndTag
+        val tagName = source.substring(nameStartIndex, nameEndIndex)
 
-        skipTo(HtmlContext.TAG, nameEndIndex)
-        switchTo(HtmlContext.TAG, index)
+        tagOpenedInHtml = inHtml()
+        val lowerName = tagName.asciiLowercase()
+        val level = foreignLevels.lastOrNull()
+        val integrationPoints = level?.integrationPoints
+
+        if(lowerName == "mglyph" || lowerName == "malignmark") {
+            throw InvalidHtmlException("<$tagName> is not supported in views.", index)
+        }
+
+        when {
+            lowerName == "svg" || lowerName == "math" -> {
+                if (!isEndTag) {
+                    val namespace = if (tagOpenedInHtml || level == null) lowerName else level.namespace
+                    foreignLevels.addLast(ForeignLevel(lowerName, namespace))
+                } else if (level != null && integrationPoints != null && level.tagName == lowerName) {
+                    if (integrationPoints.isNotEmpty()) {
+                        throw InvalidHtmlException(
+                            "'</$tagName>' is ignored by the browser while <${integrationPoints.last()}> is open inside it. Close that element first.",
+                            index
+                        )
+                    }
+                    foreignLevels.removeLast()
+                }
+            }
+            level != null && integrationPoints != null && lowerName in INTEGRATION_POINTS.getValue(level.namespace) -> {
+                if (!isEndTag && integrationPoints.isEmpty()) {
+                    integrationPoints.addLast(lowerName)
+                } else if (isEndTag && integrationPoints.lastOrNull() == lowerName) {
+                    integrationPoints.removeLast()
+                }
+            }
+        }
+
+        val tag = HtmlContext.Tag(
+            tagName = tagName,
+            isEndTag = isEndTag
+        )
+
+        currentTag = tag
+        skipTo(tag, nameEndIndex)
+        switchTo(tag, index)
     }
-    private fun closeTag() {
-        if(!isEndTag && tagName.lowercase() in RAW_TEXT_ELEMENTS){
-            rawTextTagName = tagName
-            switchTo(HtmlContext.RAW_TEXT, tagStartIndex)
+    private fun closeTag(selfClosing: Boolean) {
+        val tag = currentTag
+        val lowerName = tag.tagName.asciiLowercase()
+
+        if(!tag.isEndTag && selfClosing && (lowerName == "svg" || lowerName == "math")) {
+            foreignLevels.removeLastOrNull()
+        }
+
+        if(!tag.isEndTag && !tagOpenedInHtml && (lowerName in RAW_TEXT_ELEMENTS || lowerName in TEXT_ONLY_ELEMENTS)) {
+            switchTo(HtmlContext.ForeignText(tag.tagName), tagStartIndex)
             return
         }
-        switchTo(HtmlContext.CONTENT, -1)
+
+        if(!tag.isEndTag && lowerName in RAW_TEXT_ELEMENTS){
+            switchTo(HtmlContext.RawText(tag.tagName), tagStartIndex)
+            return
+        }
+
+        if(!tag.isEndTag && lowerName in TEXT_ONLY_ELEMENTS) {
+            switchTo(HtmlContext.TextOnly(tag.tagName), tagStartIndex)
+            return
+        }
+
+        switchTo(HtmlContext.Content, -1)
     }
 
-    private fun isRawTextEndTagAt(nameStart: Int): Boolean {
-        val length = rawTextTagName.length
-        if (!source.regionMatches(nameStart, rawTextTagName, 0, length, ignoreCase = true)) {
+    private fun isRawTextEndTagAt(tagName: String, nameStart: Int): Boolean {
+        if (!matchesAsciiIgnoreCase(nameStart, tagName)) {
             return false
         }
-        val after = peek(nameStart + length)
-        return after == '>' || after == '/' || after.isWhitespace()
+        val after = peek(nameStart + tagName.length)
+        return after == '>' || after == '/' || after.isHtmlWhitespace()
+    }
+
+    private fun matchesAsciiIgnoreCase(start: Int, text: String): Boolean {
+        if (start + text.length > source.length) {
+            return false
+        }
+        return text.indices.all { source[start + it].asciiLowercase() == text[it].asciiLowercase() }
+    }
+
+    private fun skipDoctype(index: Int): HtmlContext {
+        val end = source.indexOf('>', index)
+        if (end == -1) {
+            throw InvalidHtmlException("Unclosed <!DOCTYPE>: missing '>'", index)
+        }
+        val doctype = HtmlContext.Tag(tagName = "!DOCTYPE", isEndTag = false)
+        skipTo(doctype, end + 1)
+        return doctype
+    }
+
+    private fun inHtml(): Boolean {
+        return foreignLevels.isEmpty() || foreignLevels.last().integrationPoints.isNotEmpty()
     }
 
     private fun skipTo(htmlContext: HtmlContext, until: Int){
@@ -176,9 +348,20 @@ internal class HtmlContextTracker(
 
     private fun peek(index: Int): Char = if (index < source.length) source[index] else '\u0000'
 
-    private fun isTagNameChar(c: Char): Boolean = c.isLetterOrDigit() || c == '-' || c == ':' || c == '!'
+    private fun isTagNameChar(c: Char): Boolean {
+        return !c.isHtmlWhitespace() && c != '/' && c != '>' && c != '{' && c != '@'
+    }
 
     private companion object {
         val RAW_TEXT_ELEMENTS = setOf("style", "script")
+        val TEXT_ONLY_ELEMENTS = setOf("textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript")
+
+        val INTEGRATION_POINTS = mapOf(
+            "svg" to setOf("foreignobject", "desc"),
+            "math" to setOf("mi", "mo", "mn", "ms", "mtext"),
+        )
+
+        val COMMENT_ENDS = listOf("-->", "--!>")
+        val COMMENT_ABRUPT_ENDS = listOf(">", "->")
     }
 }

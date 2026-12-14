@@ -15,16 +15,8 @@ class SiluetLexerTest {
         val tokens = tokenize(input)
 
         val expected = listOf(
-            Token(TokenType.TEXT, "Hello, world! This is static text.", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 1
-            )),
-            Token(TokenType.EOF, "", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 35
-            ))
+            token(TokenType.TEXT, "Hello, world! This is static text.", column = 1),
+            token(TokenType.EOF, "", column = 35)
         )
         assertTokensMatch(expected, tokens)
     }
@@ -35,46 +27,14 @@ class SiluetLexerTest {
         val tokens = tokenize(input)
 
         val expected = listOf(
-            Token(TokenType.TEXT, "Hello ", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 1
-            )),
-            Token(TokenType.OPEN_EXPR, "{{", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 7
-            )),
-            Token(TokenType.IDENTIFIER, "user", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 9
-            )),
-            Token(TokenType.DOT, ".", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 13
-            )),
-            Token(TokenType.IDENTIFIER, "name", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 14
-            )),
-            Token(TokenType.CLOSE_EXPR, "}}", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 19
-            )),
-            Token(TokenType.TEXT, "!", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 21
-            )),
-            Token(TokenType.EOF, "", sourceLocation = SourceLocation(
-                filePath = "<inline>",
-                line = 1,
-                column = 22
-            ))
+            token(TokenType.TEXT, "Hello ", column = 1),
+            token(TokenType.OPEN_EXPR, "{{", column = 7),
+            token(TokenType.IDENTIFIER, "user", column = 9),
+            token(TokenType.DOT, ".", column = 13),
+            token(TokenType.IDENTIFIER, "name", column = 14),
+            token(TokenType.CLOSE_EXPR, "}}", column = 19),
+            token(TokenType.TEXT, "!", column = 21),
+            token(TokenType.EOF, "", column = 22)
         )
         assertTokensMatch(expected, tokens)
     }
@@ -218,6 +178,14 @@ class SiluetLexerTest {
             tokenize(input)
         }
     }
+
+    private fun token(type: TokenType, value: String, column: Int, line: Int = 1) = Token(
+        type = type,
+        value = value,
+        sourceLocation = SourceLocation(filePath = "<inline>", line = line, column = column),
+        htmlContext = HtmlContext.Content,
+        afterWhitespace = false
+    )
 
     private fun assertTokensMatch(expected: List<Token>, actual: List<Token>) {
         assertEquals(expected.size, actual.size, "Token list size mismatch")

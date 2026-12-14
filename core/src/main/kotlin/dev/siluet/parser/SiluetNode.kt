@@ -1,6 +1,7 @@
 package dev.siluet.parser
 
 import dev.siluet.SourceLocation
+import dev.siluet.lexer.HtmlContext
 
 /**
  * @suppress
@@ -17,6 +18,8 @@ internal data class TextNode(
 internal data class PrintNode(
     val expression: ExpressionNode,
     val filters: List<FilterCallNode> = emptyList(),
+    val htmlContext: HtmlContext,
+    val afterWhitespace: Boolean,
     override val sourceLocation: SourceLocation,
 ) : SiluetNode
 
