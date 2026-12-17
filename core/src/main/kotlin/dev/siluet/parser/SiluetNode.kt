@@ -1,6 +1,7 @@
 package dev.siluet.parser
 
 import dev.siluet.SourceLocation
+import dev.siluet.filter.BuiltInFilter
 import dev.siluet.lexer.HtmlContext
 
 /**
@@ -21,7 +22,13 @@ internal data class PrintNode(
     val htmlContext: HtmlContext,
     val afterWhitespace: Boolean,
     override val sourceLocation: SourceLocation,
-) : SiluetNode
+) : SiluetNode {
+    fun endsWithFilter(vararg filters: BuiltInFilter): Boolean {
+        return filters.any {
+            it.filterName == this.filters.lastOrNull()?.name
+        }
+    }
+}
 
 internal data class IfNode(
     val condition: ExpressionNode,

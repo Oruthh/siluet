@@ -80,6 +80,31 @@ By default, Siluet safely escapes all variables to prevent XSS (Cross-Site Scrip
 
 `rawHTML` works on translations too: <span v-pre>`{{ "key" | t | rawHTML }}`</span> prints the translation without escaping. Use it only with locale files you fully trust. See [Localization](./i18n.md#escaping).
 
+In `<script>`, `<style>`, event handler and `style` attributes `rawHTML` turns off the [JavaScript and CSS encoding](/reference/syntax#printing-values-in-javascript-and-css) too, and prints the value as code. Use it there only for code you fully trust.
+
+### `json`
+Prints a value as a JavaScript/JSON literal. The result is safe in HTML content, in quoted attributes and in JavaScript code, so it can carry data to scripts:
+```html
+<!-- If store.locations is [{"lat": 52.2, "lng": 21.0}] -->
+<div class="map" data-points="{{ store.locations | json }}"></div>
+<!-- Renders: <div class="map" data-points="[{&quot;lat&quot;:52.2,&quot;lng&quot;:21.0}]"></div> -->
+```
+
+| Value | Printed as |
+| :--- | :--- |
+| Text, `SafeHTML`, `Char` | A string in double quotes. Quotes, `\`, `<`, `>`, `&`, `` ` ``, `$`, line breaks, other control characters, U+2028 and U+2029 are written as `\uXXXX`, so the string cannot end a `<script>`, an attribute or a template literal. |
+| Numbers of `java.lang` and `java.math` | A number, e.g. `42`, `10.50`. `NaN` and infinity fail the render. |
+| `Boolean` | `true` or `false` |
+| `null` | `null` |
+| A list, a set or another `Iterable`, an array | An array, e.g. `[1,"a"]` |
+| `Map` | An object; keys are printed as strings, and a `null` key fails the render |
+| Other [printable values](/reference/security#printing-values): enums, dates, `UUID`, `SiluetPrintable`… | Their text as a string |
+| Anything else, such as a template model or a primitive array | Fails the render with `SiluetSecurityException` |
+
+Whole numbers above 2<sup>53</sup> keep all their digits in the output, but JavaScript reads them with less precision; print such IDs as text.
+
+In `<script>` and event handlers every print is already a JavaScript literal, so <span v-pre>`{{ cart | json }}`</span> and <span v-pre>`{{ cart }}`</span> print the same. Inside a JavaScript string and in CSS `json` fails when the view loads, because its quotes would end the string. See [Printing Values in JavaScript and CSS](/reference/syntax#printing-values-in-javascript-and-css).
+
 ---
 
 ## Localization

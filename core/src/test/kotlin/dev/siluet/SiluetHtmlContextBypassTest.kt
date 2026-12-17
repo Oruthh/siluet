@@ -2,9 +2,6 @@ package dev.siluet
 
 import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.SiluetViewException
-import dev.siluet.lexer.HtmlContext
-import dev.siluet.lexer.SiluetLexer
-import dev.siluet.lexer.TokenType
 import dev.siluet.support.InMemorySiluetAssetLoader
 import org.junit.jupiter.api.Test
 import java.util.Locale
@@ -469,10 +466,11 @@ class SiluetHtmlContextBypassTest {
 
     @Test
     fun `end tag with a non-ASCII letter does not end a script`() {
-        listOf("<script>//</\u017Fcript>{{ j }}</script>", "<script>//</scr\u0131pt>{{ j }}</script>").forEach { view ->
-            val print = SiluetLexer(view, "views/test.html").tokenize().first { it.type == TokenType.OPEN_EXPR }
-
-            assertEquals(HtmlContext.RawText("script"), print.htmlContext, "Unexpected context in $view")
+        listOf(
+            "<script>\"</\u017Fcript>\"; var a = {{ j }};</script>",
+            "<script>\"</scr\u0131pt>\"; var a = {{ j }};</script>",
+        ).forEach { view ->
+            assertEquals(view.replace("{{ j }}", "\"\\u000Aalert(1)//\""), render(view, attack), "Unexpected output of $view")
         }
     }
 

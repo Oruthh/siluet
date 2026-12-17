@@ -12,13 +12,18 @@ import dev.siluet.exception.internal.LoopLimitExceededException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.SectionViewNotFoundException
 import dev.siluet.exception.internal.SectionsGroupLoadingException
+import dev.siluet.filter.BuiltInFilter
 import dev.siluet.filter.DeclaredFilter
 import dev.siluet.global.GlobalObjects
 import dev.siluet.global.LocalizationInfo
 import dev.siluet.global.toLocaleInfo
+import dev.siluet.html.CssValue
+import dev.siluet.lexer.EmbeddedPosition
 import dev.siluet.html.HTMLEscape
+import dev.siluet.html.JavaScriptLiteral
 import dev.siluet.html.SafeHTML
 import dev.siluet.html.TagAttributes
+import dev.siluet.html.asSafeHTML
 import dev.siluet.lexer.HtmlContext
 import dev.siluet.pagination.PaginationContext
 import dev.siluet.pagination.PaginationSource
@@ -121,6 +126,65 @@ internal class SiluetRenderer(
             is PrintNode -> {
                 val rawValue = session.evaluator.evaluate(node.expression)
                 val filteredValue = session.evaluator.applyFilters(rawValue, node.filters, session.renderContext)
+
+                if(node.htmlContext.isScript) {
+                    val literal = when {
+                        node.endsWithFilter(BuiltInFilter.RAW_HTML, BuiltInFilter.JSON) && filteredValue is SafeHTML -> {
+                            filteredValue
+                        }
+                        node.htmlContext.embedded == EmbeddedPosition.JS_STRING -> {
+                            JavaScriptLiteral.escapeString(printable(filteredValue, node, session.renderContext))
+                        }
+                        else -> try {
+                            JavaScriptLiteral.of(filteredValue) {
+                                printable(it, node, session.renderContext)
+                            }
+                        } catch (e: IllegalArgumentException) {
+                            throw RenderException(
+                                e.message!!,
+                                sourceLocation = node.sourceLocation,
+                            )
+                        }
+                    }
+                    
+                    val toPrint = if(node.htmlContext is HtmlContext.AttributeValue) {
+                        escapeQuoted(literal.asSafeHTML(), node.htmlContext.quote!!)
+                    } else {
+                        literal
+                    }
+
+                    session.buffer.append(toPrint)
+                    return
+                }
+                if(node.htmlContext.isCss) {
+                    val encoded = when {
+                        node.endsWithFilter(BuiltInFilter.RAW_HTML) && filteredValue is SafeHTML -> filteredValue
+                        else -> {
+                            val text = printable(filteredValue, node, session.renderContext)
+                            when (node.htmlContext.embedded) {
+                                EmbeddedPosition.CSS_STRING -> CssValue.escapeString(text)
+                                else -> if (CssValue.isAllowed(text)) {
+                                    text
+                                } else {
+                                    throw RenderException(
+                                        "Value can't be printed as a CSS value. Print a color, a number with a unit, a name, " +
+                                                "rgb(), rgba(), hsl(), hsla() or var(); for a value you trust use rawHTML.",
+                                        sourceLocation = node.sourceLocation,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    session.buffer.append(
+                        if(node.htmlContext is HtmlContext.AttributeValue) {
+                            escapeQuoted(encoded.asSafeHTML(), node.htmlContext.quote!!)
+                        } else {
+                            encoded
+                        }
+                    )
+                    return
+                }
+
                 when (val context = node.htmlContext) {
                     is HtmlContext.Tag -> {
                         val escapedValue = TagAttributes.render(filteredValue, strictMode, node.afterWhitespace, node.sourceLocation)

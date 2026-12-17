@@ -28,7 +28,7 @@ class BuiltInFilterSignatureTest {
 
     @Test
     fun `engine lists every built-in filter owned by Siluet`() {
-        val names = setOf("rawHTML", "default", "lowercase", "uppercase", "capitalize", "truncate", "t", "date", "number", "percent")
+        val names = setOf("rawHTML", "default", "lowercase", "uppercase", "capitalize", "truncate", "t", "date", "number", "percent", "json")
 
         assertEquals(names, filters.keys)
         assertTrue(filters.values.all { it.owner == "Siluet" })

@@ -2,7 +2,11 @@ package dev.siluet.view
 
 import dev.siluet.directive.DeclaredDirective
 import dev.siluet.exception.internal.ViewValidationException
+import dev.siluet.filter.BuiltInFilter
 import dev.siluet.filter.DeclaredFilter
+import dev.siluet.lexer.EmbeddedPosition
+import dev.siluet.lexer.HtmlContext
+import dev.siluet.lexer.asciiLowercase
 import dev.siluet.parser.ComponentNode
 import dev.siluet.parser.DirectiveNode
 import dev.siluet.parser.FilterCallNode
@@ -24,7 +28,10 @@ internal class ViewValidator(
 
     private fun validate(node: SiluetNode) {
         when(node) {
-            is PrintNode -> node.filters.forEach(::validateFilter)
+            is PrintNode -> {
+                node.filters.forEach(::validateFilter)
+                validatePrint(node)
+            }
             is IfNode -> {
                 validate(node.thenBody)
                 node.elseBody?.let(::validate)
@@ -54,6 +61,32 @@ internal class ViewValidator(
 
         directive.validateCall(node.arguments.size, node.namedArguments.keys, node.body != null)?.let {
             throw ViewValidationException(it, node.sourceLocation)
+        }
+    }
+
+    private fun validatePrint(node: PrintNode) {
+        val context = node.htmlContext
+        val usesJson = node.filters.any {
+            it.name == BuiltInFilter.JSON.filterName
+        }
+
+        if(usesJson && context.embedded == EmbeddedPosition.JS_STRING) {
+            throw ViewValidationException(
+                "The 'json' filter can't be used inside a JavaScript string: values are already escaped there, " +
+                        "e.g. \"Hello {{ name }}\".",
+                node.sourceLocation,
+            )
+        }
+
+        if(usesJson && context.isCss) {
+            throw ViewValidationException("The 'json' filter can't be used in CSS.", node.sourceLocation)
+        }
+
+        if(context is HtmlContext.AttributeValue
+            && context.attributeName.asciiLowercase() == "srcdoc"
+            && !node.endsWithFilter(BuiltInFilter.RAW_HTML)
+        ) {
+            throw ViewValidationException("Values can't be printed in 'srcdoc'. Use rawHTML for HTML you trust.", node.sourceLocation)
         }
     }
 }

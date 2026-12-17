@@ -1,6 +1,7 @@
 package dev.siluet.lexer
 
 import dev.siluet.exception.internal.InvalidHtmlException
+import dev.siluet.html.AttributeRules
 import dev.siluet.html.isHtmlWhitespace
 
 internal class HtmlContextTracker(
@@ -8,6 +9,37 @@ internal class HtmlContextTracker(
 ) {
     var context: HtmlContext = HtmlContext.Content
         private set
+    val printContext: HtmlContext
+        get() = when(val current = context) {
+            is HtmlContext.RawText -> {
+                if(current.isScript){
+                    current.copy(embedded = js.position)
+                } else if (current.isCss) {
+                    current.copy(embedded = css.position)
+                } else {
+                    current
+                }
+            }
+            is HtmlContext.ForeignText -> {
+                if(current.isScript){
+                    current.copy(embedded = js.position)
+                } else if (current.isCss) {
+                    current.copy(embedded = css.position)
+                } else {
+                    current
+                }
+            }
+            is HtmlContext.AttributeValue -> {
+                if(current.isScript){
+                    current.copy(embedded = js.position)
+                } else if (current.isCss) {
+                    current.copy(embedded = css.position)
+                } else {
+                    current
+                }
+            }
+            else -> current
+        }
     var contextSwitchedAt: Int = -1
         private set
 
@@ -29,6 +61,12 @@ internal class HtmlContextTracker(
 
     private lateinit var currentTag: HtmlContext.Tag
 
+    private var referenceSeen = false
+    private var printSeen = false
+
+    private var js = JsScanner()
+    private var css = CssScanner()
+
     fun advance(currentIndex: Int): HtmlContext {
         if(resumeAt > currentIndex) {
             return lookaheadContext
@@ -40,7 +78,7 @@ internal class HtmlContextTracker(
             HtmlContext.Content -> advanceContent(currentIndex, c)
             HtmlContext.Comment -> advanceComment(currentIndex, c)
             is HtmlContext.Tag -> advanceTag(currentIndex, c)
-            is HtmlContext.AttributeValue -> advanceAttributeValue(current, c)
+            is HtmlContext.AttributeValue -> advanceAttributeValue(current, currentIndex, c)
             is HtmlContext.RawText -> advanceRawTextTag(current, currentIndex, c)
             is HtmlContext.ForeignText -> advanceForeignText(current, currentIndex, c)
             is HtmlContext.TextOnly -> {
@@ -122,11 +160,21 @@ internal class HtmlContextTracker(
     }
 
     private fun enterAttributeValue(index: Int, quote: Char?): HtmlContext {
+        referenceSeen = false
+        printSeen = false
+
         val value = HtmlContext.AttributeValue(
             tagName = currentTag.tagName,
             attributeName = attributeName,
             quote = quote
         )
+
+        if(AttributeRules.isEventHandler(value.attributeName)) {
+            js = JsScanner()
+        } else if (value.attributeName.asciiLowercase() == "style") {
+            css = CssScanner()
+        }
+
         switchTo(value, index)
         return value
     }
@@ -147,13 +195,21 @@ internal class HtmlContextTracker(
         return !c.isHtmlWhitespace() && c != '"' && c != '\'' && c != '>' && c != '/' && c != '='
     }
 
-    private fun advanceAttributeValue(value: HtmlContext.AttributeValue, c: Char): HtmlContext {
+    private fun advanceAttributeValue(value: HtmlContext.AttributeValue, index: Int, c: Char): HtmlContext {
         val quote = value.quote
         if(quote != null){
             if(quote == c){
                 hasAttributeName = false
                 switchTo(currentTag, tagStartIndex)
+            } else if (value.isScript || value.isCss) {
+                checkReferences(index, c)
+                if (value.isScript) {
+                    feedJs(index, c)
+                } else {
+                    feedCss(index, c)
+                }
             }
+
             return value
         }
 
@@ -182,23 +238,35 @@ internal class HtmlContextTracker(
             openTag(index, index + 2, isEndTag = true)
             return currentTag
         }
+        if(rawText.isScript) {
+            feedJs(index, c)
+        } else if (rawText.isCss) {
+            feedCss(index, c)
+        }
         return rawText
     }
 
     private fun advanceForeignText(text: HtmlContext.ForeignText, index: Int, c: Char): HtmlContext {
-        if(c != '<') {
-            return text
+        if (c == '<') {
+            val next = peek(index + 1)
+            if (next == '/' && isRawTextEndTagAt(text.tagName, index + 2)) {
+                openTag(index, index + 2, isEndTag = true)
+                return currentTag
+            }
+            if (next.isAsciiLetter() || next == '/' || next == '!' || next == '?') {
+                throw InvalidHtmlException(
+                    "Tags and comments are not allowed inside <${text.tagName}> in SVG or MathML: the browser may read them as text or as markup.",
+                    index
+                )
+            }
         }
-        val next = peek(index + 1)
-        if(next == '/' && isRawTextEndTagAt(text.tagName, index + 2)) {
-            openTag(index, index + 2, isEndTag = true)
-            return currentTag
-        }
-        if(next.isAsciiLetter() || next == '/' || next == '!' || next == '?') {
-            throw InvalidHtmlException(
-                "Tags and comments are not allowed inside <${text.tagName}> in SVG or MathML: the browser may read them as text or as markup.",
-                index
-            )
+        if (text.isScript || text.isCss) {
+            checkReferences(index, c)
+            if (text.isScript) {
+                feedJs(index, c)
+            } else {
+                feedCss(index, c)
+            }
         }
         return text
     }
@@ -290,11 +358,19 @@ internal class HtmlContextTracker(
         }
 
         if(!tag.isEndTag && !tagOpenedInHtml && (lowerName in RAW_TEXT_ELEMENTS || lowerName in TEXT_ONLY_ELEMENTS)) {
+            if(lowerName == "script"){
+                js = JsScanner()
+            } else if(lowerName == "style") {
+                css = CssScanner()
+            }
+
             switchTo(HtmlContext.ForeignText(tag.tagName), tagStartIndex)
             return
         }
 
         if(!tag.isEndTag && lowerName in RAW_TEXT_ELEMENTS){
+            js = JsScanner()
+            css = CssScanner()
             switchTo(HtmlContext.RawText(tag.tagName), tagStartIndex)
             return
         }
@@ -332,6 +408,17 @@ internal class HtmlContextTracker(
         return doctype
     }
 
+    private fun checkReferences(index: Int, c: Char) {
+        val next = peek(index + 1)
+        if (c == '{' && next == '{') {
+            if (referenceSeen) throw InvalidHtmlException(REFERENCES_NEXT_TO_PRINTS, index)
+            printSeen = true
+        } else if (c == '&' && (next.isAsciiLetter() || next == '#')) {
+            if (printSeen) throw InvalidHtmlException(REFERENCES_NEXT_TO_PRINTS, index)
+            referenceSeen = true
+        }
+    }
+
     private fun inHtml(): Boolean {
         return foreignLevels.isEmpty() || foreignLevels.last().integrationPoints.isNotEmpty()
     }
@@ -348,6 +435,26 @@ internal class HtmlContextTracker(
 
     private fun peek(index: Int): Char = if (index < source.length) source[index] else '\u0000'
 
+    private fun feedJs(index: Int, c: Char) {
+        val next = peek(index + 1)
+
+        if (c == '{' && next == '{') {
+            js.print()
+        } else {
+            js.advance(c, next)
+        }
+    }
+
+    private fun feedCss(index: Int, c: Char) {
+        val next = peek(index + 1)
+
+        if(c == '{' && next == '{') {
+            css.print()
+        } else {
+            css.advance(c, next)
+        }
+    }
+
     private fun isTagNameChar(c: Char): Boolean {
         return !c.isHtmlWhitespace() && c != '/' && c != '>' && c != '{' && c != '@'
     }
@@ -363,5 +470,7 @@ internal class HtmlContextTracker(
 
         val COMMENT_ENDS = listOf("-->", "--!>")
         val COMMENT_ABRUPT_ENDS = listOf(">", "->")
+
+        const val REFERENCES_NEXT_TO_PRINTS = "Character references such as &quot; can't be used next to printed values in JavaScript or CSS; write the character itself."
     }
 }

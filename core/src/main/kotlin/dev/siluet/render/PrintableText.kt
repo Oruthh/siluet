@@ -6,7 +6,7 @@ import java.util.Locale
 import java.util.UUID
 
 internal object PrintableText {
-    private val NUMBER_PACKAGES = setOf("java.lang", "java.math")
+    internal val NUMBER_PACKAGES = setOf("java.lang", "java.math")
 
     fun of(input: Any?): CharSequence{
         if(input == null) {

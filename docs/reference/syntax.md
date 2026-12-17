@@ -27,7 +27,7 @@ Siluet views (layouts, sections and components) are plain HTML files with two ad
 <p>{{ product.name }} costs {{ product.price }}</p>
 ```
 
-Every printed value is **HTML-escaped**: `<`, `>`, `&`, `"` and `'` are rendered as text. A value can therefore never inject markup into the page, and it is safe to print inside quoted attribute values (see [Printing Values in Tags and Attributes](#printing-values-in-tags-and-attributes)). To print trusted HTML, use the [`rawHTML`](/reference/filters#rawhtml) filter, or a custom filter that returns [`SafeHTML`](/reference/extending#returning-html).
+Every printed value is **HTML-escaped**: `<`, `>`, `&`, `"` and `'` are rendered as text. A value can therefore never inject markup into the page, and it is safe to print inside quoted attribute values (see [Printing Values in Tags and Attributes](#printing-values-in-tags-and-attributes)). In `<script>`, `<style>`, event handler attributes (`on…`) and `style` attributes HTML escaping does not protect, so there a value is encoded for JavaScript or CSS instead (see [Printing Values in JavaScript and CSS](#printing-values-in-javascript-and-css)). To print trusted HTML, use the [`rawHTML`](/reference/filters#rawhtml) filter, or a custom filter that returns [`SafeHTML`](/reference/extending#returning-html).
 
 Only plain values are printed: text, numbers, booleans, enums, dates and a few others. An object, a list or a map fails the render instead of printing its `toString()`, so print one of its properties or format it with a filter, e.g. <span v-pre>`{{ product.price | money }}`</span>. See [Printing Values](/reference/security#printing-values).
 
@@ -124,6 +124,49 @@ Directives inside tags keep working, e.g. `<input @if(checked) { checked }>`. A 
 
 `@component` and `@sections` can only be used between tags, not inside a tag or a comment, because the view they render starts as text between tags.
 
+### Printing Values in JavaScript and CSS {#printing-values-in-javascript-and-css}
+
+HTML escaping does not protect a value inside JavaScript or CSS: a `\` at the end of one value escapes the quote that closes the string, `${…}` runs code inside a template literal, a value without quotes around it is code, and the browser turns `&#39;` back into `'` before it runs an event handler. Siluet follows the JavaScript and CSS around each print and encodes the value for the place it stands in:
+
+| Where | Example | Printed as |
+| :--- | :--- | :--- |
+| JavaScript code: `<script>` of any `type`, JSON-LD included, `<script>` in SVG and event handler attributes (`on…`) | <span v-pre>`var id = {{ product.id }};`</span> | A JavaScript literal, the same as with the [`json`](/reference/filters#json) filter: `"text"`, `42`, `true`, `null`, `[…]`, `{…}` |
+| A JavaScript string or template literal | <span v-pre>`var a = "Hello {{ name }}";`</span> | The text without quotes; quotes, `\`, `<`, `>`, `&`, `` ` ``, `$`, line breaks and other control characters are written as `\uXXXX` |
+| A CSS value: `<style>`, `<style>` in SVG and `style` attributes | <span v-pre>`color: {{ block.color }};`</span> | Colors, numbers with units, names and `rgb()`, `rgba()`, `hsl()`, `hsla()`, `var()`, separated by spaces, commas or `/`. Any other value fails the render. |
+| A CSS string | <span v-pre>`font-family: "{{ block.font }}";`</span> | The text without quotes; punctuation such as quotes, `\`, `<`, `>`, `/` and `*` is written as `\HEX ` |
+
+```html
+<script>
+    const cart = { id: {{ cart.id }}, items: {{ cart.items }} };
+    const greeting = "Hello {{ customer.name }}";
+    const summary = `{{ cart.count }} items`;
+</script>
+<button onclick="addToCart({{ product.id }})">Add to cart</button>
+<div class="banner" style="--brand: {{ block.color }}; font-family: '{{ block.font }}'"></div>
+```
+
+With `cart.id` `7`, `cart.items` `["lamp", "desk"]` and `customer.name` `Ann "A" O'Neil`, the script renders `const cart = { id: 7, items: ["lamp","desk"] };` and `const greeting = "Hello Ann \u0022A\u0022 O\u0027Neil";`, which JavaScript reads back as the original name.
+
+- **In code, a value is a whole literal.** Text gets its own quotes, so <span v-pre>`{{ id }}`</span> with `1;alert(1)` prints `"1;alert(1)"`, not code. Lists and maps become arrays and objects; `null` prints `null`. `NaN` and infinity fail the render, because JSON has no such values.
+- **In strings, CSS and comments `null` prints nothing.**
+- **`SafeHTML` is encoded like text** here, also a translation or the result of a custom filter: HTML that is safe between tags is not safe code. Only [`rawHTML`](/reference/filters#rawhtml) prints a value as it is in JavaScript and CSS, and `json` in JavaScript code.
+- **Colors and fonts from data** print as they are as long as they are CSS values, e.g. `#0055ff`, `rgb(0 85 255 / 50%)` or `Open Sans, sans-serif`. Check such values when they are saved, e.g. with a color picker, so that a value that is not allowed is a bug rather than a typo.
+
+These prints fail when the view loads, even in a branch that does not run:
+
+| Print | Why |
+| :--- | :--- |
+| In a JavaScript comment or regular expression | There is no safe encoding there |
+| In a CSS comment or a CSS URL: `url(…)`, the string of `@import` and the strings in `image-set(…)` | The browser would load a file from the printed address |
+| With `json` in a JavaScript string or in CSS | `json` adds quotes of its own, which would end the string |
+| In `srcdoc` | Its value is a whole HTML page; use `rawHTML` for HTML you trust |
+| Next to a character reference such as `&quot;` or `&#39;` in the same event handler, `style` attribute or `<script>` and `<style>` in SVG | The browser decodes the reference before it runs the code, so Siluet cannot tell where a string starts; write the character itself, e.g. <span v-pre>`onclick="greet('{{ name }}')"`</span> |
+
+::: warning Limits
+- Siluet tells a regular expression from a division by the code before the `/`, as browsers do. A regular expression right after `)`, such as `if (ok) /x/.test(s)`, is read as a division; wrap it in braces: `if (ok) { /x/.test(s) }`.
+- An address printed into JavaScript is encoded as a string, but its scheme is not checked: <span v-pre>`location.href = "{{ next }}"`</span> still follows a `javascript:` address. Don't print addresses from untrusted data into JavaScript.
+:::
+
 ## Expressions
 
 The same expression language is used in <span v-pre>`{{ }}`</span> and in directive arguments such as `@if(...)`.
@@ -217,6 +260,7 @@ A few places need extra care, because the browser reads them differently than th
 - **HTML comments.** A `-` in a value printed inside a comment is written as `&#45;`, so a value can never end the comment early.
 - **SVG and MathML.** Inside `<svg>` and `<math>`, the browser reads `<style>`, `<script>`, `<title>` and `<textarea>` as markup, not as text. Siluet keeps <span v-pre>`{{ }}`</span> working there, and directives stay off in `<style>` and `<script>` as everywhere else, but tags and comments inside these elements fail when the view loads. `<style>` with plain CSS, `@media` included, works as usual.
 - **`<script>`.** An HTML comment `<!--` inside a script fails when the view loads, because it can hide the end of the script from the browser.
+- **JavaScript and CSS.** Values printed in `<script>`, `<style>`, event handler and `style` attributes are encoded for JavaScript or CSS, see [Printing Values in JavaScript and CSS](#printing-values-in-javascript-and-css).
 
 In practice this means:
 
@@ -230,7 +274,7 @@ In practice this means:
 </style>
 ```
 
-**JavaScript and JSON-LD work as they are.** Braces, `@` keys, regular expressions and backslashes in `<script>` are copied verbatim, while <span v-pre>`{{ }}`</span> is still evaluated:
+**JavaScript and JSON-LD work as they are.** Braces, `@` keys, regular expressions and backslashes in `<script>` are copied verbatim, while <span v-pre>`{{ }}`</span> is still evaluated and its value is escaped for the JSON string it stands in:
 
 ```html
 <script type="application/ld+json">
@@ -302,9 +346,11 @@ In attribute values, `<style>` and `<script>`, escapes are **not** processed: ev
 
 ```html
 <script>
-    const template = "{{ "{{" }} name {{ "}}" }}"; // const template = "{{ name }}";
+    const template = "{{ "{{" }} name {{ "}}" }}";
 </script>
 ```
+
+This renders <span v-pre>`const template = "{{ name }}";`</span>. Prints inside a JavaScript comment fail when the view loads, so keep such notes outside the script.
 
 ---
 
@@ -339,6 +385,11 @@ Syntax errors are reported when a view is compiled, with the file, line and colu
 | `Tags and comments are not allowed inside <style> in SVG or MathML: …` (also `<script>`, `<title>`, `<textarea>`, …) | the `<` |
 | `'</svg>' is ignored by the browser while <foreignobject> is open inside it. Close that element first.` (also `</math>` and the other elements that switch back to HTML) | the `<` of the end tag |
 | `<mglyph> is not supported in views.` (also `<malignmark>`) | the `<` of the tag |
+| `Values can't be printed inside a JavaScript comment.` (also `… a JavaScript regular expression.` and `… a CSS comment.`) | the print |
+| `Values can't be printed in CSS URLs: url(), @import or image-set().` | the print |
+| `Character references such as &quot; can't be used next to printed values in JavaScript or CSS; …` | the print, or the `&` when the reference comes after the print |
+| `The 'json' filter can't be used inside a JavaScript string: …` (also `The 'json' filter can't be used in CSS.`) | the printed expression |
+| `Values can't be printed in 'srcdoc'. Use rawHTML for HTML you trust.` | the printed expression |
 
 ```text
 Unclosed <style> element: missing </style> at /theme/sections/hero.html:4:5

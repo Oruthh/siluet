@@ -121,7 +121,7 @@ internal class SiluetLexer(
                 val exprColumn = column
                 val afterWhitespace = isAfterWhitespace(cursor)
 
-                val context = htmlContextTracker.context
+                val context = htmlContextTracker.printContext
                 val location = SourceLocation(
                     filePath = filePath,
                     line = exprLine,
@@ -141,6 +141,14 @@ internal class SiluetLexer(
                     throw LexerException(TAG_NAME_PRINT, location)
                 }
 
+                when (context.embedded) {
+                    EmbeddedPosition.JS_COMMENT -> throw LexerException("Values can't be printed inside a JavaScript comment.", location)
+                    EmbeddedPosition.JS_REGEX -> throw LexerException("Values can't be printed inside a JavaScript regular expression.", location)
+                    EmbeddedPosition.CSS_COMMENT -> throw LexerException("Values can't be printed inside a CSS comment.", location)
+                    EmbeddedPosition.CSS_URL -> throw LexerException("Values can't be printed in CSS URLs: url(), @import or image-set().", location)
+                    else -> {}
+                }
+
                 openPrint = context to location
 
                 advance()
@@ -150,7 +158,7 @@ internal class SiluetLexer(
                         type = TokenType.OPEN_EXPR,
                         value = "{{",
                         sourceLocation = location,
-                        htmlContext = htmlContextTracker.context,
+                        htmlContext = context,
                         afterWhitespace = afterWhitespace
                     )
                 )

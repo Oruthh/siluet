@@ -1,6 +1,7 @@
 package dev.siluet.filter
 
 import dev.siluet.filter.date.DateFilter
+import dev.siluet.filter.json.JsonFilter
 import dev.siluet.filter.number.NumberFilter
 import dev.siluet.filter.number.PercentFilter
 import dev.siluet.filter.string.CapitalizeFilter
@@ -21,7 +22,8 @@ internal enum class BuiltInFilter(val filterName: String, private val create: ()
     TRANSLATE("t", { TranslationFilter() }),
     DATE("date", { DateFilter() }),
     NUMBER("number", { NumberFilter() }),
-    PERCENT("percent", { PercentFilter() });
+    PERCENT("percent", { PercentFilter() }),
+    JSON("json", { JsonFilter() });
 
     companion object {
         /** Owner of built-in filters in their signatures. */

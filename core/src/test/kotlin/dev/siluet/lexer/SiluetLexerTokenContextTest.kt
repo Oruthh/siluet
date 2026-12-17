@@ -136,12 +136,12 @@ class SiluetLexerTokenContextTest {
 
     @Test
     fun `print in a script is raw text of the script`() {
-        assertEquals(HtmlContext.RawText(tagName = "script"), printContext("<script>var a = {{ x }};</script>"))
+        assertEquals(HtmlContext.RawText(tagName = "script", embedded = EmbeddedPosition.JS_CODE), printContext("<script>var a = {{ x }};</script>"))
     }
 
     @Test
     fun `print in a style is raw text of the style`() {
-        assertEquals(HtmlContext.RawText(tagName = "style"), printContext("<style>.a { color: {{ c }}; }</style>"))
+        assertEquals(HtmlContext.RawText(tagName = "style", embedded = EmbeddedPosition.CSS_VALUE), printContext("<style>.a { color: {{ c }}; }</style>"))
     }
 
     @Test

@@ -181,6 +181,8 @@ Any other value, such as a template model, a list, a map, an array or `Unit`, fa
 
 Inside tags and attribute values further rules apply: values must be quoted, and a print directly inside a tag renders attributes. See [Printing Values in Tags and Attributes](/reference/syntax#printing-values-in-tags-and-attributes).
 
+In JavaScript and CSS a value is encoded for that language, and in JavaScript code lists and maps are printed as arrays and objects. See [Printing Values in JavaScript and CSS](/reference/syntax#printing-values-in-javascript-and-css).
+
 Objects still work everywhere else: in `@if` and `@for`, with `size` and `empty`, as component arguments and as the input of filters. Print one of their properties, or format them with a filter. When a registered filter accepts the value, directly or through a [value adapter](/reference/extending#value-adapters), the error names it:
 
 ```text

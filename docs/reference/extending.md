@@ -237,13 +237,15 @@ filter<String>("icon") {
 `asSafeHTML()` turns off escaping for the whole value. Never call it on user input or other untrusted text that has not been escaped, or the page becomes open to cross-site scripting (XSS).
 :::
 
+In `<script>`, `<style>`, event handler and `style` attributes a `SafeHTML` result is encoded like text, because HTML that is safe between tags is not safe code. Only `rawHTML`, and `json` in JavaScript code, print as they are there. See [Printing Values in JavaScript and CSS](/reference/syntax#printing-values-in-javascript-and-css).
+
 `SafeHTML` passes through filters that do not change it, such as `default`, but built-in text filters (`uppercase`, `truncate`...) reject it with `expected a String value, got SafeHTML`, because changing HTML as plain text would break it. Put such filters before the one that returns HTML.
 
 ### Rules
 
 A few rules apply to every filter:
 
-- **The result is escaped when printed**, like any other value. To output markup, return it as `SafeHTML` (see [Returning HTML](#returning-html)).
+- **The result is escaped when printed**, like any other value, for the place it is printed in: HTML, JavaScript or CSS. To output markup, return it as `SafeHTML` (see [Returning HTML](#returning-html)).
 - **Exceptions become template errors.** If a filter throws, the render fails with a `SiluetViewException` whose location points at the filter in the template. Siluet adds the name the filter was called by, so the message reads `Filter '<name>' failed: <your message>`. Write the message as the rest of that sentence, without the filter name, e.g. `expects a positive number, got -3`. An exception without a message is reported by its type, e.g. `Filter 'money' failed: IllegalStateException`.
 - **Names are unique.** Registering a filter under the name of a built-in filter (`date`, `t`, `default`...) throws an `IllegalArgumentException`, and so does registering the same name twice, whether by the application or by a [plugin](#plugins). The error is raised by the `filter(...)` call itself and names whoever registered the name first.
 - **Filters must be thread-safe.** One `Siluet` instance renders many pages in parallel and shares its filters; keep per-call state in local variables.
