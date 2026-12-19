@@ -183,6 +183,8 @@ Inside tags and attribute values further rules apply: values must be quoted, and
 
 In JavaScript and CSS a value is encoded for that language, and in JavaScript code lists and maps are printed as arrays and objects. See [Printing Values in JavaScript and CSS](/reference/syntax#printing-values-in-javascript-and-css).
 
+In URL attributes such as `href` and `src` the scheme of a printed address is checked, so `javascript:` links never reach the page, and each value is percent-encoded for the part of the URL it stands in. See [Printing Values in URLs](/reference/syntax#printing-values-in-urls).
+
 Objects still work everywhere else: in `@if` and `@for`, with `size` and `empty`, as component arguments and as the input of filters. Print one of their properties, or format them with a filter. When a registered filter accepts the value, directly or through a [value adapter](/reference/extending#value-adapters), the error names it:
 
 ```text

@@ -80,7 +80,7 @@ By default, Siluet safely escapes all variables to prevent XSS (Cross-Site Scrip
 
 `rawHTML` works on translations too: <span v-pre>`{{ "key" | t | rawHTML }}`</span> prints the translation without escaping. Use it only with locale files you fully trust. See [Localization](./i18n.md#escaping).
 
-In `<script>`, `<style>`, event handler and `style` attributes `rawHTML` turns off the [JavaScript and CSS encoding](/reference/syntax#printing-values-in-javascript-and-css) too, and prints the value as code. Use it there only for code you fully trust.
+In `<script>`, `<style>`, event handler and `style` attributes `rawHTML` turns off the [JavaScript and CSS encoding](/reference/syntax#printing-values-in-javascript-and-css) too, and prints the value as code. In URL attributes such as `href` it turns off the [scheme check and URL encoding](/reference/syntax#printing-values-in-urls). Use it there only for code and addresses you fully trust.
 
 ### `json`
 Prints a value as a JavaScript/JSON literal. The result is safe in HTML content, in quoted attributes and in JavaScript code, so it can carry data to scripts:
@@ -104,6 +104,32 @@ Prints a value as a JavaScript/JSON literal. The result is safe in HTML content,
 Whole numbers above 2<sup>53</sup> keep all their digits in the output, but JavaScript reads them with less precision; print such IDs as text.
 
 In `<script>` and event handlers every print is already a JavaScript literal, so <span v-pre>`{{ cart | json }}`</span> and <span v-pre>`{{ cart }}`</span> print the same. Inside a JavaScript string and in CSS `json` fails when the view loads, because its quotes would end the string. See [Printing Values in JavaScript and CSS](/reference/syntax#printing-values-in-javascript-and-css).
+
+### `url`
+Checks the scheme of an address and encodes it like a print at the [start of a URL attribute](/reference/syntax#printing-values-in-urls). Use it where Siluet cannot tell that a value is an address: in `<script>`, in JSON and in attributes read by your JavaScript.
+```html
+<!-- If next is "javascript:alert(1)" -->
+<script>location.href = "{{ next | url }}";</script>
+<!-- Renders: <script>location.href = "about:invalid#siluet";</script> -->
+
+<!-- If product.link is "/products/lamp desk" -->
+<button data-href="{{ product.link | url }}">Open</button>
+<!-- Renders: <button data-href="/products/lamp%20desk">Open</button> -->
+```
+
+Relative addresses and the [allowed schemes](/reference/syntax#allowed-schemes) are printed; any other scheme becomes `about:invalid#siluet`, or fails the render in [strict mode](/guide/getting-started#strict-mode). The result is text, so the place it is printed in still encodes it: in a JavaScript string it is escaped like any text.
+
+In URL attributes the filter adds nothing, because Siluet already checks them. At the start of the URL its result is printed as it is; anywhere else in the URL it is encoded once more, e.g. <span v-pre>`href="/{{ next | url }}"`</span> with `/evil.example` prints `/%2Fevil.example`.
+
+### `urlComponent`
+Percent-encodes a value as one part of a URL, like JavaScript's `encodeURIComponent`: everything except `A-Z a-z 0-9 - . _ ~` is encoded, as UTF-8.
+```html
+<!-- If query is "lamp & desk" -->
+<script>fetch("/api/search?q={{ query | urlComponent }}");</script>
+<!-- Renders: <script>fetch("/api/search?q=lamp%20%26%20desk");</script> -->
+```
+
+URL attributes don't encode its result again, so <span v-pre>`href="/search?q={{ query | urlComponent }}"`</span> prints the same as <span v-pre>`href="/search?q={{ query }}"`</span>.
 
 ---
 

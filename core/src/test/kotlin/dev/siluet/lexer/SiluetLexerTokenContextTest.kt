@@ -113,7 +113,7 @@ class SiluetLexerTokenContextTest {
     @Test
     fun `print among static text in a value is in the value`() {
         assertEquals(
-            HtmlContext.AttributeValue(tagName = "a", attributeName = "href", quote = '"'),
+            HtmlContext.AttributeValue(tagName = "a", attributeName = "href", quote = '"', embedded = EmbeddedPosition.URL_PATH),
             printContext("""<a href="/p/{{ id }}?x=1">x</a>"""),
         )
     }
@@ -122,7 +122,7 @@ class SiluetLexerTokenContextTest {
     fun `second attribute value has its own name`() {
         val source = """<a title="{{ t }}" href="/{{ id }}">x</a>"""
 
-        assertEquals(HtmlContext.AttributeValue(tagName = "a", attributeName = "href", quote = '"'), printContext(source, occurrence = 1))
+        assertEquals(HtmlContext.AttributeValue(tagName = "a", attributeName = "href", quote = '"', embedded = EmbeddedPosition.URL_PATH_AFTER_SLASH), printContext(source, occurrence = 1))
     }
 
     @Test

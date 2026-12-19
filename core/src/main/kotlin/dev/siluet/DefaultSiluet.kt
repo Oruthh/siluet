@@ -59,7 +59,8 @@ class DefaultSiluet(
             directives = config.declaredDirectives,
             valueAdapters = ValueAdapters(
                 adapters = config.adapters
-            )
+            ),
+            allowedUrlSchemes = config.allowedUrlSchemes
         )
 
         cacheBudget = CacheBudget(

@@ -171,6 +171,9 @@ val siluet = Siluet {
     // Fail on undefined variables, properties and translation keys instead of printing nothing (default: false)
     strictMode = true
 
+    // Schemes allowed in printed URLs, e.g. in href and src (default: http, https, mailto, tel, sms)
+    allowedUrlSchemes = setOf("http", "https", "mailto", "tel", "sms", "whatsapp")
+
     // Limits of the theme caches; least recently used entries are evicted first
     cache {
         maxEntriesPerTheme = 1_000        // compiled views, templates, section groups and translations per theme (default: 500)

@@ -21,7 +21,8 @@ private class ScriptOpaque
  * - CSS values (`<style>`, `style`): only colors, numbers with units, names and a few functions are printed,
  *   anything else fails the render;
  * - inside a CSS string: the value is escaped as `\HEX `;
- * - CSS comments and `url()`: the view fails to load;
+ * - CSS comments, `url()` without quotes and `@import`: the view fails to load (quoted URLs are covered by
+ *   [SiluetUrlPrintingTest]);
  * - `srcdoc`: the view fails to load.
  *
  * `rawHTML` prints a value as it is in JavaScript code and strings, CSS values and strings and `srcdoc`.
@@ -545,23 +546,22 @@ class SiluetScriptAndStylePrintingTest {
     }
 
     @Test
-    fun `print in url fails when the view loads`() {
+    fun `print in url without quotes fails when the view loads`() {
         listOf(
             "<style>.a { background: url({{ x }}) }</style>",
-            "<style>.a { background: url(\"{{ x }}\") }</style>",
             "<style>.a { background: URL( {{ x }} ) }</style>",
             "<div style=\"background: url({{ x }})\"></div>",
-        ).forEach { view -> assertLoadError(view, "url()") }
+            "<div style=\"background: url(/img/{{ x }})\"></div>",
+        ).forEach { view -> assertLoadError(view, "must be quoted") }
     }
 
     @Test
-    fun `print in a CSS string that is a URL fails when the view loads`() {
+    fun `print in @import fails when the view loads`() {
         listOf(
             "<style>@import \"{{ x }}\";</style>",
             "<style>@IMPORT '{{ x }}';</style>",
-            "<div style=\"background-image: image-set('{{ x }}' 1x)\"></div>",
-            "<style>.a { background-image: -webkit-image-set(\"{{ x }}\" 1x) }</style>",
-        ).forEach { view -> assertLoadError(view, "url()") }
+            "<style>@import \"/css/{{ x }}.css\";</style>",
+        ).forEach { view -> assertLoadError(view, "@import") }
     }
 
     @Test

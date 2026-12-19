@@ -11,6 +11,8 @@ import dev.siluet.filter.string.RawHTMLFilter
 import dev.siluet.filter.string.TranslationFilter
 import dev.siluet.filter.string.TruncateFilter
 import dev.siluet.filter.string.UpperCaseFilter
+import dev.siluet.filter.url.UrlComponentFilter
+import dev.siluet.filter.url.UrlFilter
 
 internal enum class BuiltInFilter(val filterName: String, private val create: () -> SiluetFilter<*>) {
     RAW_HTML("rawHTML", { RawHTMLFilter() }),
@@ -23,7 +25,9 @@ internal enum class BuiltInFilter(val filterName: String, private val create: ()
     DATE("date", { DateFilter() }),
     NUMBER("number", { NumberFilter() }),
     PERCENT("percent", { PercentFilter() }),
-    JSON("json", { JsonFilter() });
+    JSON("json", { JsonFilter() }),
+    URL("url", { UrlFilter() }),
+    URL_COMPONENT("urlComponent", { UrlComponentFilter() });
 
     companion object {
         /** Owner of built-in filters in their signatures. */

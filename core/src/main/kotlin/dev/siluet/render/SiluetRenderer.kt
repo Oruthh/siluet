@@ -18,12 +18,15 @@ import dev.siluet.global.GlobalObjects
 import dev.siluet.global.LocalizationInfo
 import dev.siluet.global.toLocaleInfo
 import dev.siluet.html.CssValue
+import dev.siluet.html.EncodedUrl
 import dev.siluet.lexer.EmbeddedPosition
 import dev.siluet.html.HTMLEscape
 import dev.siluet.html.JavaScriptLiteral
 import dev.siluet.html.SafeHTML
 import dev.siluet.html.TagAttributes
+import dev.siluet.html.UrlEncoder
 import dev.siluet.html.asSafeHTML
+import dev.siluet.html.isHtmlWhitespace
 import dev.siluet.lexer.HtmlContext
 import dev.siluet.pagination.PaginationContext
 import dev.siluet.pagination.PaginationSource
@@ -48,7 +51,8 @@ internal class SiluetRenderer(
     private val accessor: PropertyAccessor = CachedReflectionPropertyAccessor(),
     private val filters: Map<String, DeclaredFilter> = emptyMap(),
     private val directives: Map<String, DeclaredDirective> = emptyMap(),
-    private val valueAdapters: ValueAdapters = ValueAdapters.EMPTY
+    private val valueAdapters: ValueAdapters = ValueAdapters.EMPTY,
+    private val allowedUrlSchemes: Set<String> = setOf("http", "https", "mailto", "tel", "sms"),
 ) {
     fun render(
         nodes: List<SiluetNode>,
@@ -63,7 +67,9 @@ internal class SiluetRenderer(
             localeRegistry = theme.translations,
             defaultLocale = theme.translations.defaultLocale,
             renderAttributes = theme.renderAttributes,
-            valueAdapters = valueAdapters
+            valueAdapters = valueAdapters,
+            allowedUrlSchemes = allowedUrlSchemes,
+            strictMode = strictMode,
         )
 
         val globals = GlobalObjects(
@@ -126,6 +132,22 @@ internal class SiluetRenderer(
             is PrintNode -> {
                 val rawValue = session.evaluator.evaluate(node.expression)
                 val filteredValue = session.evaluator.applyFilters(rawValue, node.filters, session.renderContext)
+
+                if(node.htmlContext.embedded.isUrl) {
+                    val encoded: CharSequence = when {
+                        node.endsWithFilter(BuiltInFilter.RAW_HTML) && filteredValue is SafeHTML -> filteredValue
+                        filteredValue is EncodedUrl -> filteredValue
+                        else -> encodeUrl(printable(filteredValue, node, session.renderContext), node)
+                    }
+                    session.buffer.append(
+                        if(node.htmlContext is HtmlContext.AttributeValue) {
+                            escapeQuoted(encoded, node.htmlContext.quote!!)
+                        } else {
+                            encoded
+                        }
+                    )
+                    return
+                }
 
                 if(node.htmlContext.isScript) {
                     val literal = when {
@@ -525,7 +547,95 @@ internal class SiluetRenderer(
         return text.toString().replace(quote.toString(), if(quote == '"') "&quot;" else "&#39;")
     }
 
+    private fun encodeUrl(text: CharSequence, node: PrintNode): CharSequence {
+        return when(node.htmlContext.embedded) {
+            EmbeddedPosition.URL_START -> checkedStart(text, node)
+            EmbeddedPosition.URL_PATH -> UrlEncoder.path(text, false)
+            EmbeddedPosition.URL_PATH_AFTER_SLASH -> UrlEncoder.path(text, true)
+            EmbeddedPosition.SRCSET_START -> srcset(text, node)
+            EmbeddedPosition.PING_START -> text.split(' ', '\t', '\n', '\r', '\u000C').filter {
+                it.isNotEmpty()
+            }.joinToString(" ") {
+                checkedStart(it, node)
+            }
+            EmbeddedPosition.SRCSET_DESCRIPTOR -> UrlEncoder.component(text)
+            else -> UrlEncoder.component(text)
+        }
+    }
+
+    private fun srcset(text: CharSequence, node: PrintNode): CharSequence {
+        return parseSrcset(text.toString()).joinToString(", ") { (url, descriptors) ->
+            val checked = checkedStart(url, node)
+            if(checked == UrlEncoder.INVALID_URL || descriptors.any { !SRCSET_DESCRIPTOR.matches(it) }) {
+                if(strictMode && checked != UrlEncoder.INVALID_URL) {
+                    throw RenderException(
+                        "Invalid srcset descriptor in '$url'.",
+                        sourceLocation = node.sourceLocation
+                    )
+                }
+                UrlEncoder.INVALID_URL
+            } else {
+                (listOf(checked) + descriptors).joinToString(" ")
+            }
+        }
+    }
+
+    private fun checkedStart(text: CharSequence, node: PrintNode): String {
+        return when(val result = UrlEncoder.start(text, allowedUrlSchemes)) {
+            is UrlEncoder.Start.Allowed -> result.url
+            is UrlEncoder.Start.Rejected -> {
+                if(strictMode) {
+                    throw RenderException(
+                        "URL scheme '${result.scheme}' is not allowed in '${urlPlace(node)}'.",
+                        sourceLocation = node.sourceLocation,
+                    )
+                }
+                UrlEncoder.INVALID_URL
+            }
+        }
+    }
+
+    private fun urlPlace(node: PrintNode): String {
+        return when(val context = node.htmlContext) {
+            is HtmlContext.AttributeValue -> context.attributeName
+            else -> "url()"
+        }
+    }
+
+    private fun parseSrcset(text: String): List<Pair<String, List<String>>> {
+        val candidates = mutableListOf<Pair<String, List<String>>>()
+        var i = 0;
+        while (true) {
+            while (i < text.length && (text[i].isHtmlWhitespace() || text[i] == ',')) {
+                i++
+            }
+            if(i >= text.length) {
+                return candidates
+            }
+            val urlStart = i
+            while (i < text.length && !text[i].isHtmlWhitespace()) {
+                i++
+            }
+            val url = text.substring(urlStart, i)
+            if(url.endsWith(",")) {
+                candidates += url.trimEnd(',') to emptyList()
+                continue
+            }
+            val descriptorStart = i
+            while (i < text.length && text[i] != ',') {
+                i++
+            }
+            candidates += url to text.substring(descriptorStart, i).split(' ', '\t', '\n', '\r', '\u000C').filter {
+                it.isNotEmpty()
+            }
+        }
+    }
+
     private fun escapeComment(text: CharSequence): String {
         return HTMLEscape.escape(text).replace("-", "&#45;")
+    }
+
+    companion object {
+        private val SRCSET_DESCRIPTOR = Regex("\\d*\\.?\\d+[wxh]")
     }
 }

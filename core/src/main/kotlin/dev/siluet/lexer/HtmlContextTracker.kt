@@ -34,6 +34,10 @@ internal class HtmlContextTracker(
                     current.copy(embedded = js.position)
                 } else if (current.isCss) {
                     current.copy(embedded = css.position)
+                } else if (current.isUrl) {
+                    current.copy(embedded = url.position)
+                } else if (current.isUrlList) {
+                    current.copy(embedded = urlList.position)
                 } else {
                     current
                 }
@@ -66,6 +70,8 @@ internal class HtmlContextTracker(
 
     private var js = JsScanner()
     private var css = CssScanner()
+    private var url = UrlScanner()
+    private var urlList = UrlListScanner(false)
 
     fun advance(currentIndex: Int): HtmlContext {
         if(resumeAt > currentIndex) {
@@ -173,6 +179,12 @@ internal class HtmlContextTracker(
             js = JsScanner()
         } else if (value.attributeName.asciiLowercase() == "style") {
             css = CssScanner()
+        } else if (value.attributeName.asciiLowercase() in setOf("srcset", "imagesrcset")) {
+            urlList = UrlListScanner(true)
+        } else if (value.attributeName.asciiLowercase() == "ping") {
+            urlList = UrlListScanner(false)
+        } else if(AttributeRules.isUrl(value.attributeName)) {
+            url = UrlScanner()
         }
 
         switchTo(value, index)
@@ -207,6 +219,12 @@ internal class HtmlContextTracker(
                     feedJs(index, c)
                 } else {
                     feedCss(index, c)
+                }
+            } else if (value.isUrl || value.isUrlList) {
+                if (value.isUrl) {
+                    feedUrl(index, c)
+                } else  {
+                    feedUrlList(index, c)
                 }
             }
 
@@ -450,8 +468,29 @@ internal class HtmlContextTracker(
 
         if(c == '{' && next == '{') {
             css.print()
-        } else {
-            css.advance(c, next)
+        } else if (!css.advance(c, next)) {
+            throw InvalidHtmlException(START_FOLLOWED_BY_COLON, index)
+        }
+    }
+
+    private fun feedUrl(index: Int, c: Char) {
+        if(c == '{' && peek(index + 1) == '{') {
+            url.print()
+        } else if (!url.advance(c, source.startsWith("&amp;", index))) {
+            if(c == '&') {
+                throw InvalidHtmlException(START_FOLLOWED_BY_REFERENCE, index)
+            }
+            throw InvalidHtmlException(START_FOLLOWED_BY_COLON, index)
+        }
+    }
+
+    private fun feedUrlList(index: Int, c: Char) {
+        val next = peek(index + 1)
+
+        if(c == '{' && next == '{') {
+            urlList.print()
+        } else if (!urlList.advance(c, next)) {
+            throw InvalidHtmlException(START_FOLLOWED_BY_COLON, index)
         }
     }
 
@@ -472,5 +511,7 @@ internal class HtmlContextTracker(
         val COMMENT_ABRUPT_ENDS = listOf(">", "->")
 
         const val REFERENCES_NEXT_TO_PRINTS = "Character references such as &quot; can't be used next to printed values in JavaScript or CSS; write the character itself."
+        const val START_FOLLOWED_BY_REFERENCE = "Only &amp; can follow a value printed at the start of a URL; write other characters themselves."
+        const val START_FOLLOWED_BY_COLON = "A value printed at the start of a URL can't be followed by ':'. Print the whole URL instead, e.g. href=\"{{ url }}\"."
     }
 }

@@ -9,5 +9,19 @@ internal enum class EmbeddedPosition {
     CSS_VALUE,
     CSS_STRING,
     CSS_COMMENT,
-    CSS_URL
+    CSS_URL,
+    CSS_IMPORT,
+    URL_START,
+    URL_PATH,
+    URL_PATH_AFTER_SLASH,
+    URL_QUERY,
+    SRCSET_START,
+    SRCSET_DESCRIPTOR,
+    PING_START;
+
+    val isUrl: Boolean
+        get() = this == URL_START || this == URL_PATH ||
+                this == URL_PATH_AFTER_SLASH || this == URL_QUERY ||
+                this == SRCSET_START || this == SRCSET_DESCRIPTOR ||
+                this == PING_START
 }

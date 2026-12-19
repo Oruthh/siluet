@@ -23,6 +23,18 @@ internal sealed interface HtmlContext {
             else -> false
         }
 
+    val isUrl: Boolean
+        get() = when (this) {
+            is AttributeValue -> attributeName.asciiLowercase() !in URL_LIST_ATTRIBUTES && AttributeRules.isUrl(attributeName)
+            else -> false
+        }
+
+    val isUrlList: Boolean
+        get() = when (this) {
+            is AttributeValue -> attributeName.asciiLowercase() in URL_LIST_ATTRIBUTES
+            else -> false
+        }
+
     data object Content : HtmlContext {
         override val directives: Boolean = true
         override val prints: Boolean = true
@@ -72,5 +84,9 @@ internal sealed interface HtmlContext {
     ) : HtmlContext {
         override val directives: Boolean = true
         override val prints: Boolean = true
+    }
+
+    companion object {
+        private val URL_LIST_ATTRIBUTES = setOf("srcset", "imagesrcset", "ping")
     }
 }

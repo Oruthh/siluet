@@ -153,7 +153,7 @@ class SiluetAttributePrintingTest {
 
     @Test
     fun `print among static text in a quoted value is escaped the same way`() {
-        assertEquals("""<a href="/p/a&quot;b?x=1">x</a>""", render("""<a href="/p/{{ v }}?x=1">x</a>""", mapOf("v" to "a\"b")))
+        assertEquals("""<a title="p a&quot;b x">x</a>""", render("""<a title="p {{ v }} x">x</a>""", mapOf("v" to "a\"b")))
     }
 
     @Test

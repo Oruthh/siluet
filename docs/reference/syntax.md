@@ -157,14 +157,73 @@ These prints fail when the view loads, even in a branch that does not run:
 | Print | Why |
 | :--- | :--- |
 | In a JavaScript comment or regular expression | There is no safe encoding there |
-| In a CSS comment or a CSS URL: `url(…)`, the string of `@import` and the strings in `image-set(…)` | The browser would load a file from the printed address |
+| In a CSS comment | There is no safe encoding there |
+| In `url(…)` without quotes or in the string of `@import` | See [Printing Values in URLs](#printing-values-in-urls); quoted URLs are encoded there |
 | With `json` in a JavaScript string or in CSS | `json` adds quotes of its own, which would end the string |
 | In `srcdoc` | Its value is a whole HTML page; use `rawHTML` for HTML you trust |
 | Next to a character reference such as `&quot;` or `&#39;` in the same event handler, `style` attribute or `<script>` and `<style>` in SVG | The browser decodes the reference before it runs the code, so Siluet cannot tell where a string starts; write the character itself, e.g. <span v-pre>`onclick="greet('{{ name }}')"`</span> |
 
 ::: warning Limits
 - Siluet tells a regular expression from a division by the code before the `/`, as browsers do. A regular expression right after `)`, such as `if (ok) /x/.test(s)`, is read as a division; wrap it in braces: `if (ok) { /x/.test(s) }`.
-- An address printed into JavaScript is encoded as a string, but its scheme is not checked: <span v-pre>`location.href = "{{ next }}"`</span> still follows a `javascript:` address. Don't print addresses from untrusted data into JavaScript.
+- An address printed into JavaScript is encoded as a string, but its scheme is not checked: <span v-pre>`location.href = "{{ next }}"`</span> still follows a `javascript:` address. Print addresses into JavaScript with the [`url`](/reference/filters#url) filter.
+:::
+
+### Printing Values in URLs {#printing-values-in-urls}
+
+HTML escaping does not protect an address: `javascript:alert(1)` holds nothing to escape, and a value printed into a path can add `?admin=1` or a second `/` that sends the link to another host. Siluet treats a print in a URL attribute, or in a quoted CSS `url("…")` or `image-set("…")`, as a part of a URL and encodes it for the part it stands in. The part is worked out when the view loads, from the template text before the print:
+
+| Part | Example | Printed as |
+| :--- | :--- | :--- |
+| **Start**: only whitespace before the print | <span v-pre>`href="{{ banner.link }}"`</span> | The scheme is checked. Relative addresses (`/path`, `path`, `?query`, `#id`, `//host`) and `http`, `https`, `mailto`, `tel` and `sms` are printed. Any other scheme, such as `javascript:`, `data:` or `file:`, is replaced with `about:invalid#siluet`, or fails the render in [strict mode](/guide/getting-started#strict-mode). Whitespace around the value is removed and tabs and line breaks inside it are dropped, as browsers do. Characters that are not valid in URLs, such as spaces, quotes, `<`, `>` and letters outside ASCII, are percent-encoded; `/ ? # & =` and existing `%XX` are kept. |
+| **Path**: after other text, before any `?` or `#` | <span v-pre>`href="/products/{{ product.slug }}"`</span> | Everything except `A-Z a-z 0-9 - . _ ~` and `/` is percent-encoded, so the value cannot start a query or a fragment. Right after a single `/`, a `/` at the start of the value is encoded too, so <span v-pre>`href="/{{ path }}"`</span> cannot become `//evil.example`. |
+| **Query or fragment**: after `?` or `#` | <span v-pre>`href="/search?q={{ query }}"`</span> | Everything except `A-Z a-z 0-9 - . _ ~` is percent-encoded, so the value cannot add parameters or end the query. |
+
+```html
+<a href="{{ banner.link }}">…</a>                          <!-- javascript:alert(1) → about:invalid#siluet -->
+<a href="/products/{{ product.slug }}">…</a>               <!-- a b?c               → /products/a%20b%3Fc -->
+<a href="/search?q={{ query }}&amp;page={{ page }}">…</a>  <!-- shoes&admin=1       → ?q=shoes%26admin%3D1&amp;page=2 -->
+<div style="background-image: url('{{ block.image }}')"></div>
+```
+
+URL attributes are `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `xlink:href`, `manifest`, `codebase`, `longdesc` and `usemap`, in any case and on any element, plus the lists `srcset`, `imagesrcset` and `ping`:
+
+- **`srcset` and `imagesrcset`**: a value printed as the whole list, e.g. <span v-pre>`srcset="{{ image.srcset }}"`</span>, is read candidate by candidate. Each URL is checked like a start, and a candidate with a descriptor other than a width, density or height such as `640w`, `2x` or `1.5x` is replaced with `about:invalid#siluet` (strict mode fails the render). Prints inside a candidate, e.g. <span v-pre>`srcset="/img/{{ name }}.jpg 2x"`</span>, are encoded like in other URL attributes, and a print in a descriptor is encoded like a query, so it cannot add a candidate.
+- **`ping`**: every URL of the space-separated list is checked like a start.
+
+Other rules:
+
+- **A value printed right after another value is never a start.** <span v-pre>`href="{{ a }}{{ b }}"`</span> with `javascript` and `:alert(1)` prints `javascript%3Aalert%281%29`. Print the whole URL with one expression.
+- **`null` prints nothing** and numbers print as text. Lists, maps and objects fail the render, as [everywhere](/reference/security#printing-values).
+- **`SafeHTML` is checked and encoded like text**, also a translation or the result of a custom filter. Only [`rawHTML`](/reference/filters#rawhtml) prints a URL as it is, with just the attribute quote escaped, e.g. <span v-pre>`href="{{ menu.action | rawHTML }}"`</span> for a `javascript:` address of your own.
+- **In CSS only quoted URLs take prints**: `url("…")`, `url('…')` and the strings in `image-set(…)` and `-webkit-image-set(…)`. The value is URL-encoded, which also keeps it inside the CSS string.
+- **Outside URL attributes**, such as in `<script>` or a `data-` attribute read by your JavaScript, Siluet does not know that a value is an address. Use the [`url`](/reference/filters#url) filter there: <span v-pre>`location.href = "{{ next | url }}"`</span>.
+
+#### Allowed Schemes
+
+`allowedUrlSchemes` replaces the list of allowed schemes for every theme of the engine. Names are matched in any case; relative addresses are always allowed:
+
+```kotlin
+val siluet = Siluet {
+    allowedUrlSchemes = setOf("http", "https", "mailto", "tel", "sms", "whatsapp")
+}
+```
+
+`javascript` and `vbscript` run code and cannot be allowed: such a set, or a name that is not a valid scheme, fails with `IllegalArgumentException` when the engine is configured.
+
+#### Prints That Fail When the View Loads
+
+| Print | Why |
+| :--- | :--- |
+| At the start of a URL, followed by `:` (also after a tab or a line break), e.g. <span v-pre>`href="{{ proto }}://{{ host }}"`</span> | The scheme would be added after Siluet checked the value. Print the whole URL instead. |
+| At the start of a URL, followed by a character reference other than `&amp;`, e.g. <span v-pre>`href="{{ proto }}&#58;…"`</span> | The browser turns `&#58;` into `:` before it reads the URL. Write the character itself. |
+| In `url(…)` without quotes, e.g. <span v-pre>`url({{ block.image }})`</span> | Write <span v-pre>`url("{{ block.image }}")`</span>, so the value cannot end the `url(` |
+| In the string of `@import` | It loads a whole stylesheet |
+| In `to`, `from`, `by` or `values` of SVG `<animate>` and `<set>` | An animation can set `href` of its parent to a `javascript:` address. Use `rawHTML` for values you trust. |
+
+::: warning What Siluet does not check
+- **Attributes that load code**: `<script src>`, `<link rel="stylesheet" href>`, `<link rel="modulepreload" href>`, `<base href>`, `<object data>`, `<embed src>` and `<iframe src>`. An allowed scheme from another host still loads that host's script, styles or page into yours, and `<base>` moves every relative link of the page. Siluet checks only the scheme there, so print addresses into these attributes only from your own configuration, never from data entered by users.
+- **Which host a link points to**: open redirects, warnings before leaving the site and lists of allowed domains belong to the application. Check such addresses when they are saved.
+- **Character references written in the view** inside a URL attribute, such as `&#47;` for `/`, are not decoded when Siluet works out the part of a print. Write the characters themselves.
 :::
 
 ## Expressions
@@ -386,10 +445,13 @@ Syntax errors are reported when a view is compiled, with the file, line and colu
 | `'</svg>' is ignored by the browser while <foreignobject> is open inside it. Close that element first.` (also `</math>` and the other elements that switch back to HTML) | the `<` of the end tag |
 | `<mglyph> is not supported in views.` (also `<malignmark>`) | the `<` of the tag |
 | `Values can't be printed inside a JavaScript comment.` (also `… a JavaScript regular expression.` and `… a CSS comment.`) | the print |
-| `Values can't be printed in CSS URLs: url(), @import or image-set().` | the print |
+| <span v-pre>`Values printed in url() must be quoted, e.g. url("{{ value }}").`</span> (also `Values can't be printed in @import.`) | the print |
+| `A value printed at the start of a URL can't be followed by ':'. …` | the `:` |
+| `Only &amp; can follow a value printed at the start of a URL; …` | the `&` |
 | `Character references such as &quot; can't be used next to printed values in JavaScript or CSS; …` | the print, or the `&` when the reference comes after the print |
 | `The 'json' filter can't be used inside a JavaScript string: …` (also `The 'json' filter can't be used in CSS.`) | the printed expression |
 | `Values can't be printed in 'srcdoc'. Use rawHTML for HTML you trust.` | the printed expression |
+| `Values can't be printed in 'values' of <animate>. Use rawHTML for values you trust.` (also `to`, `from`, `by` and `<set>`) | the printed expression |
 
 ```text
 Unclosed <style> element: missing </style> at /theme/sections/hero.html:4:5

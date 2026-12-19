@@ -145,7 +145,8 @@ internal class SiluetLexer(
                     EmbeddedPosition.JS_COMMENT -> throw LexerException("Values can't be printed inside a JavaScript comment.", location)
                     EmbeddedPosition.JS_REGEX -> throw LexerException("Values can't be printed inside a JavaScript regular expression.", location)
                     EmbeddedPosition.CSS_COMMENT -> throw LexerException("Values can't be printed inside a CSS comment.", location)
-                    EmbeddedPosition.CSS_URL -> throw LexerException("Values can't be printed in CSS URLs: url(), @import or image-set().", location)
+                    EmbeddedPosition.CSS_URL -> throw LexerException("Values printed in url() must be quoted, e.g. url(\"{{ value }}\").", location)
+                    EmbeddedPosition.CSS_IMPORT -> throw LexerException("Values can't be printed in @import.", location)
                     else -> {}
                 }
 

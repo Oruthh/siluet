@@ -35,7 +35,9 @@ class RenderContext internal constructor(
     val zoneId: ZoneId,
     val attributes: RenderAttributes,
     val adapters: ValueAdapters,
-    internal val localeRegistry: LocaleRegistry ?= null
+    internal val localeRegistry: LocaleRegistry ?= null,
+    internal val allowedUrlSchemes: Set<String> = setOf("http", "https", "mailto", "tel", "sms"),
+    internal val strictMode: Boolean = false,
 ) {
 
     /**
@@ -109,13 +111,17 @@ class RenderContext internal constructor(
             defaultLocale: Locale,
             renderAttributes: RenderAttributes,
             valueAdapters: ValueAdapters,
+            allowedUrlSchemes: Set<String>,
+            strictMode: Boolean,
         ): RenderContext {
             return RenderContext(
                 locale = locale ?: defaultLocale,
                 zoneId = zoneId,
                 attributes = renderAttributesBuilder.build(renderAttributes),
                 adapters = valueAdapters,
-                localeRegistry = localeRegistry
+                localeRegistry = localeRegistry,
+                allowedUrlSchemes = allowedUrlSchemes,
+                strictMode = strictMode,
             )
         }
     }

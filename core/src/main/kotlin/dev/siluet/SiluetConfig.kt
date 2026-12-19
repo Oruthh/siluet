@@ -177,6 +177,32 @@ class SiluetConfig {
      */
     var strictMode: Boolean = false
 
+    /**
+     * URL schemes allowed at the start of a URL printed in a URL attribute, such as `href` or `src`, in a quoted CSS
+     * `url("…")` and by the `url` filter. Relative URLs (`/path`, `path`, `?query`, `#id`, `//host`) are always allowed.
+     * A URL with another scheme is replaced with `about:invalid#siluet`, or fails the render in [strictMode].
+     *
+     * Setting it replaces the default set. Names are matched in any case. `javascript` and `vbscript` cannot be allowed.
+     *
+     * Defaults to `http`, `https`, `mailto`, `tel` and `sms`.
+     */
+    var allowedUrlSchemes: Set<String> = DEFAULT_URL_SCHEMES
+        set(value) {
+            val schemes = value.map {
+                it.lowercase()
+            }.toSet()
+
+            schemes.forEach {
+                require(URL_SCHEME.matches(it)) {
+                    "'$it' is not a valid URL scheme."
+                }
+                require(it !in FORBIDDEN_URL_SCHEMES) {
+                    "URL scheme '$it' can run code and cannot be allowed."
+                }
+            }
+            field = schemes
+        }
+
     private val registeredFilters = mutableMapOf<String, Registration<DeclaredFilter>>()
 
     /**
@@ -423,5 +449,11 @@ class SiluetConfig {
         } finally {
             installingPlugin = previous
         }
+    }
+
+    companion object {
+        private val DEFAULT_URL_SCHEMES = setOf("http", "https", "mailto", "tel", "sms")
+        private val FORBIDDEN_URL_SCHEMES = setOf("javascript", "vbscript")
+        private val URL_SCHEME = Regex("[a-z][a-z0-9+.-]*")
     }
 }

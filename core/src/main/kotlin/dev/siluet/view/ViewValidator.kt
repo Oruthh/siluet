@@ -88,5 +88,21 @@ internal class ViewValidator(
         ) {
             throw ViewValidationException("Values can't be printed in 'srcdoc'. Use rawHTML for HTML you trust.", node.sourceLocation)
         }
+
+        if(context is HtmlContext.AttributeValue
+            && context.tagName.asciiLowercase() in ANIMATION_TAGS
+            && context.attributeName.asciiLowercase() in ANIMATION_VALUE_ATTRIBUTES
+            && !node.endsWithFilter(BuiltInFilter.RAW_HTML)
+        ) {
+            throw ViewValidationException(
+                "Values can't be printed in '${context.attributeName}' of <${context.tagName}>. Use rawHTML for values you trust.",
+                node.sourceLocation,
+            )
+        }
+    }
+
+    private companion object {
+        val ANIMATION_TAGS = setOf("animate", "set")
+        val ANIMATION_VALUE_ATTRIBUTES = setOf("to", "from", "by", "values")
     }
 }
