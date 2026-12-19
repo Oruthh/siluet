@@ -5,6 +5,7 @@ import dev.siluet.cache.ThemeCache
 import dev.siluet.exception.SiluetLocaleNotFoundException
 import dev.siluet.exception.internal.MissingTranslationException
 import dev.siluet.loader.SiluetAssetLoader
+import dev.siluet.render.RenderContext
 import java.util.Locale
 import java.util.ResourceBundle
 
@@ -13,10 +14,17 @@ internal class LocaleRegistry(
     private val assetLoader: SiluetAssetLoader,
     private val strictMode: Boolean,
     private val cache: ThemeCache,
+    tags: Map<String, SiluetTranslationTag>,
 ) {
     private class Chain(
         val candidates: List<Locale>,
         val found: List<Locale>
+    )
+
+    private val parser = LocaleParser(tags.keys)
+    private val formatter = TranslationMessageFormatter(
+        tags = tags,
+        strictMode = strictMode
     )
 
     private val control = ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT)
@@ -32,18 +40,19 @@ internal class LocaleRegistry(
         locale: Locale,
         translationId: String,
         params: Map<String, Any?>,
+        renderContext: RenderContext
     ): Any {
         val found = resolveChain(locale).found
 
         for(foundLocale in found){
             file(foundLocale)[translationId]?.let {
-                return TranslationMessageFormatter.format(
+                return formatter.format(
                     key = translationId,
                     message = it,
                     messageLocale = foundLocale,
                     renderLocale = locale,
                     params = params,
-                    strictMode = strictMode,
+                    renderContext = renderContext
                 )
             }
         }
@@ -112,7 +121,7 @@ internal class LocaleRegistry(
         return cache.computeIfAbsent(CacheKey.LocaleFile(locale)) {
             val asset = assetLoader.loadLocale(locale)
                 ?: throw SiluetLocaleNotFoundException(locale)
-            LocaleParser.parse(asset.content, asset.sourceName, locale)
+            parser.parse(asset.content, asset.sourceName, locale)
         }
     }
 
@@ -122,7 +131,7 @@ internal class LocaleRegistry(
                     assetLoader.loadLocale(candidate)?.also { asset ->
                         cache.put(
                             CacheKey.LocaleFile(candidate),
-                            LocaleParser.parse(
+                            parser.parse(
                                 content = asset.content,
                                 sourceName = asset.sourceName,
                                 locale = candidate

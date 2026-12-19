@@ -18,18 +18,21 @@ class LocaleParserTest {
     private val source = "memory:locales/en.json"
 
     private fun parse(content: String): Map<String, String> =
-        LocaleParser.parse(content = content, sourceName = source, locale = Locale.ENGLISH)
+        LocaleParser(emptySet()).parse(content = content, sourceName = source, locale = Locale.ENGLISH)
             .mapValues { (_, message) -> message.toSource() }
 
     /** Writes a parsed text message back in the locale file syntax, so tests can compare plain strings. */
     private fun TranslationMessage.toSource(): String = when (this) {
-        is TranslationMessage.Pattern -> parts.joinToString("") { part ->
-            when (part) {
-                is TranslationMessagePart.Text -> part.text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
-                is TranslationMessagePart.Placeholder -> "{${part.name}}"
-            }
-        }
+        is TranslationMessage.Pattern -> parts.toSource()
         else -> error("Plural messages are tested in LocaleParserPluralTest")
+    }
+
+    private fun List<TranslationMessagePart>.toSource(): String = joinToString("") { part ->
+        when (part) {
+            is TranslationMessagePart.Text -> part.text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
+            is TranslationMessagePart.Placeholder -> "{${part.name}}"
+            is TranslationMessagePart.Tag -> "{#${part.tagName}${part.parameter?.let { " $it" }.orEmpty()}}${part.parts.toSource()}{/${part.tagName}}"
+        }
     }
 
     private fun parseError(content: String): SiluetLocaleException =

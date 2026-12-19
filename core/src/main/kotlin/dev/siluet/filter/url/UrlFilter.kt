@@ -14,14 +14,6 @@ internal class UrlFilter: SiluetFilter<Any>(
         args: Args,
         renderContext: RenderContext
     ): Any {
-        return when (val result = UrlEncoder.start(renderContext.printableText(value), renderContext.allowedUrlSchemes)) {
-            is UrlEncoder.Start.Allowed -> result.url
-            is UrlEncoder.Start.Rejected -> {
-                require(!renderContext.strictMode) {
-                    "URL scheme '${result.scheme}' is not allowed."
-                }
-                UrlEncoder.INVALID_URL
-            }
-        }
+        return renderContext.safeUrl(value)
     }
 }

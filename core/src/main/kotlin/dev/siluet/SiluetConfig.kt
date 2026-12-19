@@ -13,6 +13,8 @@ import dev.siluet.filter.FilterBuilder
 import dev.siluet.filter.FilterSignature
 import dev.siluet.filter.DeclaredFilter
 import dev.siluet.filter.SiluetFilter
+import dev.siluet.locale.SiluetTranslationTag
+import dev.siluet.locale.TranslationTagBuilder
 import dev.siluet.plugin.SiluetPlugin
 import dev.siluet.render.RenderContext
 import dev.siluet.security.SecurityConfig
@@ -236,6 +238,11 @@ class SiluetConfig {
     internal val adapters: Map<AdapterKey, ValueAdapter<Any, Any>>
         get() = registeredAdapters.mapValues { it.value.value }
 
+    private val registeredTranslationTags = mutableMapOf<String, Registration<SiluetTranslationTag>>()
+
+    internal val translationTags: Map<String, SiluetTranslationTag>
+        get() = registeredTranslationTags.mapValues { it.value.value }
+
     /**
      * Registers a filter declared as a [SiluetFilter] class under the specified [name].
      *
@@ -408,6 +415,23 @@ class SiluetConfig {
      */
     inline fun <reified S : Any, reified T : Any> adapter(adapter: ValueAdapter<S, T>) {
         adapter(S::class, T::class, adapter)
+    }
+
+    fun translationTag(name: String, tag: SiluetTranslationTag) {
+        require(name.isNotEmpty() && name.first().isLetter() && name.all { it.isLetterOrDigit() || it == '_' }) {
+            "'$name' is not a valid translation tag name."
+        }
+
+        if(registeredTranslationTags.containsKey(name)){
+            val registeredTag = registeredTranslationTags[name]
+            val registrationOwner = registeredTag?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
+            throw IllegalArgumentException("Translation tag '$name' is already registered by $registrationOwner.")
+        }
+        registeredTranslationTags[name] = Registration(tag, installingPlugin?.javaClass)
+    }
+
+    fun translationTag(name: String, block: TranslationTagBuilder.() -> Unit) {
+        translationTag(name, TranslationTagBuilder().apply(block).build(name))
     }
 
     /**

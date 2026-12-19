@@ -14,12 +14,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.math.BigInteger
 import java.util.Locale
 
-internal object LocaleParser {
-    private const val ESCAPABLE = "{}\\"
-    private const val PLURAL = $$"$plural"
-    private const val SELECT = $$"$select"
-
-    fun parse(content: String, sourceName: String, locale: Locale, json: Json = Json): Map<String, TranslationMessage>  {
+internal class LocaleParser(
+    private val tagsNames: Set<String>
+) {
+    fun parse(
+        content: String,
+        sourceName: String,
+        locale: Locale,
+        json: Json = Json
+    ): Map<String, TranslationMessage>  {
         val root = json.parseToJsonElement(content)
         if (root !is JsonObject) {
             throw SiluetLocaleException(
@@ -98,7 +101,10 @@ internal object LocaleParser {
         fun syntaxError(reason: String): Nothing =
             throw TranslationMessageSyntaxException("Translation '$path' has invalid syntax: $reason")
 
-        val parts = mutableListOf<TranslationMessagePart>()
+        val root = mutableListOf<TranslationMessagePart>()
+        var parts = root
+        val open = ArrayDeque<OpenTag>()
+
         val buffer = StringBuilder()
         var i = 0
 
@@ -114,17 +120,58 @@ internal object LocaleParser {
                     val end = text.indexOf('}', i + 1)
                     if (end == -1) syntaxError("unclosed '{' at position ${i + 1}")
 
-                    val name = text.substring(i + 1, end).trim()
-                    when {
-                        name.isEmpty() -> syntaxError("empty parameter at position ${i + 1}")
-                        !isParameterName(name) -> syntaxError("invalid parameter name '$name' at position ${i + 1}")
-                    }
+                    val inner = text.substring(i + 1, end).trim()
 
-                    if (buffer.isNotEmpty()) {
+                    if(buffer.isNotEmpty()) {
                         parts += TranslationMessagePart.Text(buffer.toString())
                         buffer.clear()
                     }
-                    parts += TranslationMessagePart.Placeholder(name)
+
+                    when {
+                        inner.startsWith("#") -> {
+                            val body = inner.substring(1).trim()
+                            if(body.isEmpty()) {
+                                syntaxError("empty tag at position ${i + 1}")
+                            }
+                            val name = body.takeWhile {
+                                !it.isWhitespace()
+                            }
+                            val parameter = body.substring(name.length).trim().ifEmpty { null }
+                            if(!isParameterName(name)) {
+                                syntaxError("invalid tag name '$name' at position ${i + 1}")
+                            }
+                            if(name !in tagsNames) {
+                                syntaxError("unknown tag '$name' at position ${i + 1}")
+                            }
+                            if(parameter != null && !isParameterName(parameter)) {
+                                syntaxError("invalid parameter name '$parameter' at position ${i + 1}")
+                            }
+                            open.addLast(OpenTag(name, parameter, i + 1, parts))
+                            parts = mutableListOf()
+                        }
+                        inner.startsWith("/") -> {
+                            val name = inner.substring(1).trim()
+                            if(name.isEmpty()) {
+                                syntaxError("empty tag at position ${i + 1}")
+                            }
+                            val tag = open.removeLastOrNull()
+                                ?: syntaxError("'{/$name}' has no opening tag at position ${i + 1}")
+
+                            if(tag.name != name) {
+                                syntaxError("tag '${tag.name}' is closed by '{/$name}' at position ${i + 1}")
+                            }
+                            tag.parent += TranslationMessagePart.Tag(tag.name, tag.parameter, parts)
+                            parts = tag.parent
+                        }
+                        else -> {
+                            when {
+                                inner.isEmpty() -> syntaxError("empty parameter at position ${i + 1}")
+                                !isParameterName(inner) -> syntaxError("invalid parameter name '$inner' at position ${i + 1}")
+                            }
+                            parts += TranslationMessagePart.Placeholder(inner)
+                        }
+                    }
+
                     i = end + 1
                 }
                 else -> {
@@ -133,10 +180,15 @@ internal object LocaleParser {
                 }
             }
         }
+
+        open.lastOrNull()?.let {
+            syntaxError("unclosed tag '${it.name}' at position ${it.position}")
+        }
+
         if(buffer.isNotEmpty()) {
             parts += TranslationMessagePart.Text(buffer.toString())
         }
-        return TranslationMessage.Pattern(parts)
+        return TranslationMessage.Pattern(root)
     }
 
     private fun parsePlural(value: JsonObject, path: String, locale: Locale): TranslationMessage {
@@ -235,5 +287,18 @@ internal object LocaleParser {
 
     private fun describe(categories: Set<PluralCategory>): String {
         return PluralCategory.entries.filter { it in categories }.joinToString(", ") { "'\$${it.key}'" }
+    }
+
+    private class OpenTag(
+        val name: String,
+        val parameter: String?,
+        val position: Int,
+        val parent: MutableList<TranslationMessagePart>,
+    )
+
+    private companion object {
+        const val ESCAPABLE = "{}\\"
+        const val PLURAL = $$"$plural"
+        const val SELECT = $$"$select"
     }
 }

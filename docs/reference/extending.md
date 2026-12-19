@@ -380,9 +380,78 @@ Argument values are checked when the directive runs, because they come from the 
 
 ---
 
+## Translation Tags
+
+A translation tag turns a part of a translation into markup. The translation marks the part with `{#name}…{/name}` or `{#name param}…{/name}` (see [Translation Tags](/reference/i18n#translation-tags)), and the tag registered under that name decides what it becomes. Siluet registers no tags: a translation can use only the tags your application or a plugin registers.
+
+```kotlin
+import dev.siluet.html.HTMLEscape
+import dev.siluet.html.asSafeHTML
+
+val siluet = Siluet {
+    translationTag("link") {
+        description = "A link to the address in the parameter."
+        apply { content, value, renderContext ->
+            if(value == null) {
+                content
+            } else {
+                val href = HTMLEscape.escape(renderContext.safeUrl(value))
+                "<a href=\"$href\">$content</a>".asSafeHTML()
+            }
+        }
+    }
+}
+```
+
+`apply` receives:
+
+| Argument | Value |
+| :--- | :--- |
+| `content` | The text inside the tag as `SafeHTML`: already escaped, with its parameters filled and inner tags applied. Insert it as it is. |
+| `value` | The value of the `t` parameter named in the tag, as it was passed: text, a number, an object of your model. `null` for a tag without a parameter (`{#home}…{/home}`) or when the parameter is missing outside strict mode. |
+| `renderContext` | The [render context](#render-attributes): locale, time zone, render attributes and `safeUrl`. |
+
+A tag without a parameter always does the same thing, e.g. a link to the home page:
+
+```kotlin
+translationTag("home") {
+    apply { content, _, _ -> "<a href=\"/\">$content</a>".asSafeHTML() }
+}
+```
+
+### Addresses: `safeUrl`
+
+`renderContext.safeUrl(value)` returns an address that is safe to put into a link: it checks the scheme against [`allowedUrlSchemes`](/reference/syntax#allowed-schemes) and normalizes the address like a value printed at the start of `href`. A `javascript:` address or another scheme that is not allowed becomes `about:invalid#siluet`, or fails the render in [strict mode](/guide/getting-started#strict-mode). The result is not escaped for HTML, because a query can contain `&`, so pass it to `HTMLEscape.escape(...)` before putting it into an attribute, as in the `link` tag above. The [`url`](/reference/filters#url) filter does the same in templates.
+
+### Class form
+
+```kotlin
+class StrongTag : SiluetTranslationTag() {
+    override val description = "Bold text."
+
+    override fun apply(content: SafeHTML, value: Any?, renderContext: RenderContext): CharSequence {
+        return "<strong>$content</strong>".asSafeHTML()
+    }
+}
+
+val siluet = Siluet {
+    translationTag("strong", StrongTag())
+}
+```
+
+### Rules
+
+- **Return `SafeHTML` for markup.** A `SafeHTML` result is inserted as it is; any other text is escaped, like the result of a [filter](#returning-html).
+- **Escape what you add.** `content` is already escaped, but `value` is not: escape every part of it you put into the result, and check addresses with `safeUrl`.
+- **Names are parameter names**: letters, digits and `_`, starting with a letter. Registering the same name twice, by the application or by a [plugin](#plugins), throws an `IllegalArgumentException` that names who registered it first, e.g. `Translation tag 'link' is already registered by the application.`
+- **Exceptions become template errors.** If a tag throws, the render fails with a `SiluetViewException` that points at the `t` filter, with the message `Filter 't' failed: Translation tag '<name>' failed: <your message>`.
+- **Tags must be thread-safe.** One `Siluet` instance renders many pages in parallel and shares its tags.
+
+---
+
 ## Plugins
 
-A plugin bundles filters, directives and [value adapters](#value-adapters) into a reusable module with its own configuration:
+A plugin bundles filters, directives, [translation tags](#translation-tags) and [value adapters](#value-adapters) into a reusable module with its own configuration:
 
 ```kotlin
 class ImagesConfig {

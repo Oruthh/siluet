@@ -10,6 +10,7 @@ import java.math.BigDecimal
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /**
  * Translation parameters: a translation can contain `{name}` placeholders, filled with named arguments of the `t`
@@ -19,6 +20,7 @@ import kotlin.test.assertFailsWith
  * Numbers are formatted for the render locale like the `number` filter does, `null` prints nothing and other
  * printable values print their text. The result is escaped once when printed; a `SafeHTML` parameter is inserted as it is, with the rest
  * of the translation escaped. A missing parameter fails in strict mode and is printed as `{name}` without it.
+ * `rawHTML` after `t` with parameters fails when the view loads.
  */
 class SiluetTranslationParametersTest {
 
@@ -194,11 +196,12 @@ class SiluetTranslationParametersTest {
     }
 
     @Test
-    fun `rawHTML prints the translation and its parameters raw`() {
-        assertEquals(
-            "<p><b><i>Ann</i></b></p>",
+    fun `rawHTML after t with parameters fails when the view loads`() {
+        val exception = assertFailsWith<SiluetViewException> {
             render("""<p>{{ "markup" | t(name = "<i>Ann</i>") | rawHTML }}</p>""")
-        )
+        }
+
+        assertTrue(exception.message.orEmpty().contains("rawHTML can't follow 't' with parameters"), "Unexpected message: ${exception.message}")
     }
 
     @Test
@@ -218,16 +221,6 @@ class SiluetTranslationParametersTest {
         assertEquals(
             "<p>&lt;i&gt;Ann&lt;/i&gt; before <a>x</a></p>",
             render("""<p>{{ "order" | t(first = name, second = link) }}</p>""", model)
-        )
-    }
-
-    @Test
-    fun `translation with a SafeHTML parameter is not escaped twice by rawHTML`() {
-        val model = mapOf("link" to "<a>x</a>".asSafeHTML())
-
-        assertEquals(
-            "<p>Accept <a>x</a> &amp; &lt;rules&gt;</p>",
-            render("""<p>{{ "terms" | t(link = link) | rawHTML }}</p>""", model)
         )
     }
 

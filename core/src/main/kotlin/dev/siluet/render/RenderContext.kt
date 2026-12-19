@@ -1,6 +1,7 @@
 package dev.siluet.render
 
 import dev.siluet.adapter.ValueAdapters
+import dev.siluet.html.UrlEncoder
 import dev.siluet.locale.LocaleRegistry
 import dev.siluet.render.attribute.RenderAttributes
 import java.time.ZoneId
@@ -60,6 +61,18 @@ class RenderContext internal constructor(
      */
     fun printableText(value: Any?): CharSequence {
         return PrintableText.of(value)
+    }
+
+    fun safeUrl(value: Any?): String {
+        return when (val result = UrlEncoder.start(printableText(value), allowedUrlSchemes)) {
+            is UrlEncoder.Start.Allowed -> result.url
+            is UrlEncoder.Start.Rejected -> {
+                require(!strictMode) {
+                    "URL scheme '${result.scheme}' is not allowed."
+                }
+                UrlEncoder.INVALID_URL
+            }
+        }
     }
 
     /**

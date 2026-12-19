@@ -29,6 +29,7 @@ internal class TranslationFilter : SiluetFilter<String>(type<String>()) {
                 locale = renderContext.locale,
                 translationId = value,
                 params = args[params],
+                renderContext = renderContext
             )
         } catch (e: RuntimeException) {
             if (e !is MissingTranslationException &&

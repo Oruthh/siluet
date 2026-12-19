@@ -17,7 +17,7 @@ class LocaleParserSelectTest {
     private val source = "memory:locales/en.json"
 
     private fun parse(content: String, tag: String = "en") =
-        LocaleParser.parse(content = content, sourceName = source, locale = Locale.forLanguageTag(tag))
+        LocaleParser(emptySet()).parse(content = content, sourceName = source, locale = Locale.forLanguageTag(tag))
 
     private fun assertError(content: String, message: String, key: String = "user.welcome", tag: String = "en") {
         val exception = assertFailsWith<SiluetLocaleException>("No error for:\n$content") { parse(content, tag) }

@@ -44,7 +44,7 @@ internal fun testTheme(
         viewsLoader = SiluetViewsLoader(assetLoader = assetLoader, cache = cache, validator = ViewValidator(filters, directives)),
         sectionsGroupsLoader = SiluetSectionsGroupLoader(assetLoader = assetLoader, json = json, cache = cache),
         templateLoader = SiluetTemplateLoader(assetLoader = assetLoader, json = json, cache = cache),
-        translations = LocaleRegistry(defaultLocale = Locale.ENGLISH, assetLoader = assetLoader, strictMode = false, cache = cache),
+        translations = LocaleRegistry(defaultLocale = Locale.ENGLISH, assetLoader = assetLoader, strictMode = false, cache = cache, tags = emptyMap()),
         renderer = renderer,
         cache = cache,
         cacheBudget = budget,

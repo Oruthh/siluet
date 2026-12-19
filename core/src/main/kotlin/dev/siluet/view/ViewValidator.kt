@@ -99,6 +99,20 @@ internal class ViewValidator(
                 node.sourceLocation,
             )
         }
+
+        val translationFilterIndex = node.filters.indexOfFirst {
+            it.name == BuiltInFilter.TRANSLATE.filterName && (it.arguments.isNotEmpty() || it.namedArguments.isNotEmpty())
+        }
+
+        if (translationFilterIndex > -1) {
+            val filtersAfterTranslation = node.filters.subList(translationFilterIndex + 1, node.filters.size)
+            if(filtersAfterTranslation.any { it.name == BuiltInFilter.RAW_HTML.filterName }) {
+                throw ViewValidationException(
+                    "rawHTML can't follow 't' with parameters: their values would not be escaped. Pass markup as a SafeHTML parameter or use a translation tag.",
+                    node.sourceLocation,
+                )
+            }
+        }
     }
 
     private companion object {

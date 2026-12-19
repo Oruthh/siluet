@@ -78,7 +78,7 @@ By default, Siluet safely escapes all variables to prevent XSS (Cross-Site Scrip
 
 `rawHTML` prints the same values as <span v-pre>`{{ }}`</span>, only without escaping: text, numbers and the other [printable values](/reference/security#printing-values). An object fails the render with `SiluetSecurityException` instead of printing its `toString()`.
 
-`rawHTML` works on translations too: <span v-pre>`{{ "key" | t | rawHTML }}`</span> prints the translation without escaping. Use it only with locale files you fully trust. See [Localization](./i18n.md#escaping).
+`rawHTML` works on translations without parameters too: <span v-pre>`{{ "key" | t | rawHTML }}`</span> prints the translation without escaping. Use it only with locale files you fully trust. After `t` with parameters it fails when the view loads; use a [translation tag](./i18n.md#translation-tags) instead. See [Localization](./i18n.md#escaping).
 
 In `<script>`, `<style>`, event handler and `style` attributes `rawHTML` turns off the [JavaScript and CSS encoding](/reference/syntax#printing-values-in-javascript-and-css) too, and prints the value as code. In URL attributes such as `href` it turns off the [scheme check and URL encoding](/reference/syntax#printing-values-in-urls). Use it there only for code and addresses you fully trust.
 
@@ -158,7 +158,7 @@ For a [select translation](./i18n.md#select) a text, enum or boolean argument ch
 <!-- If "order.status" is { "$select": "status", "$SHIPPED": "On its way", "$other": "Received" } -->
 <p>{{ "order.status" | t(status = order.status) }}</p>
 ```
-Like any printed value, the translation is HTML-escaped, parameter values included. If a key is missing from the locale file, the key itself is printed. A positional argument fails when the view is loaded. A key that is not a string, a key segment starting with `$`, a plural argument that is not a number or a select argument that is not text, an enum or a boolean fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, plurals, selects, dictionaries and locale configuration.
+Like any printed value, the translation is HTML-escaped, parameter values included; a translation with [tags](./i18n.md#translation-tags) escapes itself and returns `SafeHTML`. If a key is missing from the locale file, the key itself is printed. A positional argument fails when the view is loaded. A key that is not a string, a key segment starting with `$`, a plural argument that is not a number or a select argument that is not text, an enum or a boolean fails the render with a `Filter 't'` error. See [Localization](./i18n.md#parameters) for parameters, plurals, selects, dictionaries and locale configuration.
 
 ---
 

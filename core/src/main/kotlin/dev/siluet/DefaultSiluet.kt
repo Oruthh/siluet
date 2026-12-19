@@ -114,7 +114,8 @@ class DefaultSiluet(
                 defaultLocale = defaultLocale,
                 assetLoader = assetLoader,
                 strictMode = config.strictMode,
-                cache = themeCache
+                cache = themeCache,
+                tags = config.translationTags
             ),
             renderer = renderer,
             cache = themeCache,
