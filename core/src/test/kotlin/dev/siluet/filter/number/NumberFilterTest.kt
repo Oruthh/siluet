@@ -9,13 +9,15 @@ import java.math.BigInteger
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /**
  * The `number` and `percent` filters format numbers for the render locale with `NumberFormat`.
  *
  * Expected values come from the CLDR data shipped with JDK 21 (the project toolchain). Polish groups digits
  * with a no-break space (U+00A0), Swiss German with a right single quotation mark (U+2019), and Egyptian Arabic
- * uses Eastern Arabic digits. Rounding is half-up unless `roundingMode` says otherwise.
+ * uses Eastern Arabic digits. Rounding is half-up unless `roundingMode` says otherwise. `minFractionDigits` and
+ * `maxFractionDigits` must be between 0 and 20.
  */
 class NumberFilterTest {
 
@@ -221,17 +223,51 @@ class NumberFilterTest {
     }
 
     @Test
-    fun `negative fraction digit count fails`() {
+    fun `fraction digit counts from 0 to 20 are accepted for BigDecimal and Double`() {
+        assertEquals("2", number(BigDecimal("1.5"), options = "(minFractionDigits = 0, maxFractionDigits = 0)"))
+        assertEquals("2", number(1.5, options = "(minFractionDigits = 0, maxFractionDigits = 0)"))
+        assertEquals("1.50000000000000000000", number(BigDecimal("1.5"), options = "(minFractionDigits = 20)"))
+        assertEquals("1.50000000000000000000", number(1.5, options = "(minFractionDigits = 20)"))
         assertEquals(
-            "Filter 'number' failed: minFractionDigits must not be negative, got '-1' " +
+            "0.12345678901234567891",
+            number(BigDecimal("0.12345678901234567891234"), options = "(maxFractionDigits = 20)"),
+        )
+        assertEquals("12.50000000000000000000%", percent(BigDecimal("0.125"), options = "(minFractionDigits = 20)"))
+        assertEquals("12.50000000000000000000%", percent(0.125, options = "(minFractionDigits = 20)"))
+        assertEquals("13%", percent(BigDecimal("0.125"), options = "(maxFractionDigits = 0)"))
+    }
+
+    @Test
+    fun `fraction digit count outside 0 to 20 fails`() {
+        listOf("number" to BigDecimal("1.5"), "number" to 1.5, "percent" to BigDecimal("0.5"), "percent" to 0.5).forEach { (filter, value) ->
+            listOf("minFractionDigits", "maxFractionDigits").forEach { argument ->
+                listOf(21, -1).forEach { digits ->
+                    assertEquals(
+                        "Filter '$filter' failed: $argument must be between 0 and 20, got '$digits' " +
+                            "at memory:layouts/main.html:1:12",
+                        failure("value | $filter($argument = digits)", value, mapOf("digits" to digits)),
+                        "Unexpected message for $filter($argument = $digits) of ${value::class.simpleName}",
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `huge fraction digit count fails before formatting`() {
+        val started = System.nanoTime()
+
+        assertEquals(
+            "Filter 'number' failed: minFractionDigits must be between 0 and 20, got '300000000' " +
                 "at memory:layouts/main.html:1:12",
-            failure("value | number(minFractionDigits = digits)", 1.5, mapOf("digits" to -1)),
+            failure("value | number(minFractionDigits = 300000000)", BigDecimal("1.5")),
         )
         assertEquals(
-            "Filter 'percent' failed: maxFractionDigits must not be negative, got '-1' " +
+            "Filter 'percent' failed: minFractionDigits must be between 0 and 20, got '2147483647' " +
                 "at memory:layouts/main.html:1:12",
-            failure("value | percent(maxFractionDigits = digits)", 0.5, mapOf("digits" to -1)),
+            failure("value | percent(minFractionDigits = 2147483647)", BigDecimal("0.5")),
         )
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_000, "Formatting was not stopped early")
     }
 
     @Test

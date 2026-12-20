@@ -265,8 +265,8 @@ Options are passed as [named arguments](/reference/syntax#filters):
 
 | Option | Value | Default |
 | :--- | :--- | :--- |
-| `minFractionDigits` | Minimum number of fraction digits; missing digits are filled with zeros | `0` |
-| `maxFractionDigits` | Maximum number of fraction digits; the rest is rounded | `3` (`1` with `compact`) |
+| `minFractionDigits` | Minimum number of fraction digits, `0` to `20`; missing digits are filled with zeros | `0` |
+| `maxFractionDigits` | Maximum number of fraction digits, `0` to `20`; the rest is rounded | `3` (`1` with `compact`) |
 | `roundingMode` | `"halfUp"`, `"halfEven"`, `"halfDown"`, `"up"`, `"down"`, `"ceiling"`, `"floor"` or `"unnecessary"` (fails when the value needs rounding) | `"halfUp"` |
 | `compact` | `"short"` or `"long"` for a shortened form | none |
 
@@ -317,9 +317,11 @@ An option with a wrong value fails the render with an error pointing at the filt
 | Problem | Message |
 | :--- | :--- |
 | Non-whole digit count | `maxFractionDigits must be a whole number, got '2.5'` |
-| Negative digit count | `maxFractionDigits must not be negative, got '-1'` |
+| Digit count outside `0` to `20` | `maxFractionDigits must be between 0 and 20, got '-1'` |
 | Minimum above maximum | `minFractionDigits (3) must not be greater than maxFractionDigits (2)` |
 | Unknown `compact` value | `compact must be "short" or "long", got 'tiny'` |
 | Unknown `roundingMode` value | `roundingMode must be "up", "down", …, "halfEven" or "unnecessary", got 'nearest'` |
+
+The limit of 20 fraction digits covers every currency and unit and the precision of a `Double`; a larger count, e.g. `number(minFractionDigits = 300000000)`, would make one expression print hundreds of megabytes.
 
 A misspelled option fails when the view is loaded, with a hint: `Filter 'number': unknown argument 'maxFractionDigit', did you mean 'maxFractionDigits'?`.
