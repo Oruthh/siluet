@@ -35,7 +35,8 @@ Instead of monolithic page templates, Siluet separates **what is on a page** fro
 - **Pages composed in JSON.** Templates and section groups describe which sections a page contains, in which order and with which properties and blocks.
 - **Views in plain HTML.** Inline `<style>` and `<script>`, JSON-LD, `mailto:` links and JSON in `data-*` attributes work as written. Template syntax is only active where it belongs.
 - **Compiled to an AST.** Views are parsed once into a syntax tree, cached and reused across requests. Syntax errors point to the file, line and column.
-- **Safe by default.** Every printed value is HTML-escaped, objects are never printed through `toString()`, and templates can only read getters of classes you mark with `@SiluetModel`.
+- **Safe by default.** Every printed value is encoded for the place it is printed in: HTML, attribute values, JavaScript, CSS and URLs, whose schemes are checked. Objects are never printed through `toString()`, templates can only read getters of classes you mark with `@SiluetModel`, and every render is bounded by limits on its size, time and nesting.
+- **Pages with their models.** Register each page with the class of its view model; `theme.render(model)` picks the template and checks that every page gets the data it expects.
 - **Built-in localization.** JSON dictionaries per locale with parameters, plural and select messages, a fallback chain from regional to general locales, and the `t` filter in views.
 - **Extensible.** Custom filters, directives, value adapters and plugins, and asset loaders that read themes from the classpath, a database or any other store. Official plugins, such as [Money](https://siluet.dev/plugins/money.html), ship as separate artifacts.
 - **Many themes, one engine.** Each theme (e.g., one per tenant) has its own files, translations and bounded cache, while filters, directives and settings are shared.
@@ -77,16 +78,20 @@ Sections are plain HTML (`sections/banner.html`, `sections/featuredProducts.html
 Render the page from Kotlin:
 
 ```kotlin
+@SiluetModel
+data class HomePage(val featuredProducts: List<ProductCard>)
+
 val siluet = Siluet {
     defaultLocale = Locale.ENGLISH
+    page<HomePage>("home")
 }
 
 val theme = siluet.theme {
     assetLoader = ResourceSiluetAssetLoader("theme")
 }
 
-// model: your view model, e.g. a @SiluetModel data class with featuredProducts
-val html = theme.render("home", model) {
+// renders templates/home.json, the page registered for HomePage
+val html = theme.render(HomePage(featuredProducts)) {
     locale = Locale.ENGLISH
 }
 ```
@@ -164,6 +169,11 @@ The planned building blocks:
 - [x] Kotlin API reference (KDoc)
 - [x] Template syntax and directives guide
 - [x] Multiple themes per engine with bounded, per-theme caches
+- [x] Custom filters, directives, translation tags, value adapters and plugins with declared signatures
+- [x] Annotation-based security policy (`@SiluetModel`) and printing only values meant to be printed
+- [x] Context-aware encoding of printed values (HTML, attributes, JavaScript, CSS, URLs)
+- [x] Render limits (output size, rendered nodes, time, nesting) and validated asset names
+- [x] Page types registered with the class of their model
 - [ ] HTML output beautifier and whitespace management
 - [ ] `@schema` directive for section configuration and metadata
 - [ ] IntelliJ IDEA plugin with syntax highlighting
@@ -182,6 +192,10 @@ To build and preview the complete site locally, run from the project root:
 ```
 
 This task installs the NPM dependencies, builds the VitePress site, generates the Dokka API reference, assembles both into `build/site/` and serves it at `http://localhost:3080`.
+
+## Security
+
+Please do not report security vulnerabilities in public issues. See [SECURITY.md](SECURITY.md) for how to report them privately.
 
 ## Contributing
 

@@ -32,7 +32,7 @@ features:
     linkText: Template syntax
   - icon: 🛡️
     title: Safe by default
-    details: Every printed value is escaped, objects are never printed through toString(), and templates can only read getters of classes you mark with @SiluetModel.
+    details: Every printed value is encoded for where it is printed, HTML, JavaScript, CSS or URLs, objects are never printed through toString(), and templates can only read classes you mark with @SiluetModel.
     link: /reference/security
     linkText: Security
   - icon: 🌍
@@ -96,16 +96,20 @@ Each section is plain HTML with directives and print expressions:
 Render it from Kotlin:
 
 ```kotlin
+@SiluetModel
+data class HomePage(val featuredProducts: List<ProductCard>)
+
 val siluet = Siluet {
     defaultLocale = Locale.ENGLISH
+    page<HomePage>("home")
 }
 
 val theme = siluet.theme {
     assetLoader = ResourceSiluetAssetLoader("theme")
 }
 
-// model: your view model, e.g. a @SiluetModel data class with featuredProducts
-val html = theme.render("home", model) {
+// renders templates/home.json, the page registered for HomePage
+val html = theme.render(HomePage(featuredProducts)) {
     locale = Locale.ENGLISH
 }
 ```
