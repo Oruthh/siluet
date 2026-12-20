@@ -2,6 +2,7 @@ package dev.siluet
 
 import dev.siluet.adapter.ValueAdapters
 import dev.siluet.cache.CacheBudget
+import dev.siluet.cache.CacheConfig
 import dev.siluet.cache.ThemeCache
 import dev.siluet.directive.DirectiveSignature
 import kotlinx.serialization.json.Json
@@ -13,18 +14,32 @@ import dev.siluet.loader.SiluetTemplateLoader
 import dev.siluet.filter.BuiltInFilter
 import dev.siluet.filter.FilterSignature
 import dev.siluet.locale.LocaleRegistry
+import dev.siluet.locale.SiluetTranslationTag
+import dev.siluet.page.SiluetPage
 import dev.siluet.reflect.CachedReflectionPropertyAccessor
 import dev.siluet.theme.SiluetTheme
 import dev.siluet.theme.SiluetThemeConfig
 import dev.siluet.view.ViewValidator
+import java.util.Locale
+import kotlin.reflect.KClass
 import kotlin.time.TimeSource
 
 class DefaultSiluet(
-    private val config: SiluetConfig,
+    config: SiluetConfig,
 ) : Siluet {
     override val filters: Map<String, FilterSignature>
 
     override val directives: Map<String, DirectiveSignature>
+
+    override val pages: List<SiluetPage>
+    private val pagesByName: Map<String, SiluetPage>
+    private val pagesByModel: Map<KClass<*>, SiluetPage>
+
+    private val translationTags: Map<String, SiluetTranslationTag>
+
+    private val strictMode: Boolean
+    private val defaultLocale: Locale?
+    private val cacheConfig: CacheConfig
 
     private val viewValidator: ViewValidator
 
@@ -40,12 +55,33 @@ class DefaultSiluet(
         require(config.maxOutputSize > 0) { "maxOutputSize must be greater than 0" }
         require(config.renderTimeout?.isPositive() ?: true) { "renderTimeout must be positive" }
 
-        config.cacheConfig.validate()
+        cacheConfig = config.cacheConfig
+        cacheConfig.validate()
+
+        val securityPolicy = config.securityConfig.build()
+
+        pages = config.pages
+        pagesByName = config.pagesByName
+        pagesByModel = config.pagesByModel
+
+        pages.forEach {
+            if(!securityPolicy.isReadableModel(it.modelClass)) {
+                throw IllegalArgumentException(
+                    "Model class ${it.modelClass.java.name} of page '${it.templateName}' is not readable in templates. " +
+                            "Annotate it with @SiluetModel or register it with allow(...)."
+                )
+            }
+        }
 
         val allFilters = BuiltInFilter.createAll() + config.declaredFilters
         filters = allFilters.mapValues { it.value.signature }
 
         directives = config.directives
+
+        translationTags = config.translationTags
+
+        strictMode = config.strictMode
+        defaultLocale = config.defaultLocale
 
         viewValidator = ViewValidator(
             filters = allFilters,
@@ -53,7 +89,7 @@ class DefaultSiluet(
         )
 
         val propertyAccessor = CachedReflectionPropertyAccessor(
-            securityPolicy = config.securityConfig.build(),
+            securityPolicy = securityPolicy,
         )
 
         renderer = SiluetRenderer(
@@ -62,7 +98,7 @@ class DefaultSiluet(
             maxOutputSize = config.maxOutputSize,
             maxRenderedNodes = config.maxRenderedNodes,
             renderTimeout = config.renderTimeout,
-            strictMode = config.strictMode,
+            strictMode = strictMode,
             accessor = propertyAccessor,
             filters = allFilters,
             directives = config.declaredDirectives,
@@ -74,8 +110,8 @@ class DefaultSiluet(
         )
 
         cacheBudget = CacheBudget(
-            maxTotalEntries = config.cacheConfig.maxTotalEntries,
-            evictIdleAfter = config.cacheConfig.evictIdleThemesAfter,
+            maxTotalEntries = cacheConfig.maxTotalEntries,
+            evictIdleAfter = cacheConfig.evictIdleThemesAfter,
             timeSource = timeSource,
         )
     }
@@ -86,17 +122,17 @@ class DefaultSiluet(
         val assetLoader: SiluetAssetLoader = themeConfig.assetLoader
             ?: throw IllegalArgumentException("SiluetAssetLoader must be configured in SiluetThemeConfig.")
 
-        val defaultLocale = themeConfig.defaultLocale ?: config.defaultLocale
+        val defaultLocale = themeConfig.defaultLocale ?: defaultLocale
             ?: throw IllegalArgumentException("defaultLocale must be configured in SiluetThemeConfig or SiluetConfig.")
 
         val maxEntries = themeConfig.maxCacheEntries
             ?.also { limit ->
                 require(limit > 0) { "maxCacheEntries must be greater than 0" }
-                require(limit <= config.cacheConfig.maxTotalEntries) {
-                    "maxCacheEntries ($limit) must not exceed maxTotalEntries (${config.cacheConfig.maxTotalEntries})"
+                require(limit <= cacheConfig.maxTotalEntries) {
+                    "maxCacheEntries ($limit) must not exceed maxTotalEntries (${cacheConfig.maxTotalEntries})"
                 }
             }
-            ?: config.cacheConfig.maxEntriesPerTheme
+            ?: cacheConfig.maxEntriesPerTheme
 
         val themeCache = ThemeCache(
             maxSize = maxEntries,
@@ -123,14 +159,16 @@ class DefaultSiluet(
             translations = LocaleRegistry(
                 defaultLocale = defaultLocale,
                 assetLoader = assetLoader,
-                strictMode = config.strictMode,
+                strictMode = strictMode,
                 cache = themeCache,
-                tags = config.translationTags
+                tags = translationTags
             ),
             renderer = renderer,
             cache = themeCache,
             cacheBudget = cacheBudget,
-            renderAttributes = themeConfig.renderAttributesBuilder.build()
+            renderAttributes = themeConfig.renderAttributesBuilder.build(),
+            pagesByName = pagesByName,
+            pagesByModel = pagesByModel
         )
 
         cacheBudget.register(theme, themeCache)

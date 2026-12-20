@@ -1,5 +1,7 @@
 package dev.siluet.security
 
+import kotlin.reflect.KClass
+
 /**
  * Decides whether a template may read a property of an object.
  *
@@ -10,7 +12,7 @@ package dev.siluet.security
  *
  * The only implementation is [ModelSecurityPolicy].
  */
-internal fun interface SecurityPolicy {
+internal interface SecurityPolicy {
     /**
      * Checks one property read; returns normally to allow it.
      *
@@ -20,4 +22,13 @@ internal fun interface SecurityPolicy {
      * @throws dev.siluet.exception.SiluetSecurityException If the template may not read the property.
      */
     fun checkAccess(access: MemberAccess)
+
+    /**
+     * Tells whether templates can read anything of an object of [type], e.g. because it or one of its supertypes is
+     * annotated with [dev.siluet.security.annotation.SiluetModel] or allowed with [SecurityConfig.allow].
+     *
+     * Checked once for the model class of every registered page when the engine is built, so a page whose model the
+     * templates could not read fails at startup instead of at its first render. [checkAccess] still decides every read.
+     */
+    fun isReadableModel(type: KClass<*>): Boolean
 }

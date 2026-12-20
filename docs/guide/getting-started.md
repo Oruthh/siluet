@@ -153,6 +153,10 @@ fun main() {
 }
 ```
 
+::: tip Pages with their models
+Register the pages of your application with the class of their model, `page<StorefrontModel>("home")` in `Siluet { }`, and render them with `theme.render(model)`: the engine picks the template and checks that every page gets the model it expects. See [Pages](/guide/pages).
+:::
+
 ### Step 4 (Optional): Tune the Engine
 
 The `Siluet { }` block accepts additional settings. Apart from `defaultLocale`, which every theme needs (here or in its own `theme { }` block), all of them have sensible defaults and apply to every theme created from the engine:

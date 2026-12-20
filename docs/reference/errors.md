@@ -15,8 +15,9 @@ SiluetException
 ├── SiluetBlueprintException          sourceName       JSON blueprints: templates, section groups
 ├── SiluetLocaleException             sourceName, key  locale files with translations
 ├── SiluetSecurityException           sourceLocation   a template reads or prints an object it may not
-└── SiluetAssetNotFoundException      assetType, name  an asset requested by your application does not exist
-    └── SiluetLocaleNotFoundException locale           no locale file for the requested locale
+└── SiluetAssetNotFoundException        assetType, name  an asset requested by your application does not exist
+    ├── SiluetTemplateNotFoundException templateName  the template being rendered does not exist
+    └── SiluetLocaleNotFoundException   locale        no locale file for the requested locale
 ```
 
 | Exception | Thrown when | Location |
@@ -26,7 +27,7 @@ SiluetException
 | `SiluetBlueprintException` | An invalid template or section group, e.g. JSON that cannot be read or is nested too deeply, a typo or duplicate in `sectionsOrder` / `blocksOrder`, a [property key starting with `$`](/reference/template-configuration#reserved-keys), an [invalid layout or section name](/reference/template-configuration#asset-names), or a layout that does not exist | `sourceName`: the JSON file. JSON errors have no line and column. |
 | `SiluetLocaleException` | An invalid [locale file](/reference/i18n#valid-locale-files): JSON that cannot be read or is nested too deeply, not a JSON object, a `null` or array value, keys that collide after flattening, a key segment starting with `$`, invalid parameter syntax in a translation, an unknown, unclosed or wrongly nested [translation tag](/reference/i18n#translation-tags), or an invalid plural or select object | `sourceName`: the locale file; `key`: the flattened key, or `null` when the whole file is invalid |
 | `SiluetSecurityException` | A template reads a property of a class that is not a [template model](/reference/security), or a property such a class adds to a model, e.g. a getter of an unannotated subclass; or it prints a value that is not [meant to be printed](/reference/security#printing-values), such as an object, a list or a map; or a map printed inside a tag holds an event handler, `style`, `srcdoc`, URL or SVG animation attribute | `sourceLocation`: file, line and column of the property in the HTML view |
-| `SiluetAssetNotFoundException` | The template passed to `theme.render(...)` does not exist or its name is not a [valid name](/reference/template-configuration#asset-names), e.g. `../admin` | `assetType` and `name`, e.g. `template` / `homee` |
+| `SiluetTemplateNotFoundException` | The template being rendered, by name or as the [page](/guide/pages) of the model, does not exist, or its name is not a [valid name](/reference/template-configuration#asset-names), e.g. `../admin`. Only the rendered template: a missing layout, section or component is one of the errors above, so this one can become a [404 page](/guide/pages#missing-templates) | `templateName`; `assetType` is `template`, `name` the template, e.g. `homee` |
 | `SiluetLocaleNotFoundException` | No locale file exists for the locale of the render, and a translation is needed | `assetType` is `locale`, `name` the language tag, e.g. `pt-BR`; `locale`: the requested `Locale` |
 
 ```kotlin
@@ -91,14 +92,12 @@ Directive 'alert': requires a block at /theme/sections/hero.html:12:4
 Directive 'alret' is not registered at /theme/sections/hero.html:12:4
 ```
 
-::: warning Not yet wrapped
-A few failures are currently thrown without being wrapped in a `SiluetException`:
+Mistakes of the application itself are not template errors and fail with `IllegalArgumentException`: an invalid configuration of the engine or a theme, `theme.render(model)` with a model whose class has no [registered page](/guide/pages), and a registered page rendered with a model of another class:
 
-- a layout named in a template that does not exist,
-- a template or section group that is not valid JSON (`kotlinx.serialization.SerializationException`).
-
-Both will be moved into the hierarchy above, so do not rely on their exception types.
-:::
+```text
+No page is registered for CartDto. Register it with page<CartDto>("name").
+Page 'product' expects ProductDto, but got HomeDto.
+```
 
 ---
 

@@ -4,7 +4,7 @@ In Siluet, templates are not monolithic HTML files. Instead, they are declarativ
 
 ## 1. The Template Structure
 
-A template represents a single page type (e.g., `home.json`, `product.json`). It defines which base layout to use and maps specific sections into the layout's mount points.
+A template represents a single page type (e.g., `home.json`, `product.json`). It defines which base layout to use and maps specific sections into the layout's mount points. The engine can [register each page type](/guide/pages) with the class of the model it is rendered with.
 
 ### Schema
 
@@ -43,7 +43,7 @@ The names of templates, layouts, sections, components and section groups are pat
 
 Every other name fails before the asset loader is asked for a file, so a name can never point outside the theme's folder or to another theme, also when it comes from data, e.g. `@component(item.type)`:
 
-* the name passed to `theme.render(...)`: `SiluetAssetNotFoundException`, like a template that does not exist;
+* the name passed to `theme.render(...)`: `SiluetTemplateNotFoundException`, like a template that does not exist;
 * a `layout` or section `name` in a template or a section group: `SiluetBlueprintException` for that file;
 * a name in `@component` or `@sections`: `SiluetViewException` at the directive.
 

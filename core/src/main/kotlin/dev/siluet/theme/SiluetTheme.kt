@@ -5,9 +5,9 @@ import dev.siluet.cache.CacheBudget
 import dev.siluet.cache.CacheKey
 import dev.siluet.cache.SiluetCacheStats
 import dev.siluet.cache.ThemeCache
-import dev.siluet.exception.SiluetAssetNotFoundException
 import dev.siluet.exception.SiluetBlueprintException
 import dev.siluet.exception.SiluetLimitExceededException
+import dev.siluet.exception.SiluetTemplateNotFoundException
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.exception.internal.LayoutViewNotFoundException
 import dev.siluet.exception.internal.LexerException
@@ -22,12 +22,14 @@ import dev.siluet.loader.SiluetSectionsGroupLoader
 import dev.siluet.loader.SiluetTemplateLoader
 import dev.siluet.loader.SiluetViewsLoader
 import dev.siluet.locale.LocaleRegistry
+import dev.siluet.page.SiluetPage
 import dev.siluet.render.RenderContext
 import dev.siluet.render.SiluetRenderer
 import dev.siluet.render.attribute.RenderAttributes
 import dev.siluet.view.SiluetSectionView
 import dev.siluet.view.SiluetView
 import java.util.Locale
+import kotlin.reflect.KClass
 
 /**
  * A theme: a set of templates, layouts, sections, components and translations, read through one
@@ -63,6 +65,8 @@ class SiluetTheme internal constructor(
     private val cache: ThemeCache,
     private val cacheBudget: CacheBudget,
     internal val renderAttributes: RenderAttributes,
+    private val pagesByName: Map<String, SiluetPage>,
+    private val pagesByModel: Map<KClass<*>, SiluetPage>
 ) {
     internal fun getComponentView(name: String): SiluetView {
         return viewsLoader.getOrCompileComponentView(name)
@@ -77,11 +81,56 @@ class SiluetTheme internal constructor(
     }
 
     /**
+     * Renders the page registered for the class of [model] with [dev.siluet.SiluetConfig.page].
+     *
+     * The page is found by the class of the model or, when that class is not registered, by its nearest registered
+     * superclass, so a proxy or a subclass of a registered model renders the page of its parent. Interfaces are not
+     * searched. The page is then rendered like `render(page.templateName, model)`.
+     *
+     * ### Example:
+     * ```kotlin
+     * val siluet = Siluet {
+     *     page<ProductDto>("product")
+     * }
+     *
+     * val html = theme.render(ProductDto(product)) {
+     *     locale = Locale.ENGLISH
+     * }
+     * ```
+     *
+     * @param model The model of the page; its class selects the template.
+     * @param contextBuilder Optional DSL builder configuring render-time context parameters such as locale, timezone
+     * or render attributes.
+     * @return The fully rendered HTML string.
+     * @throws IllegalArgumentException If no page is registered for the class of [model] or any of its superclasses.
+     * @throws SiluetTemplateNotFoundException If this theme has no template for the page.
+     * @throws SiluetViewException If rendering fails at a position in an HTML view.
+     * @throws SiluetBlueprintException If the template or a section group it uses is invalid, names an invalid
+     * layout or section, or names a layout that does not exist.
+     */
+    fun render(
+        model: Any,
+        contextBuilder: RenderContext.Builder.() -> Unit = {}
+    ): String {
+        val page = findPage(model::class)
+
+        if(page == null) {
+            val name = model::class.simpleName
+            throw IllegalArgumentException("No page is registered for $name. Register it with page<$name>(\"name\").")
+        }
+
+        return renderTemplate(page.templateName, model, contextBuilder)
+    }
+
+    /**
      * Renders a fully orchestrated template defined by a JSON configuration.
      *
      * Resolves the template configuration from `templates/<templateName>.json` through this theme's asset loader,
      * loads the associated layout, binds the configured sections and renders the result. Assets are compiled on
      * first use and served from this theme's cache afterwards.
+     *
+     * When [templateName] is registered as a page with [dev.siluet.SiluetConfig.page], [model] must be an instance of
+     * its model class. Any other template renders with any model, without checks.
      *
      * ### Example:
      * ```kotlin
@@ -100,17 +149,34 @@ class SiluetTheme internal constructor(
      * @throws SiluetViewException If rendering fails at a position in an HTML view.
      * @throws SiluetBlueprintException If the template or a section group it uses is invalid, names an invalid
      * layout or section, or names a layout that does not exist.
-     * @throws SiluetAssetNotFoundException If the template does not exist or [templateName] is not a valid name.
+     * @throws SiluetTemplateNotFoundException If the template does not exist or [templateName] is not a valid name.
+     * @throws IllegalArgumentException If [templateName] is a registered page and [model] is not an instance of its
+     * model class, e.g. `Page 'product' expects ProductDto, but got HomeDto.`
      */
     fun render(
         templateName: String,
         model: Any = Unit,
         contextBuilder: RenderContext.Builder.() -> Unit = {}
     ): String {
+        val page = pagesByName[templateName]
+        if(page != null) {
+            if(!page.modelClass.isInstance(model)){
+                throw IllegalArgumentException("Page '$templateName' expects ${page.modelClass.simpleName}, but got ${model::class.simpleName}.")
+            }
+        }
+
+        return renderTemplate(templateName, model, contextBuilder)
+    }
+
+    private fun renderTemplate(
+        templateName: String,
+        model: Any,
+        contextBuilder: RenderContext.Builder.() -> Unit
+    ): String {
         cacheBudget.beforeRender(cache)
 
         if(!AssetNames.isValid(templateName)) {
-            throw SiluetAssetNotFoundException("template", templateName)
+            throw SiluetTemplateNotFoundException(templateName)
         }
 
         return try{
@@ -140,7 +206,7 @@ class SiluetTheme internal constructor(
         } catch (e: TemplateLoadingException) {
             throw SiluetBlueprintException(e.message!!, e.sourceName)
         } catch (_: TemplateNotFoundException) {
-            throw SiluetAssetNotFoundException("template", templateName)
+            throw SiluetTemplateNotFoundException(templateName)
         }
     }
 
@@ -213,5 +279,90 @@ class SiluetTheme internal constructor(
      */
     fun availableLocales(): Set<Locale> {
         return translations.availableLocales()
+    }
+
+    /**
+     * Tells whether this theme has the template [templateName], registered as a page or not.
+     *
+     * The theme decides which pages it links to, so a page it does not have is never reached through the theme. Check
+     * links your application builds itself (sitemaps, e-mails, redirects) with this method, so they never point at
+     * a page that fails with [SiluetTemplateNotFoundException].
+     *
+     * A template found once stays in the cache of the theme. A missing template is asked for again on every call,
+     * so a template added to the theme later is found without invalidating the cache.
+     *
+     * @param templateName The name of the template, as passed to [render].
+     * @return `true` if the template exists, `false` if it does not or [templateName] is not a valid name.
+     * @throws SiluetBlueprintException If the template exists but is invalid: a broken page is not a page the theme
+     * supports.
+     */
+    fun hasPage(templateName: String): Boolean {
+        cacheBudget.beforeRender(cache)
+
+        if(!AssetNames.isValid(templateName)) {
+            return false
+        }
+        return try {
+            templateLoader.getOrCompileTemplate(templateName)
+            true
+        } catch (_: TemplateNotFoundException) {
+            false
+        } catch (e: TemplateLoadingException) {
+            throw SiluetBlueprintException(e.message!!, e.sourceName)
+        }
+    }
+
+    /**
+     * Tells whether this theme has the template of the page registered for [T]; see the [KClass] overload.
+     *
+     * ### Example:
+     * ```kotlin
+     * if(theme.hasPage<ProductDto>()) {
+     *     sitemap.add(productUrl)
+     * }
+     * ```
+     */
+    inline fun <reified T : Any> hasPage(): Boolean {
+        return hasPage(T::class)
+    }
+
+    /**
+     * Tells whether this theme has the template of the page registered for [modelClass], found like in [render]
+     * with a model: by the class or by its nearest registered superclass.
+     *
+     * @throws IllegalArgumentException If no page is registered for [modelClass] or any of its superclasses.
+     * @throws SiluetBlueprintException If the template exists but is invalid.
+     */
+    fun hasPage(modelClass: KClass<*>): Boolean {
+        val page = findPage(modelClass)
+            ?: throw IllegalArgumentException("No page is registered for ${modelClass.simpleName}. Register it with page<${modelClass.simpleName}>(\"name\").")
+        return hasPage(page.templateName)
+    }
+
+    /**
+     * Returns the pages registered in the engine whose template this theme does not have, in registration order.
+     *
+     * Themes are not checked against the registered pages when they are created, so the engine can register a new
+     * page while existing themes keep working. Use this method to show which pages a theme still lacks, e.g. in a
+     * theme editor.
+     *
+     * @throws SiluetBlueprintException If the template of a page exists but is invalid.
+     */
+    fun missingPages(): List<SiluetPage> {
+        return pagesByModel.values.filter {
+            !hasPage(it.templateName)
+        }
+    }
+
+    private fun findPage(modelClass: KClass<*>): SiluetPage? {
+        var current: KClass<*>? = modelClass
+        while(current != null) {
+            val page = pagesByModel[current]
+            if(page != null) {
+                return page
+            }
+            current = current.java.superclass?.kotlin
+        }
+        return null
     }
 }

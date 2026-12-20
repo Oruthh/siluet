@@ -74,6 +74,10 @@ internal class ModelSecurityPolicy(
         )
     }
 
+    override fun isReadableModel(type: KClass<*>): Boolean {
+        return readableTypesCache.computeIfAbsent(type.java, ::readableTypesOf).isNotEmpty()
+    }
+
     private fun readableTypesOf(clazz: Class<*>): Set<Class<*>> {
         return hierarchyOf(clazz).filter {
             it.isReadable()

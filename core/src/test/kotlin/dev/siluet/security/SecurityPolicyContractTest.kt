@@ -9,6 +9,7 @@ import dev.siluet.security.fixtures.ForeignPrice
 import dev.siluet.security.fixtures.ProductImpl
 import dev.siluet.security.fixtures.Unannotated
 import org.junit.jupiter.api.Test
+import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -29,6 +30,20 @@ class SecurityPolicyContractTest {
 
         override fun checkAccess(access: MemberAccess) {
             accesses += access
+        }
+
+        override fun isReadableModel(type: KClass<*>): Boolean {
+            return true
+        }
+    }
+
+    private fun policy(check: (MemberAccess) -> Unit): SecurityPolicy = object : SecurityPolicy {
+        override fun checkAccess(access: MemberAccess) {
+            check(access)
+        }
+
+        override fun isReadableModel(type: KClass<*>): Boolean {
+            return true
         }
     }
 
@@ -72,21 +87,21 @@ class SecurityPolicyContractTest {
 
     @Test
     fun `policy that allows everything can read unannotated classes`() {
-        val accessor = CachedReflectionPropertyAccessor(securityPolicy = SecurityPolicy { })
+        val accessor = CachedReflectionPropertyAccessor(securityPolicy = policy { })
 
         assertEquals(PropertyLookup.Found("John"), accessor.getProperty(Unannotated("John"), "name"))
     }
 
     @Test
     fun `ignored property stays missing even when the policy allows everything`() {
-        val accessor = CachedReflectionPropertyAccessor(securityPolicy = SecurityPolicy { })
+        val accessor = CachedReflectionPropertyAccessor(securityPolicy = policy { })
 
         assertEquals(PropertyLookup.Missing, accessor.getProperty(Customer("John", "john@example.com"), "email"))
     }
 
     @Test
     fun `policy can deny what the default rules allow`() {
-        val accessor = CachedReflectionPropertyAccessor(securityPolicy = SecurityPolicy { access ->
+        val accessor = CachedReflectionPropertyAccessor(securityPolicy = policy { access ->
             if (access.propertyName == "id") throw SiluetSecurityException("ids are private")
             defaultPolicy.checkAccess(access)
         })
@@ -98,8 +113,8 @@ class SecurityPolicyContractTest {
 
     @Test
     fun `policy can extend the default rules`() {
-        val accessor = CachedReflectionPropertyAccessor(securityPolicy = SecurityPolicy { access ->
-            if (access.targetClass == ForeignPrice::class.java) return@SecurityPolicy
+        val accessor = CachedReflectionPropertyAccessor(securityPolicy = policy { access ->
+            if (access.targetClass == ForeignPrice::class.java) return@policy
             defaultPolicy.checkAccess(access)
         })
 

@@ -2,6 +2,7 @@ package dev.siluet
 
 import dev.siluet.directive.DirectiveSignature
 import dev.siluet.filter.FilterSignature
+import dev.siluet.page.SiluetPage
 import dev.siluet.theme.SiluetTheme
 import dev.siluet.theme.SiluetThemeConfig
 
@@ -9,7 +10,8 @@ import dev.siluet.theme.SiluetThemeConfig
  * Primary entry point for the Siluet templating engine.
  *
  * The engine holds everything that is shared by all themes: filters, directives, plugins, the security policy,
- * render limits, cache limits and the default locale for themes that do not set their own. Pages are rendered through a [SiluetTheme], which brings its own asset loader,
+ * render limits, cache limits, the registered page types and the default locale for themes that do not set their own.
+ * Pages are rendered through a [SiluetTheme], which brings its own asset loader,
  * compiled views and translations. One engine can serve a single theme or many themes, e.g. one per tenant.
  *
  * Instances are created with the DSL factory method provided by the companion object:
@@ -44,6 +46,13 @@ interface Siluet {
      * their own syntax and are not listed.
      */
     val directives: Map<String, DirectiveSignature>
+
+    /**
+     * Read-only list of the page types registered with [SiluetConfig.page], by the application and by plugins, in
+     * registration order: the template of each page and the class of its model. Use it to list the pages an
+     * application has, e.g. in tooling or to check themes with [SiluetTheme.missingPages].
+     */
+    val pages: List<SiluetPage>
 
     /**
      * Creates a new [SiluetTheme] that renders with this engine.

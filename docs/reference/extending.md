@@ -452,7 +452,7 @@ val siluet = Siluet {
 
 ## Plugins
 
-A plugin bundles filters, directives, [translation tags](#translation-tags) and [value adapters](#value-adapters) into a reusable module with its own configuration:
+A plugin bundles filters, directives, [translation tags](#translation-tags), [value adapters](#value-adapters) and [pages](/guide/pages) into a reusable module with its own configuration:
 
 ```kotlin
 class ImagesConfig {
@@ -482,7 +482,7 @@ Official plugins, such as [Money](/plugins/money), are published as separate art
 
 A plugin can also let templates read the types it brings: `builder.security { allow(SomeLibraryType::class) }` in `install()`. Types the plugin defines itself are simply annotated with `@SiluetModel`. Plugins cannot replace the security policy of the engine. See [Security](/reference/security#types-you-cannot-annotate-allow).
 
-A plugin can be installed only once, and the names and adapter pairs it registers must not clash with built-in names, with the application's own filters, directives and adapters or with other plugins. A clash fails when the configuration is built, with a message that names both sides, e.g. `Filter 'money' is already registered by MoneyPlugin.`
+A plugin can be installed only once, and the names, adapter pairs and page models it registers must not clash with built-in names, with the application's own filters, directives, translation tags, adapters and pages or with other plugins. A clash fails when the configuration is built, with a message that names both sides, e.g. `Filter 'money' is already registered by MoneyPlugin.`
 
 ---
 

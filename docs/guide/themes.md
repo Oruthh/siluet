@@ -10,11 +10,12 @@ The engine holds everything that is the same for every theme. Each theme brings 
 
 | Shared by all themes (`Siluet { }`) | Separate for every theme (`theme { }`) |
 | :--- | :--- |
-| Filters, directives and plugins | Asset loader |
+| Filters, directives, translation tags and plugins | Asset loader |
 | Security policy | Compiled layouts, sections and components |
 | Render limits (`maxRenderedNodes`, `maxOutputSize`, `renderTimeout`, `maxLoopIterations`, `maxRenderDepth`), `strictMode`, `allowedUrlSchemes` | Parsed templates and section groups |
 | Cache limits (`cache { }`) | Translations |
 | `defaultLocale` for themes that set none | `defaultLocale`, overriding the engine's |
+| [Page types](/guide/pages) (`page<T>(...)`) | Templates of those pages |
 
 ```kotlin
 val siluet = Siluet {

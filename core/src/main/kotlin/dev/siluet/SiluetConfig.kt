@@ -13,8 +13,10 @@ import dev.siluet.filter.FilterBuilder
 import dev.siluet.filter.FilterSignature
 import dev.siluet.filter.DeclaredFilter
 import dev.siluet.filter.SiluetFilter
+import dev.siluet.loader.AssetNames
 import dev.siluet.locale.SiluetTranslationTag
 import dev.siluet.locale.TranslationTagBuilder
+import dev.siluet.page.SiluetPage
 import dev.siluet.plugin.SiluetPlugin
 import dev.siluet.render.RenderContext
 import dev.siluet.security.SecurityConfig
@@ -268,19 +270,33 @@ class SiluetConfig {
      */
     val directives: Map<String, DirectiveSignature>
         get() = registeredDirectives.mapValues { it.value.value.signature }
-
     internal val declaredDirectives: Map<String, DeclaredDirective>
         get() = registeredDirectives.mapValues { it.value.value }
 
     private val registeredAdapters = mutableMapOf<AdapterKey, Registration<ValueAdapter<Any, Any>>>()
-
     internal val adapters: Map<AdapterKey, ValueAdapter<Any, Any>>
         get() = registeredAdapters.mapValues { it.value.value }
 
     private val registeredTranslationTags = mutableMapOf<String, Registration<SiluetTranslationTag>>()
-
     internal val translationTags: Map<String, SiluetTranslationTag>
         get() = registeredTranslationTags.mapValues { it.value.value }
+
+    private val registeredPages = mutableMapOf<String, Registration<SiluetPage>>()
+    private val registeredPagesByModel = mutableMapOf<KClass<*>, Registration<SiluetPage>>()
+
+    /**
+     * Read-only list of the page types registered so far, in registration order; the same as [Siluet.pages] of the
+     * engine built from this configuration.
+     *
+     * Register pages with [page]. The model classes are checked when the engine is built, so a page listed here can
+     * still make `Siluet { }` fail; see [page].
+     */
+    val pages: List<SiluetPage>
+        get() = registeredPages.values.map { it.value }
+    internal val pagesByName: Map<String, SiluetPage>
+        get() = registeredPages.mapValues { it.value.value }
+    internal val pagesByModel: Map<KClass<*>, SiluetPage>
+        get() = registeredPagesByModel.mapValues { it.value.value }
 
     /**
      * Registers a filter declared as a [SiluetFilter] class under the specified [name].
@@ -310,7 +326,7 @@ class SiluetConfig {
         }
         if(registeredFilters.containsKey(name)){
             val registeredFilter = registeredFilters[name]
-            val registrationOwner = registeredFilter?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
+            val registrationOwner = getRegistrationOwner(registeredFilter)
             throw IllegalArgumentException("Filter '$name' is already registered by $registrationOwner.")
         }
 
@@ -371,7 +387,7 @@ class SiluetConfig {
         }
         if(registeredDirectives.containsKey(name)){
             val registeredDirective = registeredDirectives[name]
-            val registrationOwner = registeredDirective?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
+            val registrationOwner = getRegistrationOwner(registeredDirective)
             throw IllegalArgumentException("Directive '$name' is already registered by $registrationOwner.")
         }
 
@@ -423,7 +439,7 @@ class SiluetConfig {
         val key = AdapterKey(source, target)
         if(registeredAdapters.containsKey(key)){
             val registeredAdapter = registeredAdapters[key]
-            val registrationOwner = registeredAdapter?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
+            val registrationOwner = getRegistrationOwner(registeredAdapter)
             throw IllegalArgumentException("Adapter from ${source.simpleName} to ${target.simpleName} is already registered by $registrationOwner.")
         }
         @Suppress("UNCHECKED_CAST")
@@ -456,6 +472,27 @@ class SiluetConfig {
         adapter(S::class, T::class, adapter)
     }
 
+    /**
+     * Registers a translation tag declared as a [SiluetTranslationTag] class under the specified [name].
+     *
+     * Translations mark a part of their text with the tag, `{#name}…{/name}` or `{#name param}…{/name}`, and the tag
+     * decides what that part becomes, e.g. a link: `"I accept the {#link terms}terms of sale{/link}"`. Siluet registers
+     * no tags. An unknown, unclosed or wrongly nested tag fails when the locale file is loaded, with
+     * [dev.siluet.exception.SiluetLocaleException].
+     *
+     * Each name can be registered only once, by the application or by one [SiluetPlugin].
+     *
+     * ### Example:
+     * ```kotlin
+     * translationTag("strong", StrongTag())
+     * ```
+     *
+     * @param name The tag name used in translations: letters, digits and `_`, starting with a letter.
+     * @param tag The translation tag.
+     * @throws IllegalArgumentException if [name] is not a valid tag name, or if a tag with this name is already
+     * registered. The message names who registered it first, e.g.
+     * `Translation tag 'link' is already registered by the application.`
+     */
     fun translationTag(name: String, tag: SiluetTranslationTag) {
         require(name.isNotEmpty() && name.first().isLetter() && name.all { it.isLetterOrDigit() || it == '_' }) {
             "'$name' is not a valid translation tag name."
@@ -463,22 +500,114 @@ class SiluetConfig {
 
         if(registeredTranslationTags.containsKey(name)){
             val registeredTag = registeredTranslationTags[name]
-            val registrationOwner = registeredTag?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
+            val registrationOwner = getRegistrationOwner(registeredTag)
             throw IllegalArgumentException("Translation tag '$name' is already registered by $registrationOwner.")
         }
         registeredTranslationTags[name] = Registration(tag, installingPlugin?.javaClass)
     }
 
+    /**
+     * Declares and registers a translation tag in the short form: the block sets what the tag does with
+     * [TranslationTagBuilder.apply] and, optionally, its description.
+     *
+     * ### Example:
+     * ```kotlin
+     * translationTag("link") {
+     *     description = "A link to the address in the parameter."
+     *     apply { content, value, renderContext ->
+     *         if(value == null) {
+     *             content
+     *         } else {
+     *             val href = HTMLEscape.escape(renderContext.safeUrl(value))
+     *             "<a href=\"$href\">$content</a>".asSafeHTML()
+     *         }
+     *     }
+     * }
+     * ```
+     *
+     * @param name The tag name used in translations: letters, digits and `_`, starting with a letter.
+     * @param block Declaration of the tag; must call [TranslationTagBuilder.apply].
+     * @throws IllegalArgumentException if the block doesn't call `apply`, and in the cases listed for the
+     * [SiluetTranslationTag] overload of this function.
+     */
     fun translationTag(name: String, block: TranslationTagBuilder.() -> Unit) {
         translationTag(name, TranslationTagBuilder().apply(block).build(name))
     }
 
     /**
+     * Registers a page type: the template [templateName], rendered with a model of [modelClass].
+     *
+     * Prefer the overload with a type argument in Kotlin; this one is meant for Java and for classes known only at
+     * runtime. Pages are registered only in the engine, never in themes: every theme is expected to have
+     * `templates/<templateName>.json`, and a theme without it fails only when the page is rendered, with
+     * [dev.siluet.exception.SiluetTemplateNotFoundException]. See [dev.siluet.theme.SiluetTheme.hasPage].
+     *
+     * Each template name and each model class can be registered only once, by the application or by one
+     * [SiluetPlugin].
+     *
+     * @param templateName The template of the page, a valid asset name: letters, digits, `_` and `-`, with `/`
+     * between folders, e.g. `"product"` or `"pages/about"`.
+     * @param modelClass The class of the model, not an interface; a subclass of it renders the same page.
+     * @throws IllegalArgumentException if [templateName] is not a valid asset name, if [modelClass] is an interface,
+     * or if the template name or the model class is already registered. The message names who registered it first,
+     * e.g. `Page 'product' is already registered by ShopPlugin.` When the engine is built, a model class that
+     * templates cannot read (not annotated with [dev.siluet.security.annotation.SiluetModel] and not allowed with
+     * [SecurityConfig.allow]) fails `Siluet { }` with an [IllegalArgumentException] too.
+     */
+    fun page(templateName: String, modelClass: KClass<*>) {
+        if(!AssetNames.isValid(templateName)) {
+            throw IllegalArgumentException(AssetNames.invalidMessage("page", templateName))
+        }
+
+        if(modelClass.java.isInterface) {
+            throw IllegalArgumentException("Page '$templateName' must be registered with a class, but ${modelClass.simpleName} is an interface.")
+        }
+
+        if(registeredPages.containsKey(templateName)) {
+            val registeredPage = registeredPages[templateName]
+            val registrationOwner = getRegistrationOwner(registeredPage)
+            throw IllegalArgumentException("Page '$templateName' is already registered by $registrationOwner.")
+        }
+
+        if(registeredPagesByModel.containsKey(modelClass)) {
+            val registeredPage = registeredPagesByModel[modelClass]
+            val registrationOwner = getRegistrationOwner(registeredPage)
+            throw IllegalArgumentException("Model class ${modelClass.simpleName} is already registered for page '${registeredPage!!.value.templateName}' by $registrationOwner.")
+        }
+
+        val page = SiluetPage(templateName, modelClass)
+        val registration = Registration(page, installingPlugin?.javaClass)
+        registeredPages[templateName] = registration
+        registeredPagesByModel[modelClass] = registration
+    }
+
+    /**
+     * Registers a page type: the template [templateName], rendered with a model of [T].
+     *
+     * ### Example:
+     * ```kotlin
+     * val siluet = Siluet {
+     *     page<HomeDto>("home")
+     *     page<ProductDto>("product")
+     * }
+     *
+     * theme.render(ProductDto(product))      // renders templates/product.json
+     * theme.render("product", HomeDto(shop)) // IllegalArgumentException: Page 'product' expects ProductDto
+     * ```
+     *
+     * @param templateName The template of the page; see the [KClass] overload.
+     * @throws IllegalArgumentException in the cases listed for the [KClass] overload of this function.
+     */
+    inline fun <reified T : Any> page(templateName: String) {
+        page(templateName, T::class)
+    }
+
+    /**
      * Installs and configures a [SiluetPlugin].
      *
-     * Plugins encapsulate bundles of filters, directives and value adapters. Everything registered
-     * while the plugin is installed belongs to that plugin, which is named in the error when
-     * another registration uses the same name or adapter pair. A plugin may install other plugins.
+     * Plugins encapsulate bundles of filters, directives, translation tags, value adapters and pages. Everything
+     * registered while the plugin is installed belongs to that plugin, which is named in the error when
+     * another registration uses the same name, adapter pair or page model class. A plugin may install other plugins.
      *
      * ### Example:
      * ```kotlin
@@ -492,8 +621,8 @@ class SiluetConfig {
      * @param configure Optional configuration lambda applied to the plugin's config object.
      * @return This [SiluetConfig] instance for method chaining.
      * @throws IllegalArgumentException if a plugin of the same class is already installed, or if
-     * the plugin registers a built-in or already registered filter or directive name, or an
-     * already registered adapter pair.
+     * the plugin registers a built-in or already registered filter or directive name, or an already registered
+     * translation tag, adapter pair, page template or page model class.
      */
     fun <TConfig : Any> install(
         plugin: SiluetPlugin<TConfig>,
@@ -512,6 +641,10 @@ class SiluetConfig {
         } finally {
             installingPlugin = previous
         }
+    }
+
+    private fun getRegistrationOwner(registration: Registration<*>?): String {
+        return registration?.plugin?.simpleName?.ifEmpty { "an anonymous plugin" } ?: "the application"
     }
 
     companion object {
