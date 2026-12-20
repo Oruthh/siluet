@@ -8,6 +8,7 @@ import dev.siluet.cache.CacheKey
 import dev.siluet.cache.ThemeCache
 import dev.siluet.exception.internal.SectionsCompilationException
 import dev.siluet.exception.internal.TemplateLoadingException
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 internal class SiluetTemplateLoader(
@@ -24,7 +25,14 @@ internal class SiluetTemplateLoader(
         val asset = assetLoader.loadTemplate(templateName)
             ?: throw TemplateNotFoundException(templateName)
 
-        val definition = json.decodeFromString<TemplateDefinition>(asset.content)
+        val definition = try {
+            json.decodeFromString<TemplateDefinition>(asset.content)
+        } catch (e: SerializationException) {
+            throw TemplateLoadingException("Invalid JSON: ${e.message}", asset.sourceName)
+        } catch (_: StackOverflowError) {
+            throw TemplateLoadingException("JSON is nested too deeply.", asset.sourceName)
+        }
+
         val template = try{
             TemplateCompiler.compile(definition)
         } catch (e: SectionsCompilationException) {

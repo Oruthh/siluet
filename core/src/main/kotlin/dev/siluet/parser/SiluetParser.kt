@@ -8,6 +8,7 @@ import dev.siluet.lexer.Token
 import dev.siluet.lexer.TokenType
 import dev.siluet.schema.SectionSchema
 import kotlinx.serialization.json.Json
+import java.util.IdentityHashMap
 
 internal class SiluetParser(
     private val tokens: List<Token>,
@@ -15,6 +16,11 @@ internal class SiluetParser(
     private var sectionSchema: SectionSchema? = null
 
     private var current = 0
+
+    private var blockDepth = 0
+
+    private val depths = IdentityHashMap<ExpressionNode, Int>()
+    private var nesting = 0
 
     fun parse(): ParseResult {
         return ParseResult(
@@ -377,6 +383,13 @@ internal class SiluetParser(
         directiveName: String,
         directiveLocation: SourceLocation
     ): List<SiluetNode> {
+        if(++blockDepth > MAX_BLOCK_DEPTH) {
+            throw ParseException(
+                BLOCKS_TOO_DEEP,
+                sourceLocation = directiveLocation
+            )
+        }
+
         val body = mutableListOf<SiluetNode>()
         while(!check(TokenType.RBRACE) && !isAtEnd()) {
             parseNode()?.let {
@@ -384,6 +397,8 @@ internal class SiluetParser(
             }
         }
         consume(TokenType.RBRACE, "Unclosed block of '@$directiveName': missing '}'.", directiveLocation)
+
+        blockDepth--
         return body
     }
 
@@ -396,12 +411,12 @@ internal class SiluetParser(
         while(match(TokenType.OR)) {
             val previous = previous()
             val right = parseLogicalAnd()
-            expr = BinaryOpNode(
+            expr = deep(BinaryOpNode(
                 left = expr,
                 operator = BinaryOperator.OR,
                 right = right,
                 previous.sourceLocation
-            )
+            ), expr, right)
         }
         return expr
     }
@@ -411,12 +426,12 @@ internal class SiluetParser(
         while(match(TokenType.AND)) {
             val previous = previous()
             val right = parseEquality()
-            expr = BinaryOpNode(
+            expr = deep(BinaryOpNode(
                 left = expr,
                 operator = BinaryOperator.AND,
                 right = right,
                 previous.sourceLocation
-            )
+            ), expr, right)
         }
         return expr
     }
@@ -431,12 +446,12 @@ internal class SiluetParser(
                 BinaryOperator.NOT_EQUALS
             }
             val right = parseComparison()
-            expr = BinaryOpNode(
+            expr = deep(BinaryOpNode(
                 left = expr,
                 operator = op,
                 right = right,
                 previous.sourceLocation
-            )
+            ), expr, right)
         }
         return expr
     }
@@ -452,12 +467,12 @@ internal class SiluetParser(
                 else -> BinaryOperator.GREATER_OR_EQUAL
             }
             val right = parseUnary()
-            expr = BinaryOpNode(
+            expr = deep(BinaryOpNode(
                 left = expr,
                 operator = op,
                 right = right,
                 previous.sourceLocation
-            )
+            ), expr, right)
         }
         return expr
     }
@@ -465,12 +480,14 @@ internal class SiluetParser(
     private fun parseUnary(): ExpressionNode {
         if(match(TokenType.NOT)){
             val previous = previous()
+            enterNesting(previous.sourceLocation)
             val right = parseUnary()
-            return UnaryOpNode(
+            nesting--
+            return deep(UnaryOpNode(
                 operator = UnaryOperator.NOT,
                 operand = right,
                 previous.sourceLocation
-            )
+            ), right)
         }
         return parsePostfix()
     }
@@ -480,11 +497,11 @@ internal class SiluetParser(
 
         while(match(TokenType.DOT)) {
             val propToken = consume(TokenType.IDENTIFIER, "Expected a property name after '.'.")
-            expr = PropertyAccessNode(
+            expr = deep(PropertyAccessNode(
                 receiver = expr,
                 propertyName = propToken.value,
                 sourceLocation = propToken.sourceLocation
-            )
+            ), expr)
         }
 
         return expr
@@ -532,8 +549,19 @@ internal class SiluetParser(
                 sourceLocation = token.sourceLocation
             )
             match(TokenType.LPAREN) -> {
+                enterNesting(token.sourceLocation)
                 val expr = parseExpression()
+                nesting--
                 consume(TokenType.RPAREN, "Expected ')' to close the grouped expression.")
+
+                val depth = (depths[expr] ?: 0) + 1
+                if(depth > MAX_EXPRESSION_DEPTH) {
+                    throw ParseException(
+                        EXPRESSION_TOO_DEEP,
+                        sourceLocation = token.sourceLocation
+                    )
+                }
+                depths[expr] = depth
                 expr
             }
             else -> throw ParseException(
@@ -578,6 +606,21 @@ internal class SiluetParser(
         return false
     }
 
+    private fun <T : ExpressionNode> deep(node: T, vararg children: ExpressionNode): T {
+        val depth = 1 + (children.maxOfOrNull { depths[it] ?: 0 } ?: 0)
+        if(depth > MAX_EXPRESSION_DEPTH) {
+            throw ParseException(EXPRESSION_TOO_DEEP, node.sourceLocation)
+        }
+        depths[node] = depth
+        return node
+    }
+
+    private fun enterNesting(location: SourceLocation) {
+        if(++nesting > MAX_EXPRESSION_DEPTH) {
+            throw ParseException(EXPRESSION_TOO_DEEP, location)
+        }
+    }
+
     private fun advance(): Token {
         if(!isAtEnd()){
             current++
@@ -613,5 +656,13 @@ internal class SiluetParser(
             "$errorMessage Found ${describe(currentToken)}.",
             sourceLocation = sourceLocation ?: currentToken.sourceLocation
         )
+    }
+
+    internal companion object {
+        const val MAX_BLOCK_DEPTH = 128
+        const val BLOCKS_TOO_DEEP = "Blocks are nested too deeply (more than 128 levels)."
+
+        const val MAX_EXPRESSION_DEPTH = 64
+        const val EXPRESSION_TOO_DEEP = "Expression is nested too deeply (more than 64 levels)."
     }
 }

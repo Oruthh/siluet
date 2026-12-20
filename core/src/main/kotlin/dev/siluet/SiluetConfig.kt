@@ -143,7 +143,7 @@ class SiluetConfig {
      * e.g. `/theme/components/ping.html → /theme/components/pong.html → /theme/components/ping.html`;
      * no partial output is returned.
      *
-     * Must be greater than `0`. Defaults to `32`.
+     * Must be between `1` and `128`, so that the deepest page still fits on the stack of a thread. Defaults to `32`.
      */
     var maxRenderDepth: Int = 32
 

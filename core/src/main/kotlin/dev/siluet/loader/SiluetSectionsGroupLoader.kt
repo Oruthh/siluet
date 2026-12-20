@@ -9,6 +9,7 @@ import dev.siluet.cache.CacheKey
 import dev.siluet.cache.ThemeCache
 import dev.siluet.exception.internal.SectionsCompilationException
 import dev.siluet.exception.internal.SectionsGroupLoadingException
+import kotlinx.serialization.SerializationException
 
 internal class SiluetSectionsGroupLoader(
     val assetLoader: SiluetAssetLoader,
@@ -25,7 +26,13 @@ internal class SiluetSectionsGroupLoader(
         val asset = assetLoader.loadSectionsGroup(name)
             ?: throw SectionsGroupNotFoundException(name)
 
-        val definition = json.decodeFromString<SectionsGroupDefinition>(asset.content)
+        val definition = try {
+            json.decodeFromString<SectionsGroupDefinition>(asset.content)
+        } catch (e: SerializationException) {
+            throw SectionsGroupLoadingException("Invalid JSON: ${e.message}", asset.sourceName)
+        } catch (_: StackOverflowError) {
+            throw SectionsGroupLoadingException("JSON is nested too deeply.", asset.sourceName)
+        }
 
         val sections = try{
             SectionsCompiler.compile(definition.sections, definition.sectionsOrder)

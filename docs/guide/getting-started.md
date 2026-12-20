@@ -203,7 +203,7 @@ A theme written by someone else, e.g. bought in a theme store or edited by a mer
 | `maxOutputSize` | Characters of output of one render | `10_000_000` |
 | `renderTimeout` | Time of one render | `null` (none) |
 | `maxLoopIterations` | Iterations of one `@for` loop | `1000` |
-| `maxRenderDepth` | Nesting of components and sections | `32` |
+| `maxRenderDepth` | Nesting of components and sections, at most `128` | `32` |
 
 The first three apply to the whole render: components, sections and the blocks of [custom directives](/reference/extending#custom-directives) count towards the limits of the render they are part of. A block of a custom directive gets what is left of `maxOutputSize`, so all the output held in memory at once never exceeds the limit. The defaults leave plenty of room for real pages: a category page with 1,000 products of a hundred nodes each uses a tenth of `maxRenderedNodes`.
 
@@ -225,6 +225,16 @@ Render limit exceeded: more than 1000000 rendered nodes (maxRenderedNodes). at /
 ```
 
 `renderTimeout` is checked before every node and every loop iteration. Siluet cannot stop code in the middle: a single slow property of your model, filter or directive is not interrupted, and the render stops at the next node after it. The same check stops a render whose thread was interrupted, e.g. when a request is cancelled: it fails with a `SiluetViewException` (`Render interrupted.`) and the thread stays interrupted.
+
+Three more limits are fixed, so that no template can end the render with a `StackOverflowError`:
+
+| What | Limit | Error |
+| :--- | :--- | :--- |
+| Nesting of one [expression](/reference/syntax#expressions) | 64 levels | `SiluetViewException` when the view loads |
+| Nesting of directive blocks, counting the blocks of every view of the render | 128 levels | `SiluetViewException` when the view loads, or during the render when views nested in each other go deeper together |
+| JSON in templates, section groups and locale files | as deep as `kotlinx-serialization` can read | `SiluetBlueprintException` or `SiluetLocaleException` |
+
+Together with `maxRenderDepth` they keep the deepest possible page within a 512 KB thread stack; the JVM gives a thread 1 MB by default.
 
 #### Strict Mode
 

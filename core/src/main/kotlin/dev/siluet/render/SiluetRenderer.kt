@@ -138,6 +138,22 @@ internal class SiluetRenderer(
         }
     }
 
+    private fun renderBlock(
+        location: SourceLocation,
+        nodes: List<SiluetNode>,
+        session: RenderSession
+    ) {
+        session.budget.enterBlock(location)
+        try{
+            renderNodes(
+                nodes = nodes,
+                session = session
+            )
+        } finally {
+            session.budget.exitBlock()
+        }
+    }
+
     private fun renderNode(
         node: SiluetNode,
         session: RenderSession
@@ -270,12 +286,14 @@ internal class SiluetRenderer(
             is IfNode -> {
                 val conditionResult = session.evaluator.isTruthy(session.evaluator.evaluate((node.condition)))
                 if(conditionResult) {
-                    renderNodes(
+                    renderBlock(
+                        location = node.sourceLocation,
                         nodes = node.thenBody,
                         session = session
                     )
                 } else if(node.elseBody != null) {
-                    renderNodes(
+                    renderBlock(
+                        location = node.sourceLocation,
                         nodes = node.elseBody,
                         session = session
                     )
@@ -315,7 +333,9 @@ internal class SiluetRenderer(
                         session.budget.step(node.sourceLocation)
 
                         session.evaluationContext.setLocal(node.variableName, item)
-                        renderNodes(
+
+                        renderBlock(
+                            location = node.sourceLocation,
                             nodes = node.body,
                             session = session
                         )
@@ -478,7 +498,8 @@ internal class SiluetRenderer(
                 session.evaluationContext.pushScope()
                 try {
                     session.evaluationContext.setLocal(variableName, paginationContext)
-                    renderNodes(
+                    renderBlock(
+                        location = node.sourceLocation,
                         nodes = node.body,
                         session = session
                     )
@@ -502,7 +523,8 @@ internal class SiluetRenderer(
                 val bodySupplier: (() -> String)? = node.body?.let { bodyNodes -> {
                     try{
                         val bodyBuffer = RenderBuffer(session.buffer.remaining)
-                        renderNodes(
+                        renderBlock(
+                            location = node.sourceLocation,
                             nodes = bodyNodes,
                             session = session.copy(
                                 buffer = bodyBuffer

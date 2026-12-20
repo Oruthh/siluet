@@ -5,6 +5,7 @@ import dev.siluet.exception.internal.TranslationMessageSyntaxException
 import dev.siluet.json.describe
 import dev.siluet.locale.plural.PluralCategory
 import dev.siluet.locale.plural.PluralRules
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -18,6 +19,21 @@ internal class LocaleParser(
     private val tagsNames: Set<String>
 ) {
     fun parse(
+        content: String,
+        sourceName: String,
+        locale: Locale,
+        json: Json = Json
+    ): Map<String, TranslationMessage> {
+        return try {
+            parseFile(content, sourceName, locale, json)
+        } catch (e: SerializationException) {
+            throw SiluetLocaleException("Invalid JSON: ${e.message}", sourceName = sourceName, key = null)
+        } catch (_: StackOverflowError) {
+            throw SiluetLocaleException("JSON is nested too deeply.", sourceName = sourceName, key = null)
+        }
+    }
+
+    private fun parseFile(
         content: String,
         sourceName: String,
         locale: Locale,

@@ -35,7 +35,7 @@ class DefaultSiluet(
 
     init {
         require(config.maxLoopIterations > 0) { "maxLoopIterations must be greater than 0" }
-        require(config.maxRenderDepth > 0) { "maxRenderDepth must be greater than 0" }
+        require(config.maxRenderDepth in 1..128) { "maxRenderDepth must be between 1 and 128" }
         require(config.maxRenderedNodes > 0) { "maxRenderedNodes must be greater than 0" }
         require(config.maxOutputSize > 0) { "maxOutputSize must be greater than 0" }
         require(config.renderTimeout?.isPositive() ?: true) { "renderTimeout must be positive" }
