@@ -13,7 +13,7 @@ Siluet is in early development. Security fixes are made only in the latest relea
 
 **Please do not report security vulnerabilities in public GitHub issues, discussions or pull requests.**
 
-Report them privately through GitHub: open the [Security tab](https://github.com/Oruthh/siluet/security) of the repository and click **Report a vulnerability**. The report is visible only to the maintainers.
+Report them privately through GitHub: open [Security → Advisories](https://github.com/Oruthh/siluet/security/advisories) in the repository and click **Report a vulnerability**, or go straight to the [new report form](https://github.com/Oruthh/siluet/security/advisories/new). The report is visible only to the maintainers.
 
 Please include:
 
