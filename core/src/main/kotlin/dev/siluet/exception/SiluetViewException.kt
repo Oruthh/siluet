@@ -16,7 +16,7 @@ import dev.siluet.SourceLocation
  *   [dev.siluet.loader.SiluetAsset.sourceName] reported by the asset loader.
  * @param cause The underlying exception, if any.
  */
-class SiluetViewException(
+open class SiluetViewException(
     message: String,
     val sourceLocation: SourceLocation,
     cause: Throwable? = null

@@ -7,8 +7,11 @@ import dev.siluet.exception.internal.SectionsGroupNotFoundException
 import dev.siluet.blueprint.Template
 import dev.siluet.directive.DeclaredDirective
 import dev.siluet.exception.SiluetBlueprintException
+import dev.siluet.exception.SiluetLimitExceededException
 import dev.siluet.exception.SiluetSecurityException
+import dev.siluet.exception.internal.LimitExceededException
 import dev.siluet.exception.internal.LoopLimitExceededException
+import dev.siluet.exception.internal.RenderBufferOverflowException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.SectionViewNotFoundException
 import dev.siluet.exception.internal.SectionsGroupLoadingException
@@ -43,16 +46,22 @@ import dev.siluet.parser.TextNode
 import dev.siluet.reflect.PropertyAccessor
 import dev.siluet.render.stack.RenderStack
 import dev.siluet.theme.SiluetTheme
+import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 internal class SiluetRenderer(
     private val maxLoopIterations: Int,
     private val maxRenderDepth: Int,
+    private val maxOutputSize: Int,
+    private val maxRenderedNodes: Int,
+    private val renderTimeout: Duration?,
     private val strictMode: Boolean,
     private val accessor: PropertyAccessor = CachedReflectionPropertyAccessor(),
     private val filters: Map<String, DeclaredFilter> = emptyMap(),
     private val directives: Map<String, DeclaredDirective> = emptyMap(),
     private val valueAdapters: ValueAdapters = ValueAdapters.EMPTY,
     private val allowedUrlSchemes: Set<String> = setOf("http", "https", "mailto", "tel", "sms"),
+    private val timeSource: TimeSource.WithComparableMarks
 ) {
     fun render(
         nodes: List<SiluetNode>,
@@ -80,7 +89,8 @@ internal class SiluetRenderer(
             )
         )
 
-        val buffer = StringBuilder()
+        val buffer = RenderBuffer(maxOutputSize)
+
         val evaluationContext = EvaluationContext(
             root = model,
             globals = globals,
@@ -104,9 +114,15 @@ internal class SiluetRenderer(
                     renderStack = renderStack,
                     evaluationContext = evaluationContext,
                     evaluator = evaluator,
-                    buffer = buffer
+                    buffer = buffer,
+                    budget = RenderBudget(
+                        maxRenderedNodes = maxRenderedNodes,
+                        renderTimeout = renderTimeout,
+                        startedAt = timeSource.markNow()
+                    )
                 )
             )
+
         return buffer.toString()
     }
 
@@ -123,6 +139,23 @@ internal class SiluetRenderer(
     }
 
     private fun renderNode(
+        node: SiluetNode,
+        session: RenderSession
+    ) {
+        session.budget.step(node.sourceLocation)
+
+        try {
+            renderNodeContent(node, session)
+        } catch (_: RenderBufferOverflowException) {
+            throw LimitExceededException(
+                "Render limit exceeded: more than $maxOutputSize characters of output (maxOutputSize).",
+                SiluetLimitExceededException.LimitType.MAX_OUTPUT_SIZE,
+                node.sourceLocation
+            )
+        }
+    }
+
+    private fun renderNodeContent(
         node: SiluetNode,
         session: RenderSession
     ) {
@@ -168,7 +201,7 @@ internal class SiluetRenderer(
                             )
                         }
                     }
-                    
+
                     val toPrint = if(node.htmlContext is HtmlContext.AttributeValue) {
                         escapeQuoted(literal.asSafeHTML(), node.htmlContext.quote!!)
                     } else {
@@ -252,7 +285,7 @@ internal class SiluetRenderer(
             is ForNode -> {
                 val collection = session.evaluator.evaluate(node.collectionExpression)
                 val items = try{
-                     toIterable(collection)
+                    toIterable(collection)
                 } catch (e: IllegalArgumentException) {
                     throw RenderException(
                         e.message!!,
@@ -278,6 +311,8 @@ internal class SiluetRenderer(
                                 sourceLocation = node.sourceLocation
                             )
                         }
+
+                        session.budget.step(node.sourceLocation)
 
                         session.evaluationContext.setLocal(node.variableName, item)
                         renderNodes(
@@ -466,7 +501,7 @@ internal class SiluetRenderer(
 
                 val bodySupplier: (() -> String)? = node.body?.let { bodyNodes -> {
                     try{
-                        val bodyBuffer = StringBuffer()
+                        val bodyBuffer = RenderBuffer(session.buffer.remaining)
                         renderNodes(
                             nodes = bodyNodes,
                             session = session.copy(
@@ -492,7 +527,7 @@ internal class SiluetRenderer(
                         sourceLocation = node.sourceLocation
                     )
                 } catch (e: Exception) {
-                    if(e === blockFailure) {
+                    if(e === blockFailure || e is RenderBufferOverflowException) {
                         throw e
                     }
 

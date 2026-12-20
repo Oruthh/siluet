@@ -12,6 +12,7 @@ import org.junit.jupiter.api.function.Executable
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.TimeSource
 
 /**
  * Tests for the `@for` loop iteration limit (issue #5).
@@ -35,7 +36,11 @@ class SiluetLoopLimitTest {
         val renderer = SiluetRenderer(
             maxLoopIterations = maxLoopIterations,
             maxRenderDepth = 32,
+            maxOutputSize = 10_000_000,
+            maxRenderedNodes = 1_000_000,
+            renderTimeout = null,
             strictMode = false,
+            timeSource = TimeSource.Monotonic
         )
 
         val theme = testTheme(renderer)

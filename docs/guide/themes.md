@@ -12,7 +12,7 @@ The engine holds everything that is the same for every theme. Each theme brings 
 | :--- | :--- |
 | Filters, directives and plugins | Asset loader |
 | Security policy | Compiled layouts, sections and components |
-| `maxLoopIterations`, `maxRenderDepth`, `strictMode`, `allowedUrlSchemes` | Parsed templates and section groups |
+| Render limits (`maxRenderedNodes`, `maxOutputSize`, `renderTimeout`, `maxLoopIterations`, `maxRenderDepth`), `strictMode`, `allowedUrlSchemes` | Parsed templates and section groups |
 | Cache limits (`cache { }`) | Translations |
 | `defaultLocale` for themes that set none | `defaultLocale`, overriding the engine's |
 

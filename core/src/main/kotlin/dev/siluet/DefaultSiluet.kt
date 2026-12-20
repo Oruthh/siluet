@@ -34,6 +34,12 @@ class DefaultSiluet(
     private val cacheBudget: CacheBudget
 
     init {
+        require(config.maxLoopIterations > 0) { "maxLoopIterations must be greater than 0" }
+        require(config.maxRenderDepth > 0) { "maxRenderDepth must be greater than 0" }
+        require(config.maxRenderedNodes > 0) { "maxRenderedNodes must be greater than 0" }
+        require(config.maxOutputSize > 0) { "maxOutputSize must be greater than 0" }
+        require(config.renderTimeout?.isPositive() ?: true) { "renderTimeout must be positive" }
+
         config.cacheConfig.validate()
 
         val allFilters = BuiltInFilter.createAll() + config.declaredFilters
@@ -53,6 +59,9 @@ class DefaultSiluet(
         renderer = SiluetRenderer(
             maxLoopIterations = config.maxLoopIterations,
             maxRenderDepth = config.maxRenderDepth,
+            maxOutputSize = config.maxOutputSize,
+            maxRenderedNodes = config.maxRenderedNodes,
+            renderTimeout = config.renderTimeout,
             strictMode = config.strictMode,
             accessor = propertyAccessor,
             filters = allFilters,
@@ -60,7 +69,8 @@ class DefaultSiluet(
             valueAdapters = ValueAdapters(
                 adapters = config.adapters
             ),
-            allowedUrlSchemes = config.allowedUrlSchemes
+            allowedUrlSchemes = config.allowedUrlSchemes,
+            timeSource = timeSource,
         )
 
         cacheBudget = CacheBudget(

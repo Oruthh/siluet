@@ -6,6 +6,7 @@ import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
 import dev.siluet.directive.SiluetDirective
 import dev.siluet.render.SiluetRenderer
+import kotlin.time.TimeSource
 
 /**
  * Runs a template string through lexer → parser → renderer without a theme.
@@ -23,9 +24,13 @@ internal fun renderInline(
     val renderer = SiluetRenderer(
         maxLoopIterations = 100,
         maxRenderDepth = 32,
+        maxOutputSize = 10_000_000,
+        maxRenderedNodes = 1_000_000,
+        renderTimeout = null,
         strictMode = strictMode,
         filters = filters.declared(),
         directives = directives.declared(),
+        timeSource = TimeSource.Monotonic
     )
 
     val theme = testTheme(renderer, filters = filters.declared(), directives = directives.declared())

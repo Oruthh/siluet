@@ -7,8 +7,10 @@ import dev.siluet.cache.SiluetCacheStats
 import dev.siluet.cache.ThemeCache
 import dev.siluet.exception.SiluetAssetNotFoundException
 import dev.siluet.exception.SiluetBlueprintException
+import dev.siluet.exception.SiluetLimitExceededException
 import dev.siluet.exception.SiluetViewException
 import dev.siluet.exception.internal.LexerException
+import dev.siluet.exception.internal.LimitExceededException
 import dev.siluet.exception.internal.ParseException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.TemplateLoadingException
@@ -112,6 +114,8 @@ class SiluetTheme internal constructor(
                 theme = this,
                 contextBuilder = contextBuilder
             )
+        } catch (e: LimitExceededException) {
+            throw SiluetLimitExceededException(e.message!!, e.limitType, e.sourceLocation)
         } catch (e: RenderException) {
             throw SiluetViewException(e.message!!, e.sourceLocation)
         } catch (e: ParseException) {

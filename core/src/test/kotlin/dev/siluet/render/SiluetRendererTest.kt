@@ -13,6 +13,7 @@ import dev.siluet.parser.SiluetParser
 import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.testTheme
 import java.util.Locale
+import kotlin.time.TimeSource
 
 class SiluetRendererTest {
 
@@ -44,9 +45,13 @@ class SiluetRendererTest {
         val renderer = SiluetRenderer(
             maxLoopIterations = 100,
             maxRenderDepth = 32,
+            maxOutputSize = 10_000_000,
+            maxRenderedNodes = 1_000_000,
+            renderTimeout = null,
             strictMode = false,
             filters = filters.declared(),
             directives = directives.declared(),
+            timeSource = TimeSource.Monotonic
         )
 
         val theme = testTheme(renderer, filters = filters.declared(), directives = directives.declared())

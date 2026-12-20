@@ -17,6 +17,7 @@ import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.TimeSource
 
 /**
  * Tests for the `default` filter (issue #13).
@@ -94,8 +95,12 @@ class DefaultFilterTest {
         val renderer = SiluetRenderer(
             maxLoopIterations = 100,
             maxRenderDepth = 32,
+            maxOutputSize = 10_000_000,
+            maxRenderedNodes = 1_000_000,
+            renderTimeout = null,
             strictMode = false,
             filters = BuiltInFilter.createAll(),
+            timeSource = TimeSource.Monotonic
         )
 
         val theme = testTheme(renderer, filters = BuiltInFilter.createAll())

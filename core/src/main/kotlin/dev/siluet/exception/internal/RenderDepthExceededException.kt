@@ -1,5 +1,6 @@
 package dev.siluet.exception.internal
 
+import dev.siluet.exception.SiluetLimitExceededException
 import dev.siluet.render.stack.RenderFrame
 
 internal class RenderDepthExceededException(
@@ -7,7 +8,11 @@ internal class RenderDepthExceededException(
     val rejectedFrame: RenderFrame,
     val entryFrame: RenderFrame,
     val chain: List<RenderFrame>
-) : RenderException("Maximum render depth ($maxDepth) exceeded while rendering '${rejectedFrame.sourceName}': ${buildChainMessage(rejectedFrame, entryFrame, chain)}", rejectedFrame.callSite) {
+) : LimitExceededException(
+    "Maximum render depth ($maxDepth) exceeded while rendering '${rejectedFrame.sourceName}': ${buildChainMessage(rejectedFrame, entryFrame, chain)}",
+    SiluetLimitExceededException.LimitType.MAX_RENDER_DEPTH,
+    rejectedFrame.callSite
+) {
     private companion object {
         const val SEPARATOR = " → "
 

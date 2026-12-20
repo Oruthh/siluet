@@ -168,6 +168,11 @@ val siluet = Siluet {
     // Maximum nesting depth of components and sections, guards against infinite recursion (default: 32)
     maxRenderDepth = 64
 
+    // Limits of a whole render, see Render Limits below
+    maxRenderedNodes = 2_000_000          // nodes and loop iterations (default: 1_000_000)
+    maxOutputSize = 20_000_000            // characters of output (default: 10_000_000)
+    renderTimeout = 2.seconds             // time of one render (default: null, no timeout)
+
     // Fail on undefined variables, properties and translation keys instead of printing nothing (default: false)
     strictMode = true
 
@@ -187,6 +192,39 @@ val siluet = Siluet {
     }
 }
 ```
+
+#### Render Limits {#render-limits}
+
+A theme written by someone else, e.g. bought in a theme store or edited by a merchant, can describe a page that takes too long or uses too much memory: three nested loops over 1,000 items render a billion times, and a component that includes another component twice, 25 levels deep, renders 33 million views. Siluet stops such renders with five limits:
+
+| Setting | Limits | Default |
+| :--- | :--- | :--- |
+| `maxRenderedNodes` | Nodes rendered in one render: every piece of text, print, directive, component and section call, and every loop iteration | `1_000_000` |
+| `maxOutputSize` | Characters of output of one render | `10_000_000` |
+| `renderTimeout` | Time of one render | `null` (none) |
+| `maxLoopIterations` | Iterations of one `@for` loop | `1000` |
+| `maxRenderDepth` | Nesting of components and sections | `32` |
+
+The first three apply to the whole render: components, sections and the blocks of [custom directives](/reference/extending#custom-directives) count towards the limits of the render they are part of. A block of a custom directive gets what is left of `maxOutputSize`, so all the output held in memory at once never exceeds the limit. The defaults leave plenty of room for real pages: a category page with 1,000 products of a hundred nodes each uses a tenth of `maxRenderedNodes`.
+
+A render that exceeds a limit fails with `SiluetLimitExceededException`, a `SiluetViewException` that points at the place where the limit was reached and tells which limit it was:
+
+```kotlin
+try {
+    theme.render("collection", model)
+} catch (e: SiluetLimitExceededException) {
+    when (e.limitType) {
+        LimitType.RENDER_TIMEOUT -> log.warn("Slow page: ${e.message}")
+        else -> log.error("Theme exceeded a limit: ${e.message}")
+    }
+}
+```
+
+```text
+Render limit exceeded: more than 1000000 rendered nodes (maxRenderedNodes). at /theme/sections/products.html:4:9
+```
+
+`renderTimeout` is checked before every node and every loop iteration. Siluet cannot stop code in the middle: a single slow property of your model, filter or directive is not interrupted, and the render stops at the next node after it. The same check stops a render whose thread was interrupted, e.g. when a request is cancelled: it fails with a `SiluetViewException` (`Render interrupted.`) and the thread stays interrupted.
 
 #### Strict Mode
 

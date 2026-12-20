@@ -1,0 +1,39 @@
+package dev.siluet.render
+
+import dev.siluet.SourceLocation
+import dev.siluet.exception.SiluetLimitExceededException
+import dev.siluet.exception.internal.LimitExceededException
+import dev.siluet.exception.internal.RenderException
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration
+
+internal class RenderBudget(
+    private val maxRenderedNodes: Int,
+    private val renderTimeout: Duration?,
+    private val startedAt: ComparableTimeMark
+) {
+    private var nodes = 0
+
+    fun step(location: SourceLocation) {
+        if(Thread.currentThread().isInterrupted) {
+            throw RenderException("Render interrupted.", location)
+        }
+
+        nodes++
+        if(nodes > maxRenderedNodes) {
+            throw LimitExceededException(
+                "Render limit exceeded: more than $maxRenderedNodes rendered nodes (maxRenderedNodes).",
+                SiluetLimitExceededException.LimitType.MAX_RENDERED_NODES,
+                location
+            )
+        }
+
+        if(renderTimeout != null && startedAt.elapsedNow() > renderTimeout) {
+            throw LimitExceededException(
+                "Render limit exceeded: rendering took longer than $renderTimeout (renderTimeout).",
+                SiluetLimitExceededException.LimitType.RENDER_TIMEOUT,
+                location
+            )
+        }
+    }
+}

@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.TimeSource
 
 /**
  * Computed and interface properties used from templates (issue #7), end to end through
@@ -31,7 +32,11 @@ class SiluetComputedPropertiesTest {
         val renderer = SiluetRenderer(
             maxLoopIterations = 100,
             maxRenderDepth = 32,
+            maxOutputSize = 10_000_000,
+            maxRenderedNodes = 1_000_000,
+            renderTimeout = null,
             strictMode = false,
+            timeSource = TimeSource.Monotonic
         )
 
         val theme = testTheme(renderer)

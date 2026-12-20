@@ -9,6 +9,6 @@ internal data class RenderSession(
     val renderStack: RenderStack,
     val evaluationContext: EvaluationContext,
     val evaluator: ExpressionEvaluator,
-    val buffer: Appendable,
-
+    val buffer: RenderBuffer,
+    val budget: RenderBudget
 )

@@ -21,6 +21,7 @@ import dev.siluet.security.SecurityConfig
 import java.util.Locale
 import kotlin.reflect.KClass
 import kotlin.reflect.typeOf
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 /**
@@ -116,7 +117,8 @@ class SiluetConfig {
      * The limit applies to each loop separately, not to the whole render. It is checked while
      * iterating, so it also protects against infinite or very large lazy sources (e.g., [Sequence])
      * without traversing them in advance. Exceeding the limit aborts the entire render with a
-     * [dev.siluet.exception.SiluetViewException]; no partial output is returned.
+     * [dev.siluet.exception.SiluetLimitExceededException]; no partial output is returned.
+     * Nested loops are limited as a whole by [maxRenderedNodes].
      *
      * Defaults to `1000`.
      */
@@ -136,7 +138,7 @@ class SiluetConfig {
      * not the total number of views on a page.
      *
      * Legitimate recursion, such as rendering a category tree, works up to this limit.
-     * Exceeding it aborts the entire render with a [dev.siluet.exception.SiluetViewException]
+     * Exceeding it aborts the entire render with a [dev.siluet.exception.SiluetLimitExceededException]
      * that points to the directive call in the template and shows the repeating chain of views,
      * e.g. `/theme/components/ping.html → /theme/components/pong.html → /theme/components/ping.html`;
      * no partial output is returned.
@@ -144,6 +146,43 @@ class SiluetConfig {
      * Must be greater than `0`. Defaults to `32`.
      */
     var maxRenderDepth: Int = 32
+
+    /**
+     * Maximum number of nodes rendered in a single render: every piece of text, print, directive, component and
+     * section call, and every iteration of a loop counts as one. Components, sections and blocks of custom
+     * directives count towards the limit of the render they are part of.
+     *
+     * Unlike [maxLoopIterations] and [maxRenderDepth], which limit one loop or the depth of nesting, this limit
+     * stops pages that grow with nested loops or with components that include other components several times.
+     * Exceeding it aborts the entire render with a [dev.siluet.exception.SiluetLimitExceededException];
+     * no partial output is returned.
+     *
+     * Must be greater than `0`. Defaults to `1_000_000`.
+     */
+    var maxRenderedNodes: Int = 1_000_000
+
+    /**
+     * Maximum number of characters of output of a single render. A block of a custom directive is rendered with
+     * what is left of the limit of the output it is rendered for, so all output kept in memory at once never
+     * exceeds the limit.
+     *
+     * Exceeding it aborts the entire render with a [dev.siluet.exception.SiluetLimitExceededException];
+     * no partial output is returned.
+     *
+     * Must be greater than `0`. Defaults to `10_000_000`.
+     */
+    var maxOutputSize: Int = 10_000_000
+
+    /**
+     * Maximum time of a single render, checked before every node and loop iteration. A single slow model property,
+     * filter or directive is not interrupted; the render stops at the next node.
+     *
+     * Exceeding it aborts the entire render with a [dev.siluet.exception.SiluetLimitExceededException];
+     * no partial output is returned.
+     *
+     * Must be positive, or `null` for no timeout. Defaults to `null`.
+     */
+    var renderTimeout: Duration? = null
 
     /**
      * Default locale of every theme created from this engine that does not set its own
