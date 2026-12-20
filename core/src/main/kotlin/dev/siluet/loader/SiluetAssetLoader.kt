@@ -13,6 +13,14 @@ import java.util.Locale
  * or `null` if the requested asset does not exist. The source name is shown in error messages and must
  * be unique per asset; see [SiluetAsset] for details.
  *
+ * ### Asset names
+ * The names passed to [loadTemplate], [loadSectionsGroup], [loadLayout], [loadSection] and [loadComponent]
+ * are always valid: one or more parts of letters `A-Z` `a-z`, digits, `_` and `-`, joined by `/`, e.g. `home`,
+ * `pages/home-2` or `forms/text-input`. A name never contains `..`, `.`, `\`, `:`, `%`, a space or another
+ * character, and never starts or ends with `/`. Siluet rejects any other name, including one that comes from
+ * the data of a render, before it calls the loader, so a loader can build a file path or a key from the name
+ * as it is. Locales are passed as [Locale]; [Locale.toLanguageTag] always returns a well-formed language tag.
+ *
  * ### Example:
  * ```kotlin
  * class DatabaseAssetLoader(private val repository: ThemeRepository) : SiluetAssetLoader {

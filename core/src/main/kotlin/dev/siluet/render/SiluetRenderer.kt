@@ -31,6 +31,7 @@ import dev.siluet.html.UrlEncoder
 import dev.siluet.html.asSafeHTML
 import dev.siluet.html.isHtmlWhitespace
 import dev.siluet.lexer.HtmlContext
+import dev.siluet.loader.AssetNames
 import dev.siluet.pagination.PaginationContext
 import dev.siluet.pagination.PaginationSource
 import dev.siluet.parser.ComponentNode
@@ -354,6 +355,10 @@ internal class SiluetRenderer(
 
                 val componentName = printableName(componentNameValue, node.sourceLocation)
 
+                if(!AssetNames.isValid(componentName)) {
+                    throw RenderException(AssetNames.invalidMessage("component", componentName), node.sourceLocation)
+                }
+
                 val componentView = try {
                     session.theme.getComponentView(componentName)
                 } catch (e: ComponentViewNotFoundException) {
@@ -403,7 +408,11 @@ internal class SiluetRenderer(
                             sourceLocation = node.sourceLocation
                         )
 
-                    printableName(groupNameValue, node.sourceLocation)
+                    val groupName = printableName(groupNameValue, node.sourceLocation)
+                    if(!AssetNames.isValid(groupName)) {
+                        throw RenderException(AssetNames.invalidMessage("section group", groupName), node.sourceLocation)
+                    }
+                    groupName
                 } else {
                     null
                 }

@@ -9,12 +9,14 @@ import dev.siluet.exception.SiluetAssetNotFoundException
 import dev.siluet.exception.SiluetBlueprintException
 import dev.siluet.exception.SiluetLimitExceededException
 import dev.siluet.exception.SiluetViewException
+import dev.siluet.exception.internal.LayoutViewNotFoundException
 import dev.siluet.exception.internal.LexerException
 import dev.siluet.exception.internal.LimitExceededException
 import dev.siluet.exception.internal.ParseException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.TemplateLoadingException
 import dev.siluet.exception.internal.TemplateNotFoundException
+import dev.siluet.loader.AssetNames
 import dev.siluet.loader.SiluetAssetType
 import dev.siluet.loader.SiluetSectionsGroupLoader
 import dev.siluet.loader.SiluetTemplateLoader
@@ -89,14 +91,16 @@ class SiluetTheme internal constructor(
      * }
      * ```
      *
-     * @param templateName The identifier of the template configuration (without the `.json` extension).
+     * @param templateName The identifier of the template configuration (without the `.json` extension), made of
+     * letters, digits, `_` and `-`, with `/` between folders, e.g. `"home"` or `"pages/about"`.
      * @param model The data model exposed to layouts and sections. Defaults to [Unit] when no data is required.
      * @param contextBuilder Optional DSL builder configuring render-time context parameters such as locale, timezone
      * or render attributes.
      * @return The fully rendered HTML string.
      * @throws SiluetViewException If rendering fails at a position in an HTML view.
-     * @throws SiluetBlueprintException If the template or a section group it uses is invalid.
-     * @throws SiluetAssetNotFoundException If the template does not exist.
+     * @throws SiluetBlueprintException If the template or a section group it uses is invalid, names an invalid
+     * layout or section, or names a layout that does not exist.
+     * @throws SiluetAssetNotFoundException If the template does not exist or [templateName] is not a valid name.
      */
     fun render(
         templateName: String,
@@ -104,9 +108,20 @@ class SiluetTheme internal constructor(
         contextBuilder: RenderContext.Builder.() -> Unit = {}
     ): String {
         cacheBudget.beforeRender(cache)
+
+        if(!AssetNames.isValid(templateName)) {
+            throw SiluetAssetNotFoundException("template", templateName)
+        }
+
         return try{
             val template = templateLoader.getOrCompileTemplate(templateName)
-            val layoutView = viewsLoader.getOrCompileLayoutView(template.layout)
+
+            val layoutView = try {
+                viewsLoader.getOrCompileLayoutView(template.layout)
+            } catch (e: LayoutViewNotFoundException) {
+                throw SiluetBlueprintException(e.message!!, template.sourceName)
+            }
+
             renderer.render(
                 nodes = layoutView.ast,
                 model = model,

@@ -644,6 +644,8 @@ class DatabaseAssetLoader(private val themes: ThemeRepository, private val theme
 
 The `sourceName` appears in error messages and must be unique per asset. See [Source Names](/reference/errors#source-names).
 
+Every `name` passed to a loader is a [valid asset name](/reference/template-configuration#asset-names): letters, digits, `_` and `-`, with `/` between folders, never `..`, a leading `/` or a `\`. Siluet checks it before calling the loader, also for names that come from data, so the loader can use the name in a path or a query as it is.
+
 Override `availableLocales` when your storage can list the locales cheaply, e.g. with one query:
 
 ```kotlin

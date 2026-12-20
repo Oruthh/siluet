@@ -58,7 +58,8 @@ class SiluetRendererTest {
 
         return renderer.render(ast, model, Template(
             layout = "",
-            sections = emptyList()
+            sections = emptyList(),
+            sourceName = ""
         ), theme)
     }
 

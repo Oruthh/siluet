@@ -31,6 +31,24 @@ A template represents a single page type (e.g., `home.json`, `product.json`). It
 }
 ```
 
+### Asset Names
+
+The names of templates, layouts, sections, components and section groups are paths inside the theme, without the file extension: one or more parts made of letters `A-Z` `a-z`, digits, `_` and `-`, with `/` between folders.
+
+| Valid | Invalid |
+| :--- | :--- |
+| `home`, `main`, `heroBanner` | `../admin`, `.`, `..` |
+| `pages/home-2`, `forms/text-input` | `/home`, `home/`, `a//b` |
+| `shop/main_v2`, `Card_1` | `a\b`, `C:home`, `%2e%2e/x`, `hero.v2`, `hero banner`, `łódź`, `""` |
+
+Every other name fails before the asset loader is asked for a file, so a name can never point outside the theme's folder or to another theme, also when it comes from data, e.g. `@component(item.type)`:
+
+* the name passed to `theme.render(...)`: `SiluetAssetNotFoundException`, like a template that does not exist;
+* a `layout` or section `name` in a template or a section group: `SiluetBlueprintException` for that file;
+* a name in `@component` or `@sections`: `SiluetViewException` at the directive.
+
+The check does not depend on [strict mode](/guide/getting-started#strict-mode). See [Error Handling](/reference/errors).
+
 ## 2. Sections and Blocks
 
 Sections are the primary building blocks of your UI. A section can define its own **properties** (arguments passed to the HTML template) and can contain smaller, repeatable child elements called **blocks**.

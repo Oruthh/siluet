@@ -33,15 +33,19 @@ internal class SiluetTemplateLoader(
             throw TemplateLoadingException("JSON is nested too deeply.", asset.sourceName)
         }
 
-        val template = try{
-            TemplateCompiler.compile(definition)
+        if(!AssetNames.isValid(definition.layout)) {
+            throw TemplateLoadingException(AssetNames.invalidMessage("layout", definition.layout), asset.sourceName)
+        }
+        definition.sections.values.forEach {
+            if(!AssetNames.isValid(it.name)) {
+                throw TemplateLoadingException(AssetNames.invalidMessage("section", it.name), asset.sourceName)
+            }
+        }
+
+        return try{
+            TemplateCompiler.compile(definition, asset)
         } catch (e: SectionsCompilationException) {
             throw TemplateLoadingException(e.message!!, asset.sourceName)
         }
-
-        return Template(
-            layout = template.layout,
-            sections = template.sections
-        )
     }
 }

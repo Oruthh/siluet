@@ -35,5 +35,5 @@ internal fun renderInline(
 
     val theme = testTheme(renderer, filters = filters.declared(), directives = directives.declared())
 
-    return renderer.render(ast, model, Template(layout = "", sections = emptyList()), theme)
+    return renderer.render(ast, model, Template(layout = "", sections = emptyList(), sourceName = ""), theme)
 }

@@ -41,7 +41,7 @@ class SiluetComputedPropertiesTest {
 
         val theme = testTheme(renderer)
 
-        return renderer.render(ast, model, Template(layout = "", sections = emptyList()), theme)
+        return renderer.render(ast, model, Template(layout = "", sections = emptyList(), sourceName = ""), theme)
     }
 
     // --- Reproduction from the issue ------------------------------------------------------------

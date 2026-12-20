@@ -45,7 +45,7 @@ class SiluetLoopLimitTest {
 
         val theme = testTheme(renderer)
 
-        return renderer.render(ast, mapOf("items" to items), Template(layout = "", sections = emptyList()), theme)
+        return renderer.render(ast, mapOf("items" to items), Template(layout = "", sections = emptyList(), sourceName = ""), theme)
     }
 
     private fun expectedOutput(vararg items: Any): String = items.joinToString("") { "<i>$it</i>" }

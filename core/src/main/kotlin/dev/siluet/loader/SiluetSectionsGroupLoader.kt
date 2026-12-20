@@ -34,6 +34,12 @@ internal class SiluetSectionsGroupLoader(
             throw SectionsGroupLoadingException("JSON is nested too deeply.", asset.sourceName)
         }
 
+        definition.sections.values.forEach {
+            if(!AssetNames.isValid(it.name)) {
+                throw SectionsGroupLoadingException(AssetNames.invalidMessage("section", it.name), asset.sourceName)
+            }
+        }
+
         val sections = try{
             SectionsCompiler.compile(definition.sections, definition.sectionsOrder)
         } catch (e: SectionsCompilationException) {

@@ -107,6 +107,8 @@ Defines mount points (slots) within your base layouts or wrapper components. Sil
 * **`@sections()`**: Mounts the default/root sections defined for the current template.
 * **`@sections("groupName")`**: Mounts a specific group of sections (e.g., from `sections/groups/groupName.json`).
 
+Names of components and section groups, also ones that come from data, must be [valid asset names](/reference/template-configuration#asset-names); any other name fails the render with a `SiluetViewException`, before a file is loaded.
+
 ```html
 <!-- Inside layouts/shop.html -->
 <main>
