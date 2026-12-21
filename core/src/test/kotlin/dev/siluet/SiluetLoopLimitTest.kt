@@ -5,6 +5,7 @@ import dev.siluet.exception.internal.LoopLimitExceededException
 import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
 import dev.siluet.render.SiluetRenderer
+import dev.siluet.security.ModelSecurityPolicy
 import dev.siluet.support.testTheme
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Test
@@ -40,7 +41,8 @@ class SiluetLoopLimitTest {
             maxRenderedNodes = 1_000_000,
             renderTimeout = null,
             strictMode = false,
-            timeSource = TimeSource.Monotonic
+            timeSource = TimeSource.Monotonic,
+            securityPolicy = ModelSecurityPolicy()
         )
 
         val theme = testTheme(renderer)

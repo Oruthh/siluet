@@ -146,6 +146,7 @@ These types can be read without any configuration:
 | `Locale`, `UUID`, `Currency` | their getters, e.g. `currency.currencyCode` |
 | Any enum | `name` and `ordinal`; its own getters need `@SiluetModel` on the enum |
 | Siluet's own objects | `$localization`, `section`, `block`, pagination |
+| [Global objects](/reference/extending#global-objects) you register | the same rules as the model: `$shop.name` needs `@SiluetModel` on the class of `$shop` or `allow(...)` |
 
 Atomic numbers such as `AtomicInteger` are not included: their getters, e.g. `andIncrement`, change state.
 

@@ -8,11 +8,14 @@ import dev.siluet.directive.DeclaredDirective
 import dev.siluet.directive.DirectiveBuilder
 import dev.siluet.directive.DirectiveSignature
 import dev.siluet.directive.SiluetDirective
+import dev.siluet.exception.internal.GlobalObjectAlreadyRegisteredException
 import dev.siluet.filter.BuiltInFilter
 import dev.siluet.filter.FilterBuilder
 import dev.siluet.filter.FilterSignature
 import dev.siluet.filter.DeclaredFilter
 import dev.siluet.filter.SiluetFilter
+import dev.siluet.global.GlobalObjectsRegistry
+import dev.siluet.global.GlobalValue
 import dev.siluet.loader.AssetNames
 import dev.siluet.locale.SiluetTranslationTag
 import dev.siluet.locale.TranslationTagBuilder
@@ -55,6 +58,8 @@ class SiluetConfig {
         val value: T,
         val plugin: Class<SiluetPlugin<*>>?
     )
+
+    internal val globalObjectsRegistry = GlobalObjectsRegistry()
 
     private val installedPlugins = mutableSetOf<Class<SiluetPlugin<*>>>()
 
@@ -600,6 +605,76 @@ class SiluetConfig {
      */
     inline fun <reified T : Any> page(templateName: String) {
         page(templateName, T::class)
+    }
+
+    /**
+     * Registers a global object read in templates as `$name`, in every theme of this engine.
+     *
+     * Global objects are available in layouts, sections and components (also isolated ones) without being passed,
+     * and never collide with model keys. A theme ([dev.siluet.theme.SiluetThemeConfig.global]) and a single render
+     * ([dev.siluet.render.RenderContext.Builder.global]) can register a global object of the same name, which replaces
+     * this one: the render level wins over the theme level, which wins over the engine level.
+     *
+     * The value is read with the same security policy as the model: its properties are readable when its class is
+     * annotated with `@SiluetModel` or allowed with `allow(...)`. `null` is a valid value: it prints nothing and is falsy.
+     * The value is shared by all renders of all themes, so it must be safe to read from several threads; immutable
+     * view objects are recommended.
+     *
+     * ### Example:
+     * ```kotlin
+     * val siluet = Siluet {
+     *     global("app", AppInfo(version = "1.4.0"))
+     * }
+     * ```
+     * ```html
+     * <footer>v{{ $app.version }}</footer>
+     * ```
+     *
+     * @param name The name without `$`: a letter followed by letters, digits or `_`.
+     * @param value The value of the global object.
+     * @throws IllegalArgumentException If [name] is invalid or built in (e.g. `localization`), or if a global object of
+     * this name is already registered on the engine; the message names who registered it first, e.g.
+     * `Global object 'currency' is already registered by MoneyPlugin.` When the engine is built, a value that templates
+     * could not read (neither a plain value, a collection, a map or an array, nor an instance of a class annotated with
+     * `@SiluetModel` or allowed with `allow(...)`) fails too.
+     */
+    fun global(name: String, value: Any?) {
+        registerGlobal(name, GlobalValue.Eager(value))
+    }
+
+    /**
+     * Registers a global object read in templates as `$name`, computed by [value] from the render context.
+     *
+     * The value is computed at most once per render, and only when a template reads it, so it suits values that
+     * depend on the locale or are expensive to get. A function reference such as `::currentRates` registers a lazy
+     * value too. If [value] throws, the render fails with `Global object '$name' failed: <message>` at the place the
+     * template reads it. The result is not checked when it is registered; reading its properties follows the security
+     * policy like any other value.
+     *
+     * ### Example:
+     * ```kotlin
+     * val siluet = Siluet {
+     *     global("money") { context -> MoneyFormatView(context.locale) }
+     * }
+     * ```
+     *
+     * See the other overload for names, levels and errors.
+     */
+    fun global(name: String, value: (RenderContext) -> Any?) {
+        registerGlobal(name, GlobalValue.Lazy(value))
+    }
+
+    private fun registerGlobal(name: String, value: GlobalValue) {
+        try {
+            globalObjectsRegistry.register(name, value, owner = installingPlugin?.javaClass?.simpleName)
+        } catch (e: GlobalObjectAlreadyRegisteredException) {
+            val owner = when {
+                e.owner == null -> "the application"
+                e.owner.isEmpty() -> "an anonymous plugin"
+                else -> e.owner
+            }
+            throw IllegalArgumentException("Global object '$name' is already registered by $owner.")
+        }
     }
 
     /**

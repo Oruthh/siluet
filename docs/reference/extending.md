@@ -564,6 +564,88 @@ object ImagesPlugin : SiluetPlugin<ImagesConfig> {
 
 ---
 
+## Global Objects {#global-objects}
+
+Components see only the arguments they get, so data that every template needs (the shop, the signed-in user, theme settings) would otherwise have to be passed through every `@component(...)` call or copied into every model. Register it as a global object instead: templates read it as `$name`, like the built-in [`$localization`](/reference/syntax#global-objects), in layouts, sections and components, without it being passed.
+
+```kotlin
+// Engine: shared by all themes
+val siluet = Siluet {
+    global("app", AppInfo(version = "1.4.0"))
+}
+
+// Theme: e.g. per tenant
+val theme = siluet.theme {
+    assetLoader = DatabaseAssetLoader(repository, shopId)
+    global("shop", ShopView(shop))
+}
+
+// Render: per request
+val html = theme.render("home", model) {
+    global("user", currentUser?.let(::UserView))
+}
+```
+
+```html
+<header>{{ $shop.name }}</header>
+@if($user) {
+    <a href="/account">{{ $user.firstName }}</a>
+}
+<footer>v{{ $app.version }}</footer>
+```
+
+| Level | Where | Checked | Lasts |
+| :--- | :--- | :--- | :--- |
+| Engine | `Siluet { global(...) }`, also from a plugin | When the engine is built | As long as the engine |
+| Theme | `siluet.theme { global(...) }` | When the theme is created | As long as the theme |
+| Render | `theme.render(...) { global(...) }` | When the render starts | One render |
+
+- **Lookup order:** render, then theme, then engine. A global object of the same name on a higher level replaces the lower one; a render-level value lasts one render only.
+- **Names:** a letter followed by letters, digits or `_`, without the `$`. Built-in names such as `localization` are reserved: `Global object 'localization' is built in and cannot be replaced.` The same name twice on one level fails; on the engine the message names who registered it first, e.g. `Global object 'currency' is already registered by MoneyPlugin.`
+- **`null`** is a valid value: <span v-pre>`{{ $user }}`</span> prints nothing and `@if($user)` is false, also in [strict mode](/guide/getting-started#strict-mode). An unregistered name stays an undefined global object.
+- **Readable values:** a value is read with the same [security policy](/reference/security) as the model, and printed under the same rules. A value given directly must be a plain value (text, numbers, dates, …), a collection, a map, an array, or an instance of a class annotated with `@SiluetModel` or allowed with `allow(...)`; otherwise registering fails with `Global object 'shop' of type com.example.Shop is not readable in templates. …`, also when no template reads it.
+- **Shared values:** engine and theme values are read by concurrent renders, so they must be safe to read from several threads. Immutable view objects are recommended.
+
+### Lazy Values
+
+A value can be computed from the render context instead, at most once per render and only when a template reads it:
+
+```kotlin
+val siluet = Siluet {
+    global("money") { context -> MoneyFormatView(context.locale) }
+}
+```
+
+Lazy values can be registered on every level. A lazy value is not checked when it is registered; reading its properties follows the security policy like any other value. If the function throws, the render fails where the template reads the value, e.g. `Global object '$rates' failed: rates service down at /theme/layouts/main.html:4:12`.
+
+### Plugins
+
+A plugin registers global objects in its `install` like filters and directives, on the engine level:
+
+```kotlin
+object ShopPlugin : SiluetPlugin<Unit> {
+    override fun install(builder: SiluetConfig, configure: Unit.() -> Unit) {
+        builder.global("currency", "PLN")
+    }
+}
+```
+
+A theme or a render can still replace it with its own value of the same name.
+
+### Global Objects or Render Attributes
+
+[Render attributes](#render-attributes) and global objects are set on similar levels, but for different readers:
+
+| | Global objects | Render attributes |
+| :--- | :--- | :--- |
+| Read by | Templates, as `$name` | Your Kotlin code: filters, directives, plugins |
+| Keys | Names | Typed `RenderAttributeKey<T>` objects |
+| Security policy | Applies | Does not apply: templates can't read them |
+
+Use global objects for data the page shows, and render attributes for settings your code needs but templates must not see, such as API keys or internal addresses.
+
+---
+
 ## Value Adapters
 
 A filter understands a few types, but applications bring their own: a `kotlinx.datetime.Instant` instead of a `java.time.Instant`, a Moneta `MonetaryAmount` or a custom `Price` class instead of the money type a plugin expects. A value adapter tells the engine how to turn one into the other, so the filter keeps working with its own type and the application doesn't have to convert every value in its view models.

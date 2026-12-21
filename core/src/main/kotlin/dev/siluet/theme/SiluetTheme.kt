@@ -16,6 +16,7 @@ import dev.siluet.exception.internal.ParseException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.TemplateLoadingException
 import dev.siluet.exception.internal.TemplateNotFoundException
+import dev.siluet.global.GlobalValue
 import dev.siluet.loader.AssetNames
 import dev.siluet.loader.SiluetAssetType
 import dev.siluet.loader.SiluetSectionsGroupLoader
@@ -66,7 +67,8 @@ class SiluetTheme internal constructor(
     private val cacheBudget: CacheBudget,
     internal val renderAttributes: RenderAttributes,
     private val pagesByName: Map<String, SiluetPage>,
-    private val pagesByModel: Map<KClass<*>, SiluetPage>
+    private val pagesByModel: Map<KClass<*>, SiluetPage>,
+    internal val globalObjects: Map<String, GlobalValue>
 ) {
     internal fun getComponentView(name: String): SiluetView {
         return viewsLoader.getOrCompileComponentView(name)

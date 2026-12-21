@@ -6,6 +6,7 @@ import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
 import dev.siluet.directive.SiluetDirective
 import dev.siluet.render.SiluetRenderer
+import dev.siluet.security.ModelSecurityPolicy
 import kotlin.time.TimeSource
 
 /**
@@ -30,7 +31,8 @@ internal fun renderInline(
         strictMode = strictMode,
         filters = filters.declared(),
         directives = directives.declared(),
-        timeSource = TimeSource.Monotonic
+        timeSource = TimeSource.Monotonic,
+        securityPolicy = ModelSecurityPolicy()
     )
 
     val theme = testTheme(renderer, filters = filters.declared(), directives = directives.declared())

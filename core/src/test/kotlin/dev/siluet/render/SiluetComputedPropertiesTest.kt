@@ -13,6 +13,7 @@ import dev.siluet.reflect.fixtures.LabeledItem
 import dev.siluet.reflect.fixtures.Product
 import dev.siluet.reflect.fixtures.ThreadHolder
 import dev.siluet.reflect.fixtures.hiddenLabeled
+import dev.siluet.security.ModelSecurityPolicy
 import dev.siluet.support.testTheme
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -36,7 +37,8 @@ class SiluetComputedPropertiesTest {
             maxRenderedNodes = 1_000_000,
             renderTimeout = null,
             strictMode = false,
-            timeSource = TimeSource.Monotonic
+            timeSource = TimeSource.Monotonic,
+            securityPolicy = ModelSecurityPolicy()
         )
 
         val theme = testTheme(renderer)

@@ -13,10 +13,13 @@ import dev.siluet.loader.SiluetSectionsGroupLoader
 import dev.siluet.loader.SiluetTemplateLoader
 import dev.siluet.filter.BuiltInFilter
 import dev.siluet.filter.FilterSignature
+import dev.siluet.global.GlobalObjectsReadability
+import dev.siluet.global.GlobalValue
 import dev.siluet.locale.LocaleRegistry
 import dev.siluet.locale.SiluetTranslationTag
 import dev.siluet.page.SiluetPage
 import dev.siluet.reflect.CachedReflectionPropertyAccessor
+import dev.siluet.security.SecurityPolicy
 import dev.siluet.theme.SiluetTheme
 import dev.siluet.theme.SiluetThemeConfig
 import dev.siluet.view.ViewValidator
@@ -28,10 +31,11 @@ class DefaultSiluet(
     config: SiluetConfig,
 ) : Siluet {
     override val filters: Map<String, FilterSignature>
-
     override val directives: Map<String, DirectiveSignature>
-
     override val pages: List<SiluetPage>
+
+    private val securityPolicy: SecurityPolicy
+
     private val pagesByName: Map<String, SiluetPage>
     private val pagesByModel: Map<KClass<*>, SiluetPage>
 
@@ -40,6 +44,8 @@ class DefaultSiluet(
     private val strictMode: Boolean
     private val defaultLocale: Locale?
     private val cacheConfig: CacheConfig
+
+    private val globalObjects: Map<String, GlobalValue>
 
     private val viewValidator: ViewValidator
 
@@ -58,7 +64,7 @@ class DefaultSiluet(
         cacheConfig = config.cacheConfig
         cacheConfig.validate()
 
-        val securityPolicy = config.securityConfig.build()
+        securityPolicy = config.securityConfig.build()
 
         pages = config.pages
         pagesByName = config.pagesByName
@@ -72,6 +78,9 @@ class DefaultSiluet(
                 )
             }
         }
+
+        globalObjects = config.globalObjectsRegistry.values
+        GlobalObjectsReadability.checkReadable(globalObjects, securityPolicy)
 
         val allFilters = BuiltInFilter.createAll() + config.declaredFilters
         filters = allFilters.mapValues { it.value.signature }
@@ -107,6 +116,7 @@ class DefaultSiluet(
             ),
             allowedUrlSchemes = config.allowedUrlSchemes,
             timeSource = timeSource,
+            securityPolicy = securityPolicy
         )
 
         cacheBudget = CacheBudget(
@@ -133,6 +143,9 @@ class DefaultSiluet(
                 }
             }
             ?: cacheConfig.maxEntriesPerTheme
+
+        GlobalObjectsReadability.checkReadable(themeConfig.globalObjectsRegistry.values, securityPolicy)
+        val themeGlobalObjects = globalObjects + themeConfig.globalObjectsRegistry.values
 
         val themeCache = ThemeCache(
             maxSize = maxEntries,
@@ -168,7 +181,8 @@ class DefaultSiluet(
             cacheBudget = cacheBudget,
             renderAttributes = themeConfig.renderAttributesBuilder.build(),
             pagesByName = pagesByName,
-            pagesByModel = pagesByModel
+            pagesByModel = pagesByModel,
+            globalObjects = themeGlobalObjects
         )
 
         cacheBudget.register(theme, themeCache)

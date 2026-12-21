@@ -35,17 +35,18 @@ A `null` value prints nothing. To show a fallback instead, use the [`default`](/
 
 ### Global Objects
 
-Names that start with `$` are **global objects**: values provided by Siluet itself rather than by your model. They are available in layouts, sections and components without being passed, and they never collide with your data, because a model key cannot start with `$`.
+Names that start with `$` are **global objects**: values provided by Siluet itself or registered by your application, rather than passed in the model. They are available in layouts, sections and components without being passed, and they never collide with your data, because a model key cannot start with `$`.
 
 | Global object | Description |
 | :--- | :--- |
-| `$localization` | The render locale, the theme's default locale and its available locales; see [Locale Information in Templates](/reference/i18n#locale-information-in-templates) |
+| `$localization` | Built in: the render locale, the theme's default locale and its available locales; see [Locale Information in Templates](/reference/i18n#locale-information-in-templates) |
+| `$shop`, `$user`, … | Registered by your application or a plugin for the engine, a theme or a single render; see [Global Objects](/reference/extending#global-objects) |
 
 ```html
 <html lang="{{ $localization.locale.tag }}" dir="{{ $localization.locale.direction }}">
 ```
 
-Global objects work everywhere an expression does: in <span v-pre>`{{ }}`</span>, in directive arguments such as `@if($localization.locale.direction == "rtl")` and as filter input. They are read-only: a `$` name cannot be a loop variable or an argument name. In [strict mode](/guide/getting-started#strict-mode) an unknown name fails with `Undefined global object '$localisation'`; without it, it prints nothing. A `$` outside an expression, or inside a string such as `"costs $5"`, is plain text.
+Global objects work everywhere an expression does: in <span v-pre>`{{ }}`</span>, in directive arguments such as `@if($localization.locale.direction == "rtl")` and as filter input. They are read-only: a `$` name cannot be a loop variable or an argument name. In [strict mode](/guide/getting-started#strict-mode) an unknown name fails with `Undefined global object '$localisation'`; without it, it prints nothing. A global object registered with the value `null` is not unknown: it prints nothing and is falsy, also in strict mode. A `$` outside an expression, or inside a string such as `"costs $5"`, is plain text.
 
 ### Filters
 

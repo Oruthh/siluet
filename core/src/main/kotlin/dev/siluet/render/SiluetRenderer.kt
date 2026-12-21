@@ -18,6 +18,7 @@ import dev.siluet.exception.internal.SectionsGroupLoadingException
 import dev.siluet.filter.BuiltInFilter
 import dev.siluet.filter.DeclaredFilter
 import dev.siluet.global.GlobalObjects
+import dev.siluet.global.GlobalObjectsReadability
 import dev.siluet.global.LocalizationInfo
 import dev.siluet.global.toLocaleInfo
 import dev.siluet.html.CssValue
@@ -46,6 +47,7 @@ import dev.siluet.parser.SiluetNode
 import dev.siluet.parser.TextNode
 import dev.siluet.reflect.PropertyAccessor
 import dev.siluet.render.stack.RenderStack
+import dev.siluet.security.SecurityPolicy
 import dev.siluet.theme.SiluetTheme
 import kotlin.time.Duration
 import kotlin.time.TimeSource
@@ -62,7 +64,8 @@ internal class SiluetRenderer(
     private val directives: Map<String, DeclaredDirective> = emptyMap(),
     private val valueAdapters: ValueAdapters = ValueAdapters.EMPTY,
     private val allowedUrlSchemes: Set<String> = setOf("http", "https", "mailto", "tel", "sms"),
-    private val timeSource: TimeSource.WithComparableMarks
+    private val timeSource: TimeSource.WithComparableMarks,
+    private val securityPolicy: SecurityPolicy
 ) {
     fun render(
         nodes: List<SiluetNode>,
@@ -71,9 +74,11 @@ internal class SiluetRenderer(
         theme: SiluetTheme,
         contextBuilder: RenderContext.Builder.() -> Unit = {}
     ): String {
-        val renderContext = RenderContext.Builder().apply (
+        val renderContextBuilder = RenderContext.Builder().apply (
             contextBuilder
-        ).build(
+        )
+
+        val renderContext = renderContextBuilder.build(
             localeRegistry = theme.translations,
             defaultLocale = theme.translations.defaultLocale,
             renderAttributes = theme.renderAttributes,
@@ -82,12 +87,16 @@ internal class SiluetRenderer(
             strictMode = strictMode,
         )
 
+        GlobalObjectsReadability.checkReadable(renderContextBuilder.globalObjectsRegistry.values, securityPolicy)
+
         val globals = GlobalObjects(
             localization = LocalizationInfo(
                 locale = renderContext.locale.toLocaleInfo(),
                 defaultLocale = theme.translations.defaultLocale.toLocaleInfo(),
                 availableLocales = theme::availableLocales,
-            )
+            ),
+            registered = theme.globalObjects + renderContextBuilder.globalObjectsRegistry.values,
+            renderContext = renderContext
         )
 
         val buffer = RenderBuffer(maxOutputSize)

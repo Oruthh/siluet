@@ -50,6 +50,7 @@ internal fun testTheme(
         cacheBudget = budget,
         renderAttributes = RenderAttributes.EMPTY,
         pagesByName = emptyMap(),
-        pagesByModel = emptyMap()
+        pagesByModel = emptyMap(),
+        globalObjects = emptyMap()
     )
 }

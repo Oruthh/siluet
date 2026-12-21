@@ -1,6 +1,10 @@
 package dev.siluet.theme
 
+import dev.siluet.exception.internal.GlobalObjectAlreadyRegisteredException
+import dev.siluet.global.GlobalObjectsRegistry
+import dev.siluet.global.GlobalValue
 import dev.siluet.loader.SiluetAssetLoader
+import dev.siluet.render.RenderContext
 import dev.siluet.render.attribute.RenderAttributes
 import java.util.Locale
 
@@ -17,6 +21,8 @@ import java.util.Locale
  * ```
  */
 class SiluetThemeConfig {
+    internal val globalObjectsRegistry = GlobalObjectsRegistry()
+
     /**
      * The loader responsible for resolving templates, layouts, sections, components,
      * and locale files from the filesystem, classpath resources, or a remote store.
@@ -68,5 +74,44 @@ class SiluetThemeConfig {
      */
     fun attributes(block: RenderAttributes.Builder.() -> Unit) {
         renderAttributesBuilder.block()
+    }
+
+    /**
+     * Registers a global object read in templates of this theme as `$name`, e.g. data of a tenant such as the shop.
+     *
+     * It replaces a global object of the same name registered on the engine ([dev.siluet.SiluetConfig.global]), and is
+     * replaced by one registered for a single render ([dev.siluet.render.RenderContext.Builder.global]). Names, values
+     * and errors follow [dev.siluet.SiluetConfig.global]; the value is checked when the theme is created.
+     *
+     * ### Example:
+     * ```kotlin
+     * val theme = siluet.theme {
+     *     assetLoader = DatabaseAssetLoader(repository, shopId)
+     *     global("shop", ShopView(shop))
+     * }
+     * ```
+     *
+     * @throws IllegalArgumentException If [name] is invalid or built in, if a global object of this name is already
+     * registered in this theme (`Global object 'shop' is already registered in this theme.`), or if templates could not
+     * read [value].
+     */
+    fun global(name: String, value: Any?) {
+        registerGlobal(name, GlobalValue.Eager(value))
+    }
+
+    /**
+     * Registers a global object of this theme computed by [value] at most once per render, and only when a template
+     * reads it. See [dev.siluet.SiluetConfig.global] for lazy values.
+     */
+    fun global(name: String, value: (RenderContext) -> Any?) {
+        registerGlobal(name, GlobalValue.Lazy(value))
+    }
+
+    private fun registerGlobal(name: String, value: GlobalValue) {
+        try {
+            globalObjectsRegistry.register(name, value)
+        } catch (_: GlobalObjectAlreadyRegisteredException) {
+            throw IllegalArgumentException("Global object '$name' is already registered in this theme.")
+        }
     }
 }

@@ -10,6 +10,7 @@ import dev.siluet.filter.SiluetFilter
 import dev.siluet.support.rawFilter
 import dev.siluet.lexer.SiluetLexer
 import dev.siluet.parser.SiluetParser
+import dev.siluet.security.ModelSecurityPolicy
 import dev.siluet.security.annotation.SiluetModel
 import dev.siluet.support.testTheme
 import java.util.Locale
@@ -51,7 +52,8 @@ class SiluetRendererTest {
             strictMode = false,
             filters = filters.declared(),
             directives = directives.declared(),
-            timeSource = TimeSource.Monotonic
+            timeSource = TimeSource.Monotonic,
+            securityPolicy = ModelSecurityPolicy()
         )
 
         val theme = testTheme(renderer, filters = filters.declared(), directives = directives.declared())

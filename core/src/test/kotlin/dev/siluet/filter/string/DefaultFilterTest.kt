@@ -10,6 +10,7 @@ import dev.siluet.parser.SiluetParser
 import dev.siluet.render.RenderContext
 import dev.siluet.render.SiluetRenderer
 import dev.siluet.render.attribute.RenderAttributes
+import dev.siluet.security.ModelSecurityPolicy
 import dev.siluet.support.testTheme
 import org.junit.jupiter.api.Test
 import java.time.ZoneOffset
@@ -100,7 +101,8 @@ class DefaultFilterTest {
             renderTimeout = null,
             strictMode = false,
             filters = BuiltInFilter.createAll(),
-            timeSource = TimeSource.Monotonic
+            timeSource = TimeSource.Monotonic,
+            securityPolicy = ModelSecurityPolicy()
         )
 
         val theme = testTheme(renderer, filters = BuiltInFilter.createAll())

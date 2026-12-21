@@ -35,7 +35,7 @@ internal class EvaluationContext(
     }
 
     fun resolveGlobalVariable(name: String): PropertyLookup {
-        return resolveProperty(globals, name)
+        return globals.resolve(name)
     }
 
     fun resolveVariable(name: String): PropertyLookup {
