@@ -102,6 +102,7 @@ internal class SiluetRenderer(
         )
         val evaluator = ExpressionEvaluator(
             context = evaluationContext,
+            renderContext = renderContext,
             strictMode = strictMode
         )
 
@@ -181,7 +182,7 @@ internal class SiluetRenderer(
 
             is PrintNode -> {
                 val rawValue = session.evaluator.evaluate(node.expression)
-                val filteredValue = session.evaluator.applyFilters(rawValue, node.filters, session.renderContext)
+                val filteredValue = session.evaluator.applyFilters(rawValue, node.filters)
 
                 if(node.htmlContext.embedded.isUrl) {
                     val encoded: CharSequence = when {
@@ -383,6 +384,7 @@ internal class SiluetRenderer(
 
                 val componentEvaluator = ExpressionEvaluator(
                     context = componentEvaluationContext,
+                    renderContext = session.renderContext,
                     strictMode = strictMode
                 )
 

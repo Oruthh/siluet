@@ -69,46 +69,7 @@ internal class SiluetParser(
         val filters = mutableListOf<FilterCallNode>()
 
         while(match(TokenType.PIPE)) {
-            val filterNameIdentifier = consume(TokenType.IDENTIFIER, "Expected a filter name after '|'.")
-
-            val args = mutableListOf<ExpressionNode>()
-            val namedArgs = mutableMapOf<String, ExpressionNode>()
-
-            if(match(TokenType.LPAREN)){
-                if(!check(TokenType.RPAREN)) {
-                    do {
-                        if(check(TokenType.IDENTIFIER) && peek(1).type == TokenType.ASSIGN) {
-                            val nameToken = advance()
-                            advance() // consume ASSIGN
-                            val valueExpression = parseExpression()
-                            if(namedArgs.containsKey(nameToken.value)) {
-                                throw ParseException(
-                                    "Duplicate named argument '${nameToken.value}' in filter '${filterNameIdentifier.value}'.",
-                                    sourceLocation = nameToken.sourceLocation
-                                )
-                            }
-                            namedArgs[nameToken.value] = valueExpression
-                        } else {
-                            if (namedArgs.isNotEmpty()) {
-                                val currentToken = peek()
-                                throw ParseException(
-                                    "Positional arguments must come before named arguments in filter '${filterNameIdentifier.value}'.",
-                                    sourceLocation = currentToken.sourceLocation
-                                )
-                            }
-                            args.add(parseExpression())
-                        }
-                    } while (match(TokenType.COMMA))
-                }
-                consume(TokenType.RPAREN, "Expected ')' to close the arguments of filter '${filterNameIdentifier.value}'.")
-            }
-
-            filters.add(FilterCallNode(
-                name = filterNameIdentifier.value,
-                arguments = args,
-                namedArguments = namedArgs,
-                sourceLocation = filterNameIdentifier.sourceLocation
-            ))
+            filters.add(parseFilterCall())
         }
 
         consume(TokenType.CLOSE_EXPR, "Expected '}}' to close the print expression.")
@@ -156,7 +117,7 @@ internal class SiluetParser(
         sourceLocation: SourceLocation,
     ): IfNode {
         consume(TokenType.LPAREN, "Directive '@if' requires parentheses, e.g. '@if(...)'.", sourceLocation)
-        val condition = parseExpression()
+        val condition = parseArgument()
         consume(TokenType.RPAREN, "Expected ')' to close the '@if' condition.")
 
         consume(TokenType.LBRACE, "Directive '@if' requires a block, e.g. '@if(condition) { ... }'.", sourceLocation)
@@ -184,7 +145,7 @@ internal class SiluetParser(
         consume(TokenType.LPAREN, "Directive '@for' requires parentheses, e.g. '@for(...)'.", sourceLocation)
         val loopVar = consume(TokenType.IDENTIFIER, "Expected a loop variable name in '@for', e.g. '@for(item in items)'.").value
         consume(TokenType.KEYWORD_IN, "Expected 'in' after the loop variable in '@for', e.g. '@for(item in items)'.")
-        val collection = parseExpression()
+        val collection = parseArgument()
         consume(TokenType.RPAREN, "Expected ')' to close the '@for' loop definition.")
 
         consume(TokenType.LBRACE, "Directive '@for' requires a block, e.g. '@for(item in items) { ... }'.", sourceLocation)
@@ -210,7 +171,7 @@ internal class SiluetParser(
             if (check(TokenType.IDENTIFIER) && peek(1).type == TokenType.ASSIGN) {
                 val keyToken = advance()
                 advance() // Consume ASSIGN
-                val valueExpr = parseExpression()
+                val valueExpr = parseArgument()
                 props[keyToken.value] = valueExpr
             } else {
                 throw ParseException(
@@ -252,11 +213,11 @@ internal class SiluetParser(
         sourceLocation: SourceLocation
     ): PaginateNode {
         consume(TokenType.LPAREN, "Directive '@paginate' requires parentheses, e.g. '@paginate(...)'.", sourceLocation)
-        val collectionExpression = parseExpression()
+        val collectionExpression = parseArgument()
         consume(TokenType.KEYWORD_AS, "Expected 'as' after the collection in '@paginate', e.g. '@paginate(products as page by 10)'.")
         val variableName = consume(TokenType.IDENTIFIER, "Expected a variable name after 'as' in '@paginate'.").value
         consume(TokenType.KEYWORD_BY, "Expected 'by' after the variable name in '@paginate', e.g. '@paginate(products as page by 10)'.")
-        val pageSizeExpression = parseExpression()
+        val pageSizeExpression = parseArgument()
 
         var pageNumberExpression: ExpressionNode? = null
 
@@ -270,7 +231,7 @@ internal class SiluetParser(
                     )
                 }
                 advance() // Consume ASSIGN
-                pageNumberExpression = parseExpression()
+                pageNumberExpression = parseArgument()
             } else {
                 val currentToken = peek()
                 throw ParseException(
@@ -342,7 +303,7 @@ internal class SiluetParser(
                 if(check(TokenType.IDENTIFIER) && peek(1).type == TokenType.ASSIGN) {
                     val nameToken = advance()
                     advance() // consume ASSIGN
-                    val valueExpression = parseExpression()
+                    val valueExpression = parseArgument()
                     if (namedArgs.containsKey(nameToken.value)) {
                         throw ParseException(
                             "Duplicate named argument '${nameToken.value}' in directive '$name'.",
@@ -358,7 +319,7 @@ internal class SiluetParser(
                             sourceLocation = currentToken.sourceLocation
                         )
                     }
-                    args.add(parseExpression())
+                    args.add(parseArgument())
                 }
             } while (match(TokenType.COMMA))
         }
@@ -551,6 +512,12 @@ internal class SiluetParser(
             match(TokenType.LPAREN) -> {
                 enterNesting(token.sourceLocation)
                 val expr = parseExpression()
+
+                val filters = mutableListOf<FilterCallNode>()
+                while (match(TokenType.PIPE)) {
+                    filters.add(parseFilterCall())
+                }
+
                 nesting--
                 consume(TokenType.RPAREN, "Expected ')' to close the grouped expression.")
 
@@ -562,13 +529,79 @@ internal class SiluetParser(
                     )
                 }
                 depths[expr] = depth
-                expr
+                if(filters.isNotEmpty()) {
+                    deep(
+                        FilteredExpressionNode(
+                            expression = expr,
+                            filters = filters,
+                            sourceLocation = token.sourceLocation
+                        ),
+                        expr,
+                        *filters.flatMap { it.arguments + it.namedArguments.values }.toTypedArray()
+                    )
+                } else {
+                    expr
+                }
             }
             else -> throw ParseException(
                 "Unexpected ${describe(peek())} in expression.",
                 sourceLocation = token.sourceLocation
             )
         }
+    }
+
+    private fun parseFilterCall(): FilterCallNode {
+        val filterNameIdentifier = consume(TokenType.IDENTIFIER, "Expected a filter name after '|'.")
+
+        val args = mutableListOf<ExpressionNode>()
+        val namedArgs = mutableMapOf<String, ExpressionNode>()
+
+        if(match(TokenType.LPAREN)){
+            if(!check(TokenType.RPAREN)) {
+                do {
+                    if(check(TokenType.IDENTIFIER) && peek(1).type == TokenType.ASSIGN) {
+                        val nameToken = advance()
+                        advance() // consume ASSIGN
+                        val valueExpression = parseArgument()
+                        if(namedArgs.containsKey(nameToken.value)) {
+                            throw ParseException(
+                                "Duplicate named argument '${nameToken.value}' in filter '${filterNameIdentifier.value}'.",
+                                sourceLocation = nameToken.sourceLocation
+                            )
+                        }
+                        namedArgs[nameToken.value] = valueExpression
+                    } else {
+                        if (namedArgs.isNotEmpty()) {
+                            val currentToken = peek()
+                            throw ParseException(
+                                "Positional arguments must come before named arguments in filter '${filterNameIdentifier.value}'.",
+                                sourceLocation = currentToken.sourceLocation
+                            )
+                        }
+                        args.add(parseArgument())
+                    }
+                } while (match(TokenType.COMMA))
+            }
+            consume(TokenType.RPAREN, "Expected ')' to close the arguments of filter '${filterNameIdentifier.value}'.")
+        }
+
+        return FilterCallNode(
+            name = filterNameIdentifier.value,
+            arguments = args,
+            namedArguments = namedArgs,
+            sourceLocation = filterNameIdentifier.sourceLocation
+        )
+    }
+
+    private fun parseArgument(): ExpressionNode {
+        val expr = parseExpression()
+        if (check(TokenType.PIPE)) {
+            throw ParseException(
+                "A filter inside an expression needs parentheses, e.g. '(price | money)'.",
+                sourceLocation = peek().sourceLocation,
+            )
+        }
+        return expr
     }
 
     // --- CURSOR HELPERS ---

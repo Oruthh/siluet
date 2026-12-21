@@ -110,6 +110,12 @@ internal data class UnaryOpNode(
     override val sourceLocation: SourceLocation,
 ) : ExpressionNode
 
+internal data class FilteredExpressionNode(
+    val expression: ExpressionNode,
+    val filters: List<FilterCallNode>,
+    override val sourceLocation: SourceLocation,
+) : ExpressionNode
+
 internal data class FilterCallNode(
     val name: String,
     val arguments: List<ExpressionNode> = emptyList(),

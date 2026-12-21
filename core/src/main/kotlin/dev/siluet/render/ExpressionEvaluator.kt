@@ -9,6 +9,7 @@ import dev.siluet.parser.BinaryOpNode
 import dev.siluet.parser.BinaryOperator
 import dev.siluet.parser.ExpressionNode
 import dev.siluet.parser.FilterCallNode
+import dev.siluet.parser.FilteredExpressionNode
 import dev.siluet.parser.GlobalVariableNode
 import dev.siluet.parser.LiteralNode
 import dev.siluet.parser.PropertyAccessNode
@@ -20,6 +21,7 @@ import dev.siluet.reflect.PropertyLookup
 
 internal class ExpressionEvaluator(
     private val context: EvaluationContext,
+    private val renderContext: RenderContext,
     private val strictMode: Boolean,
 ) {
     fun evaluate(node: ExpressionNode): Any? {
@@ -30,6 +32,7 @@ internal class ExpressionEvaluator(
             is PropertyAccessNode -> evaluatePropertyAccess(node)
             is BinaryOpNode -> evaluateBinary(node)
             is UnaryOpNode -> evaluateUnary(node)
+            is FilteredExpressionNode -> evaluateFilteredExpression(node)
         }
     }
 
@@ -167,14 +170,20 @@ internal class ExpressionEvaluator(
         }
     }
 
-    fun evaluateUnary(node: UnaryOpNode): Boolean {
+    private fun evaluateFilteredExpression(node: FilteredExpressionNode): Any? {
+        val evaluatedExpression = evaluate(node.expression)
+        val filteredValue = applyFilters(evaluatedExpression, node.filters)
+        return filteredValue
+    }
+
+    private fun evaluateUnary(node: UnaryOpNode): Boolean {
         val value = evaluate(node.operand)
         return when(node.operator) {
             UnaryOperator.NOT -> !isTruthy(value)
         }
     }
 
-    fun applyFilters(initialValue: Any?, filters: List<FilterCallNode>, renderContext: RenderContext): Any? {
+    fun applyFilters(initialValue: Any?, filters: List<FilterCallNode>): Any? {
         var currentValue = initialValue
         for (filterNode in filters) {
             val filter = context.filters[filterNode.name]

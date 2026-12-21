@@ -7,16 +7,25 @@ import dev.siluet.filter.DeclaredFilter
 import dev.siluet.lexer.EmbeddedPosition
 import dev.siluet.lexer.HtmlContext
 import dev.siluet.lexer.asciiLowercase
+import dev.siluet.SourceLocation
+import dev.siluet.parser.BinaryOpNode
 import dev.siluet.parser.ComponentNode
 import dev.siluet.parser.DirectiveNode
+import dev.siluet.parser.ExpressionNode
 import dev.siluet.parser.FilterCallNode
+import dev.siluet.parser.FilteredExpressionNode
 import dev.siluet.parser.ForNode
+import dev.siluet.parser.GlobalVariableNode
 import dev.siluet.parser.IfNode
+import dev.siluet.parser.LiteralNode
 import dev.siluet.parser.PaginateNode
 import dev.siluet.parser.PrintNode
+import dev.siluet.parser.PropertyAccessNode
 import dev.siluet.parser.SectionsNode
 import dev.siluet.parser.SiluetNode
 import dev.siluet.parser.TextNode
+import dev.siluet.parser.UnaryOpNode
+import dev.siluet.parser.VariableNode
 
 internal class ViewValidator(
     private val filters: Map<String, DeclaredFilter>,
@@ -29,20 +38,79 @@ internal class ViewValidator(
     private fun validate(node: SiluetNode) {
         when(node) {
             is PrintNode -> {
+                validateExpression(node.expression)
                 node.filters.forEach(::validateFilter)
                 validatePrint(node)
             }
             is IfNode -> {
+                validateExpression(node.condition)
                 validate(node.thenBody)
                 node.elseBody?.let(::validate)
             }
-            is ForNode -> validate(node.body)
-            is PaginateNode -> validate(node.body)
+            is ForNode -> {
+                validateExpression(node.collectionExpression)
+                validate(node.body)
+            }
+            is PaginateNode -> {
+                validateExpression(node.collectionExpression)
+                validateExpression(node.pageSizeExpression)
+                node.pageNumberExpression?.let(::validateExpression)
+                validate(node.body)
+            }
+            is ComponentNode -> {
+                validateExpression(node.componentName)
+                node.properties.values.forEach(::validateExpression)
+            }
+            is SectionsNode -> node.sectionsGroupName?.let(::validateExpression)
             is DirectiveNode -> {
                 validateDirective(node)
+                node.arguments.forEach(::validateExpression)
+                node.namedArguments.values.forEach(::validateExpression)
                 node.body?.let(::validate)
             }
-            is TextNode, is ComponentNode, is SectionsNode -> Unit
+            is TextNode -> Unit
+        }
+    }
+
+    private fun validateExpression(expression: ExpressionNode) {
+        when(expression) {
+            is FilteredExpressionNode -> {
+                validateExpression(expression.expression)
+                expression.filters.forEach(::validateFilter)
+                validateTranslationChain(filterChain(expression.expression, expression.filters), expression.sourceLocation)
+            }
+            is BinaryOpNode -> {
+                validateExpression(expression.left)
+                validateExpression(expression.right)
+            }
+            is UnaryOpNode -> validateExpression(expression.operand)
+            is PropertyAccessNode -> validateExpression(expression.receiver)
+            is LiteralNode, is VariableNode, is GlobalVariableNode -> Unit
+        }
+    }
+
+    private fun filterChain(head: ExpressionNode, filters: List<FilterCallNode>): List<FilterCallNode> {
+        val headFilters = if(head is FilteredExpressionNode) {
+            filterChain(head.expression, head.filters)
+        } else {
+            emptyList()
+        }
+        return headFilters + filters
+    }
+
+    private fun validateTranslationChain(chain: List<FilterCallNode>, location: SourceLocation) {
+        val translationFilterIndex = chain.indexOfFirst {
+            it.name == BuiltInFilter.TRANSLATE.filterName && (it.arguments.isNotEmpty() || it.namedArguments.isNotEmpty())
+        }
+
+        if (translationFilterIndex > -1) {
+            val filtersAfterTranslation = chain.subList(translationFilterIndex + 1, chain.size)
+            if(filtersAfterTranslation.any { it.name == BuiltInFilter.RAW_HTML.filterName }) {
+                throw ViewValidationException(
+                    "rawHTML can't follow 't' with parameters: their values would not be escaped. Pass markup as a SafeHTML parameter or use a translation tag.",
+                    location,
+                )
+            }
         }
     }
 
@@ -53,6 +121,9 @@ internal class ViewValidator(
         filter.validateCall(call.arguments.size, call.namedArguments.keys)?.let {
             throw ViewValidationException(it, call.sourceLocation)
         }
+
+        call.arguments.forEach(::validateExpression)
+        call.namedArguments.values.forEach(::validateExpression)
     }
 
     private fun validateDirective(node: DirectiveNode) {
@@ -100,19 +171,7 @@ internal class ViewValidator(
             )
         }
 
-        val translationFilterIndex = node.filters.indexOfFirst {
-            it.name == BuiltInFilter.TRANSLATE.filterName && (it.arguments.isNotEmpty() || it.namedArguments.isNotEmpty())
-        }
-
-        if (translationFilterIndex > -1) {
-            val filtersAfterTranslation = node.filters.subList(translationFilterIndex + 1, node.filters.size)
-            if(filtersAfterTranslation.any { it.name == BuiltInFilter.RAW_HTML.filterName }) {
-                throw ViewValidationException(
-                    "rawHTML can't follow 't' with parameters: their values would not be escaped. Pass markup as a SafeHTML parameter or use a translation tag.",
-                    node.sourceLocation,
-                )
-            }
-        }
+        validateTranslationChain(filterChain(node.expression, node.filters), node.sourceLocation)
     }
 
     private companion object {

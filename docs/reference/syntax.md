@@ -66,6 +66,30 @@ Filters can also take named arguments, written as `name = expression`. Positiona
 
 A single `=` names an argument, `==` compares: `excerpt(80, suffix == "…")` passes `80` and one positional `true` or `false`. Arguments are evaluated before the filter runs, in the scope where the filter is used, so they can refer to loop variables or component parameters. Among the built-in filters, [`number` and `percent`](/reference/filters#number-formatting) take their options as named arguments, e.g. `number(maxFractionDigits = 2)`; the others take positional arguments only. Named arguments are also available to [custom filters](/reference/extending#named-arguments).
 
+### Filters Inside Expressions {#filters-inside-expressions}
+
+A filtered expression in parentheses is an expression of its own, so a value can be formatted before it is passed on: to another filter (including the parameters of [`t`](/reference/i18n#parameters)), to a directive, a condition or a loop, or as an operand:
+
+```html
+<p>{{ "cart.total" | t(total = (cart.total | number(maxFractionDigits = 2))) }}</p>
+<h1>{{ section.title | default(("home.title" | t)) }}</h1>
+
+@component("button", label = ("cart.add" | t))
+
+@if((user.role | lowercase) == "admin") {
+    <a href="/admin">Admin</a>
+}
+
+@for(product in (products | sortByName)) { ... }
+```
+
+- Without parentheses, `|` keeps its meaning only at the top level of <span v-pre>`{{ }}`</span>, where it applies to the whole expression. Inside an argument, a condition or an operand it needs parentheses: `@if(items | count > 0)` fails when the view loads with `A filter inside an expression needs parentheses, e.g. '(price | money)'.`
+- Inside parentheses, `|` also applies to the whole expression before it: `(a > 0 && name | lowercase)` is `((a > 0 && name) | lowercase)`.
+- Parentheses can be nested: `((price | number) | uppercase)`. A parenthesised expression can also start a chain at the top level: <span v-pre>`{{ (name | lowercase) | capitalize }}`</span>.
+- Filters inside parentheses run with the same render context (locale, time zone) and are checked the same way as other filters: unknown filters and arguments fail when the view loads, failing filters fail the render with `Filter '<name>' failed: …` at the filter.
+- The result is a plain value. A `SafeHTML` result stays `SafeHTML`, so it can be passed as a [`SafeHTML` parameter of `t`](/reference/i18n#escaping); any other result is escaped once, when it is finally printed. Where a value must end with [`rawHTML`](/reference/filters#rawhtml) at the top level (URLs, JavaScript, CSS, `srcdoc`), `rawHTML` inside parentheses does not count.
+- [`rawHTML` can't follow `t` with parameters](/reference/i18n#escaping) through parentheses either: <span v-pre>`{{ ("cart.greeting" | t(name = user.name)) | rawHTML }}`</span> fails when the view loads.
+
 See [Built-in Filters](/reference/filters) for the full list, and [Extending Siluet](/reference/extending#custom-filters) to add your own.
 
 ---
@@ -240,6 +264,7 @@ The same expression language is used in <span v-pre>`{{ }}`</span> and in direct
 | Comparison | `==`, `!=`, `<`, `<=`, `>`, `>=` |
 | Logic | `&&`, `\|\|`, `!` |
 | Grouping | `(price > 10 && inStock) \|\| featured` |
+| Filters | `(price \| number(maxFractionDigits = 2))`, see [Filters Inside Expressions](#filters-inside-expressions) |
 
 ```html
 @if(product.stock > 0 && !product.archived) {
@@ -253,7 +278,7 @@ The same expression language is used in <span v-pre>`{{ }}`</span> and in direct
 
 Whole numbers are `Int` (or `Long` when they do not fit in `Int`) and numbers with a decimal point are `Double`, the same as in Kotlin, so <span v-pre>`{{ 3 }}`</span> prints `3` and <span v-pre>`{{ 3.0 }}`</span> prints `3.0`. Numbers are compared by value, so `1 == 1.0` is `true`. `&&` and `||` stop as soon as the result is known.
 
-An expression can be nested at most 64 levels deep: every operator, `!`, `.property` and pair of parentheses adds a level, so <span v-pre>`{{ (a && !b) || c.d }}`</span> has 4. A deeper expression fails when the view loads with `Expression is nested too deeply (more than 64 levels).` Arguments of filters and directives are expressions of their own. See [Render Limits](/guide/getting-started#render-limits).
+An expression can be nested at most 64 levels deep: every operator, `!`, `.property` and pair of parentheses (with or without filters) adds a level, so <span v-pre>`{{ (a && !b) || c.d }}`</span> has 4. A deeper expression fails when the view loads with `Expression is nested too deeply (more than 64 levels).` Arguments of filters and directives are expressions of their own, except inside a parenthesised filter, whose arguments count towards the depth of the expression around it. See [Render Limits](/guide/getting-started#render-limits).
 
 How properties are read from your Kotlin objects is described in [Data Model](/reference/data-model), and which objects templates may read at all in [Security](/reference/security).
 
@@ -433,6 +458,7 @@ Syntax errors are reported when a view is compiled, with the file, line and colu
 | `Unclosed comment: missing '-->'` | the `<!--` |
 | `Unclosed <!DOCTYPE>: missing '>'` | the `<` of the doctype |
 | `'@shop' must be followed by '(' or '{'. Use '\@' to print a literal '@'.` | the name after `@` |
+| `A filter inside an expression needs parentheses, e.g. '(price \| money)'.` | the `\|` |
 | `Unclosed block of '@if': missing '}'.` (any directive with a block) | the name of the directive that opened the block; with nested blocks, the innermost unclosed one |
 | <span v-pre>`Attribute values with printed values must be quoted, e.g. class="{{ value }}".`</span> | the print |
 | `A value printed inside a tag must be separated from attribute names by whitespace, …` | the print |

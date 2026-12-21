@@ -2,7 +2,7 @@
 
 Filters in Siluet allow you to modify or format variables right before they are rendered in your templates. You apply a filter to a variable using the pipe symbol (`|`). Filters can also accept arguments.
 
-Siluet comes with a set of default filters out of the box to handle common data transformations. Filters can be chained, e.g. <span v-pre>`{{ "store.welcome" | t | uppercase }}`</span>, and you can register your own (see [Custom Filters](/reference/extending#custom-filters)).
+Siluet comes with a set of default filters out of the box to handle common data transformations. Filters can be chained, e.g. <span v-pre>`{{ "store.welcome" | t | uppercase }}`</span>, used in parentheses wherever an expression is expected, e.g. <span v-pre>`{{ "cart.total" | t(total = (cart.total | number(maxFractionDigits = 2))) }}`</span> or `@if((user.role | lowercase) == "admin")` (see [Filters Inside Expressions](/reference/syntax#filters-inside-expressions)), and you can register your own (see [Custom Filters](/reference/extending#custom-filters)).
 
 Built-in filters are declared like custom ones: unknown, misspelled, missing and surplus arguments fail when a view is loaded (`Filter 'truncate': missing argument 'length'`), arguments are converted to their declared types, `null` prints nothing unless the filter handles it (like `default`), and a value of an application type reaches a filter through [value adapters](/reference/extending#value-adapters) to the type it accepts. Their signatures are listed in `siluet.filters`.
 
