@@ -101,7 +101,7 @@ val html = theme.render(HomePage(featuredProducts)) {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("dev.siluet:siluet-core:0.0.8")
+    implementation("dev.siluet:siluet-core:0.0.9")
 }
 ```
 
@@ -109,7 +109,7 @@ dependencies {
 <dependency>
     <groupId>dev.siluet</groupId>
     <artifactId>siluet-core</artifactId>
-    <version>0.0.8</version>
+    <version>0.0.9</version>
 </dependency>
 ```
 
@@ -174,6 +174,10 @@ The planned building blocks:
 - [x] Context-aware encoding of printed values (HTML, attributes, JavaScript, CSS, URLs)
 - [x] Render limits (output size, rendered nodes, time, nesting) and validated asset names
 - [x] Page types registered with the class of their model
+- [x] Filters inside parenthesised expressions (filter arguments, directive arguments, conditions)
+- [x] Global objects registered on the engine, theme or render (`$shop`, `$user`)
+- [x] File system asset loader with themes confined to their directory
+- [x] Official Ktor integration (`siluet-ktor`)
 - [ ] HTML output beautifier and whitespace management
 - [ ] `@schema` directive for section configuration and metadata
 - [ ] IntelliJ IDEA plugin with syntax highlighting
