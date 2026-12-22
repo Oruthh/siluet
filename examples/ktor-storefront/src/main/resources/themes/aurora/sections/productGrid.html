@@ -1,0 +1,8 @@
+<section class="products" id="products">
+    <h2>{{ section.properties.heading | t }}</h2>
+    <div class="grid">
+        @for(product in products) {
+            @component("productCard", item = product)
+        }
+    </div>
+</section>

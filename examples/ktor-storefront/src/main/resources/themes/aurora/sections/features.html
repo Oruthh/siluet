@@ -1,0 +1,9 @@
+<section class="features">
+    @for(block in section.blocks) {
+        <div class="feature">
+            <span class="feature-icon">{{ block.properties.icon }}</span>
+            <h3>{{ block.properties.title | t }}</h3>
+            <p>{{ block.properties.text | t }}</p>
+        </div>
+    }
+</section>

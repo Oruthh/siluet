@@ -1,0 +1,37 @@
+{
+  "layout": "store",
+  "sectionsOrder": ["hero", "products", "features"],
+  "sections": {
+    "hero": {
+      "name": "hero",
+      "properties": {
+        "kicker": "home.hero.kicker",
+        "cta": "home.hero.cta"
+      }
+    },
+    "products": {
+      "name": "productGrid",
+      "properties": {
+        "heading": "home.products.heading"
+      }
+    },
+    "features": {
+      "name": "features",
+      "blocksOrder": ["shipping", "repairs", "returns"],
+      "blocks": {
+        "shipping": {
+          "name": "feature",
+          "properties": { "icon": "⛺", "title": "features.shipping.title", "text": "features.shipping.text" }
+        },
+        "repairs": {
+          "name": "feature",
+          "properties": { "icon": "🧵", "title": "features.repairs.title", "text": "features.repairs.text" }
+        },
+        "returns": {
+          "name": "feature",
+          "properties": { "icon": "↺", "title": "features.returns.title", "text": "features.returns.text" }
+        }
+      }
+    }
+  }
+}

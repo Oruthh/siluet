@@ -1,0 +1,10 @@
+<section class="detail">
+    <div class="detail-art art-{{ product.slug }}"></div>
+    <div class="detail-info">
+        <a class="back" href="/">{{ "product.back" | t }}</a>
+        <h1>{{ product.name }}</h1>
+        <p class="price">{{ product.price | money }}</p>
+        <p>{{ product.description }}</p>
+        <button class="button" type="button">{{ "product.addToCart" | t }}</button>
+    </div>
+</section>

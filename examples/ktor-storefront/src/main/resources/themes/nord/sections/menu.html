@@ -1,0 +1,8 @@
+<section class="menu">
+    <h2>{{ section.properties.heading | t }}</h2>
+    <ul>
+        @for(product in products) {
+            @component("menuItem", item = product)
+        }
+    </ul>
+</section>

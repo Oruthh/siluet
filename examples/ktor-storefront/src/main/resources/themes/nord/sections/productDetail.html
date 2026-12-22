@@ -1,0 +1,9 @@
+<article class="product">
+    <a class="back" href="/">{{ "product.back" | t }}</a>
+    <h1>{{ product.name }}</h1>
+    <p class="lede">{{ product.description }}</p>
+    <div class="buy">
+        <span class="product-price">{{ product.price | money }}</span>
+        <button type="button">{{ "product.addToCart" | t }}</button>
+    </div>
+</article>

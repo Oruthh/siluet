@@ -1,0 +1,5 @@
+<nav class="languages">
+    @for(language in $localization.availableLocales) {
+        <a href="{{ $path }}?lang={{ language.tag }}" @if(language.tag == $localization.locale.tag) { aria-current="page" }>{{ language.name }}</a>
+    }
+</nav>

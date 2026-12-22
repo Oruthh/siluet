@@ -1,0 +1,29 @@
+{
+  "masthead": { "established": "Coffee roasters · Est. 2019" },
+  "home": {
+    "intro": {
+      "title": "Roasted on Monday, in your cup by Friday.",
+      "text": "We buy small lots from farms we know by name, and roast them light so you can taste where they come from."
+    },
+    "menu": { "heading": "This week" }
+  },
+  "schedule": {
+    "heading": "Our week",
+    "monday": { "day": "Monday", "text": "Roasting day. The whole street smells of it." },
+    "tuesday": { "day": "Tuesday", "text": "Every order is packed and shipped." },
+    "friday": { "day": "Friday", "text": "Cupping at the roastery, open to everyone." }
+  },
+  "product": {
+    "back": "← This week",
+    "addToCart": "Add to bag"
+  },
+  "notFound": {
+    "title": "Nothing brewing here.",
+    "text": "There is nothing at {path}.",
+    "home": "← Back to the menu"
+  },
+  "footer": {
+    "address": "Nord Coffee · Gdańsk",
+    "poweredBy": "Rendered with Siluet and Ktor."
+  }
+}

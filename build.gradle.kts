@@ -16,6 +16,7 @@ val libGroup = "dev.siluet"
 dependencies {
     dokka(project(":core"))
     dokka(project(":plugins:money"))
+    dokka(project(":plugins:ktor"))
 }
 
 dokka {

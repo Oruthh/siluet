@@ -1,0 +1,29 @@
+{
+  "masthead": { "established": "Palarnia kawy · od 2019" },
+  "home": {
+    "intro": {
+      "title": "Palona w poniedziałek, w twojej filiżance w piątek.",
+      "text": "Kupujemy małe partie z farm, które znamy z nazwy, i palimy je jasno, żeby było czuć, skąd pochodzą."
+    },
+    "menu": { "heading": "W tym tygodniu" }
+  },
+  "schedule": {
+    "heading": "Nasz tydzień",
+    "monday": { "day": "Poniedziałek", "text": "Dzień palenia. Pachnie cała ulica." },
+    "tuesday": { "day": "Wtorek", "text": "Pakujemy i wysyłamy wszystkie zamówienia." },
+    "friday": { "day": "Piątek", "text": "Cupping w palarni, otwarty dla wszystkich." }
+  },
+  "product": {
+    "back": "← W tym tygodniu",
+    "addToCart": "Do koszyka"
+  },
+  "notFound": {
+    "title": "Tu nic się nie parzy.",
+    "text": "Pod adresem {path} nic nie ma.",
+    "home": "← Wróć do menu"
+  },
+  "footer": {
+    "address": "Nord Coffee · Gdańsk",
+    "poweredBy": "Wyrenderowane przez Siluet i Ktor."
+  }
+}

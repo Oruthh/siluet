@@ -1,0 +1,26 @@
+{
+  "nav": { "shop": "Shop" },
+  "home": {
+    "hero": {
+      "kicker": "Spring collection",
+      "title": "Gear for long days outside.",
+      "cta": "See the gear"
+    },
+    "products": { "heading": "Packed for the trail" }
+  },
+  "features": {
+    "shipping": { "title": "Ships in 24 hours", "text": "From our warehouse at the foot of the Karkonosze." },
+    "repairs": { "title": "Free repairs", "text": "Torn a strap? We fix it, for as long as you own it." },
+    "returns": { "title": "60-day returns", "text": "Take it on a hike first. Return it if it's not right." }
+  },
+  "product": {
+    "back": "← All gear",
+    "addToCart": "Add to cart"
+  },
+  "notFound": {
+    "title": "Off the trail",
+    "text": "There is nothing at {path}.",
+    "home": "Back to the shop"
+  },
+  "footer": { "poweredBy": "Rendered with Siluet and Ktor." }
+}

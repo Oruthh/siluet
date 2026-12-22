@@ -76,6 +76,8 @@ siluet.theme {
 
 Each shop can write its theme in a different language first, so the theme above takes its `defaultLocale` from the stored theme. Without it, the theme would use the engine's `defaultLocale`.
 
+With [Ktor](/plugins/ktor#one-theme-per-tenant), the plugin keeps the themes for you: give it `themeKey` and `themeFactory` instead of writing the resolver above.
+
 A theme your application no longer references (e.g., after removing it from the map) is released together with its cache. See [Custom Asset Loaders](/reference/extending#custom-asset-loaders) for writing a loader.
 
 ## Cache

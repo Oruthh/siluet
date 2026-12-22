@@ -1,0 +1,26 @@
+{
+  "nav": { "shop": "Sklep" },
+  "home": {
+    "hero": {
+      "kicker": "Kolekcja wiosenna",
+      "title": "Sprzęt na długie dni w terenie.",
+      "cta": "Zobacz sprzęt"
+    },
+    "products": { "heading": "Spakowane na szlak" }
+  },
+  "features": {
+    "shipping": { "title": "Wysyłka w 24 godziny", "text": "Z naszego magazynu u stóp Karkonoszy." },
+    "repairs": { "title": "Darmowe naprawy", "text": "Pękł pasek? Naprawimy, póki sprzęt jest twój." },
+    "returns": { "title": "60 dni na zwrot", "text": "Najpierw zabierz go na szlak. Oddaj, jeśli nie pasuje." }
+  },
+  "product": {
+    "back": "← Cały sprzęt",
+    "addToCart": "Dodaj do koszyka"
+  },
+  "notFound": {
+    "title": "Zboczyłeś ze szlaku",
+    "text": "Pod adresem {path} nic nie ma.",
+    "home": "Wróć do sklepu"
+  },
+  "footer": { "poweredBy": "Wyrenderowane przez Siluet i Ktor." }
+}

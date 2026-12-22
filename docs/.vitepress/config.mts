@@ -52,7 +52,8 @@ export default defineConfig({
             {
                 text: 'Official Plugins',
                 items: [
-                    { text: 'Money', link: '/plugins/money' }
+                    { text: 'Money', link: '/plugins/money' },
+                    { text: 'Ktor', link: '/plugins/ktor' }
                 ]
             }
         ],

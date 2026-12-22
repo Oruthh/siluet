@@ -1,0 +1,33 @@
+{
+  "layout": "store",
+  "sectionsOrder": ["intro", "menu", "schedule"],
+  "sections": {
+    "intro": {
+      "name": "intro"
+    },
+    "menu": {
+      "name": "menu",
+      "properties": {
+        "heading": "home.menu.heading"
+      }
+    },
+    "schedule": {
+      "name": "schedule",
+      "blocksOrder": ["monday", "tuesday", "friday"],
+      "blocks": {
+        "monday": {
+          "name": "day",
+          "properties": { "day": "schedule.monday.day", "text": "schedule.monday.text" }
+        },
+        "tuesday": {
+          "name": "day",
+          "properties": { "day": "schedule.tuesday.day", "text": "schedule.tuesday.text" }
+        },
+        "friday": {
+          "name": "day",
+          "properties": { "day": "schedule.friday.day", "text": "schedule.friday.text" }
+        }
+      }
+    }
+  }
+}

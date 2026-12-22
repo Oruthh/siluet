@@ -1,0 +1,11 @@
+<section class="schedule">
+    <h2>{{ "schedule.heading" | t }}</h2>
+    <dl>
+        @for(block in section.blocks) {
+            <div>
+                <dt>{{ block.properties.day | t }}</dt>
+                <dd>{{ block.properties.text | t }}</dd>
+            </div>
+        }
+    </dl>
+</section>

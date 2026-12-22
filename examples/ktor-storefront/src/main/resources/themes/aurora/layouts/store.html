@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="{{ $localization.locale.tag }}" dir="{{ $localization.locale.direction }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ $shop.name }}</title>
+    <link rel="stylesheet" href="/assets/aurora/style.css">
+</head>
+<body>
+<header class="topbar">
+    <a class="logo" href="/"><span class="logo-mark">▲</span> {{ $shop.name }}</a>
+    <nav class="topnav">
+        <a href="/">{{ "nav.shop" | t }}</a>
+        @component("languageSwitcher")
+    </nav>
+</header>
+
+<main>
+    @sections()
+</main>
+
+<footer class="footer">
+    <p><span class="logo-mark">▲</span> {{ $shop.name }}</p>
+    <p>{{ "footer.poweredBy" | t }}</p>
+</footer>
+</body>
+</html>

@@ -6,6 +6,8 @@ rootProject.name = "siluet"
 
 include("core")
 include("plugins:money")
+include("plugins:ktor")
 include("examples:quick-start")
+include("examples:ktor-storefront")
 
 include("bom")

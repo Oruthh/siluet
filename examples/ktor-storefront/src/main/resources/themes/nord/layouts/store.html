@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="{{ $localization.locale.tag }}" dir="{{ $localization.locale.direction }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ $shop.name }}</title>
+    <link rel="stylesheet" href="/assets/nord/style.css">
+</head>
+<body>
+<div class="page">
+    <header class="masthead">
+        @component("languageSwitcher")
+        <a class="wordmark" href="/">NORD</a>
+        <p class="established">{{ "masthead.established" | t }}</p>
+    </header>
+
+    <main>
+        @sections()
+    </main>
+
+    <footer class="colophon">
+        <p>{{ "footer.address" | t }}</p>
+        <p>{{ "footer.poweredBy" | t }}</p>
+    </footer>
+</div>
+</body>
+</html>

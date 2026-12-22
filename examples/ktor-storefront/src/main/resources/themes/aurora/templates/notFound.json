@@ -1,0 +1,6 @@
+{
+  "layout": "store",
+  "sections": {
+    "notFound": { "name": "notFound" }
+  }
+}
