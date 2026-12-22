@@ -695,7 +695,12 @@ For Java, or when the types are only known at runtime, use `adapter(Source::clas
 
 ## Custom Asset Loaders
 
-Siluet reads every theme file through a `SiluetAssetLoader`. The built-in `ResourceSiluetAssetLoader` reads from the classpath, but themes can live anywhere: in a database, in S3 or behind an API. This is what makes a theme editor possible, where merchants change sections and properties without redeploying the application.
+Siluet reads every theme file through a `SiluetAssetLoader`. Two loaders are built in:
+
+- `ResourceSiluetAssetLoader("theme")` reads a theme packaged with the application, from the classpath.
+- `FileSystemSiluetAssetLoader(Path.of("/srv/themes/aurora"))` reads a theme from a directory on disk; see [Themes on Disk](#themes-on-disk).
+
+Themes can live anywhere else too: in a database, in S3 or behind an API. This is what makes a theme editor possible, where merchants change sections and properties without redeploying the application.
 
 Implement one method per kind of asset and return `null` when an asset does not exist:
 
@@ -746,3 +751,24 @@ val theme = siluet.theme {
 ```
 
 Compiled views, parsed templates and translations are cached per theme. If your loader returns content that changes at runtime, call `theme.invalidate(...)` for the changed asset or `theme.clearCache()` to pick up the changes; see [Picking Up Changes](/guide/themes#picking-up-changes).
+
+### Themes on Disk {#themes-on-disk}
+
+`FileSystemSiluetAssetLoader` reads a theme from a directory with the same layout as on the classpath, e.g. themes kept on a volume and replaced without a new deployment, or the theme sources while you work on them:
+
+```kotlin
+val theme = siluet.theme {
+    assetLoader = FileSystemSiluetAssetLoader(Path.of("/srv/themes/aurora"))
+}
+```
+
+- **Checked at once.** A directory that does not exist, or is a file, fails when the loader is created, with its absolute path: `Theme directory '/srv/themes/aurora' does not exist.`
+- **Read on every call.** Files are read as UTF-8 each time the theme asks for them; the theme caches what it loads, so call `theme.clearCache()` or `theme.invalidate(...)` after files change.
+- **Only the theme directory.** A symbolic link whose target is outside the directory, or a name that leaves it, fails with a `SiluetSecurityException`: `Theme file 'aurora/layouts/main.html' is outside the theme directory.` Links that stay inside the theme are followed. A theme uploaded by a tenant can therefore never read other files on the server, also not another tenant's theme.
+- **Source names without the location.** Errors name the file within the theme with the name of the theme directory in front, e.g. `aurora/layouts/main.html:3:14`, so error pages and logs don't reveal where themes are stored. Pass `absoluteSourceNames = true` to show the real path instead, e.g. in development, so your IDE can open the file:
+
+```kotlin
+FileSystemSiluetAssetLoader(Path.of("src/main/resources/theme"), absoluteSourceNames = true)
+```
+
+Like `ResourceSiluetAssetLoader`, it lists `locales/` for `availableLocales()`, or takes the locales as `locales = setOf(...)`.

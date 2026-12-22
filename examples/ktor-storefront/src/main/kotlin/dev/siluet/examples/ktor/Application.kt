@@ -5,6 +5,7 @@ import dev.siluet.exception.SiluetException
 import dev.siluet.ktor.SiluetKtor
 import dev.siluet.ktor.acceptLanguageLocale
 import dev.siluet.ktor.respondSiluet
+import dev.siluet.loader.FileSystemSiluetAssetLoader
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import dev.siluet.money.MoneyPlugin
 import io.ktor.http.HttpStatusCode
@@ -13,6 +14,7 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.http.content.staticFiles
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.NotFoundException
@@ -22,6 +24,7 @@ import io.ktor.server.request.path
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import java.nio.file.Path
 import java.util.Locale
 
 fun main() {
@@ -30,6 +33,12 @@ fun main() {
 
 fun Application.storefront() {
     val shops = ShopDirectory()
+
+    // In development, `./gradlew run` passes the directory of the theme sources: templates, translations and CSS are
+    // then read from disk, so an edit shows on the next request. Otherwise they come from the classpath.
+    val themeSources: Path? = System.getProperty("storefront.themes")
+        ?.takeIf { developmentMode }
+        ?.let { Path.of(it) }
 
     // 1. The engine: created once, shared by all shops.
     //    Filters, plugins and the pages with their models are registered here.
@@ -54,7 +63,12 @@ fun Application.storefront() {
             siluet.theme {
                 // Each shop has its own templates, translations and CSS in resources/themes/<id>.
                 // A real platform would load them from a database or object storage instead.
-                assetLoader = ResourceSiluetAssetLoader("themes/${shop.id}")
+                assetLoader = if (themeSources != null) {
+                    // Errors show the full path of the file, so the IDE can open it.
+                    FileSystemSiluetAssetLoader(themeSources.resolve(shop.id), absoluteSourceNames = true)
+                } else {
+                    ResourceSiluetAssetLoader("themes/${shop.id}")
+                }
                 defaultLocale = shop.defaultLocale
                 global("shop", ShopView(shop))
             }
@@ -89,7 +103,11 @@ fun Application.storefront() {
     routing {
         // Static files of each theme, e.g. /assets/aurora/style.css from resources/themes/aurora/assets.
         shops.all.forEach { shop ->
-            staticResources("/assets/${shop.id}", "themes/${shop.id}/assets")
+            if (themeSources != null) {
+                staticFiles("/assets/${shop.id}", themeSources.resolve("${shop.id}/assets").toFile())
+            } else {
+                staticResources("/assets/${shop.id}", "themes/${shop.id}/assets")
+            }
         }
 
         get("/") {

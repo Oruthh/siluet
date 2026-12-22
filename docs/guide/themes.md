@@ -136,6 +136,22 @@ theme.clearCache()
 
 Only the given theme is affected; other themes keep their cached copies. A section and a component with the same name are separate entries, so invalidating one does not touch the other. For `LOCALE`, the name is the language tag of one locale file. Every locale whose [fallback chain](/reference/i18n#fallback-chain) includes that file picks up the change: invalidating `pt` also refreshes renders in `pt-BR`, while invalidating `pt-BR` leaves `pt` cached. Invalidating a locale and `clearCache()` also read the theme's [available locales](/reference/i18n#available-locales) from the loader again, so a newly added locale file is listed and used.
 
+### While Developing
+
+A theme read from the classpath only changes when the resources are built again. To see an edited template on the next render, read the theme sources from disk with [`FileSystemSiluetAssetLoader`](/reference/extending#themes-on-disk) and clear the cache before rendering, or call `clearCache()` from a file watcher:
+
+```kotlin
+val theme = siluet.theme {
+    assetLoader = if (development) {
+        FileSystemSiluetAssetLoader(Path.of("src/main/resources/theme"), absoluteSourceNames = true)
+    } else {
+        ResourceSiluetAssetLoader("theme")
+    }
+}
+```
+
+With [Ktor](/plugins/ktor#development-mode), the plugin clears the cache before every render in development mode.
+
 ## Cache Statistics
 
 `theme.cacheStats()` returns a snapshot of the theme's cache, useful for metrics and for tuning the limits:

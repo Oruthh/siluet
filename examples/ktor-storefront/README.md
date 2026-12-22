@@ -15,4 +15,7 @@ Things to try:
 
 - `?lang=pl` or `?lang=en` switches the language; without it, the `Accept-Language` header of your browser decides.
 - `/products/no-such-product` renders the shop's 404 page; `http://localhost:8080` is not a shop at all.
-- Break a template, e.g. `{{ item.price | money(dispaly = "code") }}` in `themes/aurora/components/productCard.html`, and run again: the application runs in development mode, so the error shows as a page with its location instead of a bare 500. Development mode also reads templates again on every call, so when your IDE copies changed resources into the build (e.g. IntelliJ after *Build Project*), edits show without a restart.
+- Edit a template, a translation or `style.css` under `src/main/resources/themes` and reload the page: the change shows without a restart.
+- Break a template, e.g. `{{ item.price | money(dispaly = "code") }}` in `themes/aurora/components/productCard.html`, and reload: the error shows as a page with the full path of the file and the line, instead of a bare 500.
+
+`./gradlew run` starts the application in Ktor's development mode and passes the directory of the theme sources (`-Dstorefront.themes`), so the themes are read from disk with `FileSystemSiluetAssetLoader` and the Siluet plugin clears their cache before every render. Started any other way, e.g. from the `main` function in your IDE, the application reads the themes from the classpath like it would in production; add `-Dio.ktor.development=true -Dstorefront.themes=<path to src/main/resources/themes>` to the run configuration to get the same.

@@ -28,6 +28,11 @@ kotlin {
 
 application {
     mainClass.set("dev.siluet.examples.ktor.ApplicationKt")
+}
+
+tasks.named<JavaExec>("run") {
     // Development mode: templates are read again on every call, and rendering errors show as a page.
-    applicationDefaultJvmArgs = listOf("-Dio.ktor.development=true")
+    systemProperty("io.ktor.development", "true")
+    // Where the theme sources are, so the application reads them from disk instead of the classpath.
+    systemProperty("storefront.themes", layout.projectDirectory.dir("src/main/resources/themes").asFile.absolutePath)
 }
