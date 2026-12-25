@@ -101,7 +101,7 @@ val html = theme.render(HomePage(featuredProducts)) {
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("dev.siluet:siluet-core:0.0.9")
+    implementation("dev.siluet:siluet-core:0.0.10")
 }
 ```
 
@@ -109,7 +109,7 @@ dependencies {
 <dependency>
     <groupId>dev.siluet</groupId>
     <artifactId>siluet-core</artifactId>
-    <version>0.0.9</version>
+    <version>0.0.10</version>
 </dependency>
 ```
 
