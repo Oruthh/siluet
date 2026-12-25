@@ -15,6 +15,7 @@ internal class CachedReflectionPropertyAccessor(
     private val securityPolicy: SecurityPolicy = ModelSecurityPolicy()
 ) : PropertyAccessor {
     private val propertyCache = ConcurrentHashMap<Class<*>, Map<String, Method>>()
+    private val readableGetters = ConcurrentHashMap<Class<*>, ConcurrentHashMap<String, Method>>()
 
     override fun getProperty(target: Any, propertyName: String): PropertyLookup {
         if(target is Map<*, *>) {
@@ -28,7 +29,13 @@ internal class CachedReflectionPropertyAccessor(
 
         val targetClass = target::class.java
 
-        val getter = propertyCache.computeIfAbsent(targetClass, ::inspectProperties)[propertyName]
+        val readableGetter = readableGetters[targetClass]?.get(propertyName)
+        if(readableGetter != null) {
+            return PropertyLookup.Found(invokeGetter(readableGetter, target, propertyName))
+        }
+
+        val getters = propertyCache[targetClass] ?: propertyCache.computeIfAbsent(targetClass, ::inspectProperties)
+        val getter = getters[propertyName]
 
         securityPolicy.checkAccess(MemberAccess(
             targetClass = targetClass,
@@ -39,6 +46,8 @@ internal class CachedReflectionPropertyAccessor(
         if(getter == null) {
             return PropertyLookup.Missing
         }
+
+        readableGetters.computeIfAbsent(targetClass) { ConcurrentHashMap() }[propertyName] = getter
 
         return PropertyLookup.Found(invokeGetter(getter, target, propertyName))
     }

@@ -39,9 +39,12 @@ internal class EvaluationContext(
     }
 
     fun resolveVariable(name: String): PropertyLookup {
-        for(scope in scopeStack.reversed()) {
-            if(scope.containsKey(name)){
-                return PropertyLookup.Found(scope[name])
+        for(index in scopeStack.lastIndex downTo 0) {
+            val scope = scopeStack[index]
+
+            val value = scope[name]
+            if(value != null || scope.containsKey(name)) {
+                return PropertyLookup.Found(value)
             }
         }
 

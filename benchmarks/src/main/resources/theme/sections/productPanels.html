@@ -1,0 +1,12 @@
+<section class="products">
+    @for(product in products) {
+        @panel() {
+            <h2>{{ product.name }}</h2>
+            <p>{{ product.description }}</p>
+            <span class="price">{{ product.price }}</span>
+            @if(product.available) {
+                <button type="submit">Add to cart</button>
+            }
+        }
+    }
+</section>

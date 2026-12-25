@@ -41,7 +41,7 @@ internal class ModelSecurityPolicy(
 
     override fun checkAccess(access: MemberAccess) {
         val targetClass = access.targetClass
-        val readableTypes = readableTypesCache.computeIfAbsent(targetClass, ::readableTypesOf)
+        val readableTypes = readableTypesCache[targetClass] ?: readableTypesCache.computeIfAbsent(targetClass, ::readableTypesOf)
         val getter = access.getter
 
         if(readableTypes.isEmpty()) {
@@ -58,11 +58,10 @@ internal class ModelSecurityPolicy(
             return
         }
 
-        val allowed = decisionsCache
-            .computeIfAbsent(targetClass) { ConcurrentHashMap() }
-            .computeIfAbsent(getter.name) { name ->
-                readableTypes.any { it.declaresGetter(name) }
-            }
+        val decisions = decisionsCache[targetClass] ?: decisionsCache.computeIfAbsent(targetClass) { ConcurrentHashMap() }
+        val allowed = decisions[getter.name] ?: decisions.computeIfAbsent(getter.name) { name ->
+            readableTypes.any { it.declaresGetter(name) }
+        }
 
         if(allowed) {
             return

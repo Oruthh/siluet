@@ -20,7 +20,6 @@ import dev.siluet.filter.DeclaredFilter
 import dev.siluet.global.GlobalObjects
 import dev.siluet.global.GlobalObjectsReadability
 import dev.siluet.global.LocalizationInfo
-import dev.siluet.global.toLocaleInfo
 import dev.siluet.html.CssValue
 import dev.siluet.html.EncodedUrl
 import dev.siluet.lexer.EmbeddedPosition
@@ -91,15 +90,18 @@ internal class SiluetRenderer(
 
         val globals = GlobalObjects(
             localization = LocalizationInfo(
-                locale = renderContext.locale.toLocaleInfo(),
-                defaultLocale = theme.translations.defaultLocale.toLocaleInfo(),
+                locale = renderContext.locale,
+                defaultLocale = theme.translations.defaultLocale,
                 availableLocales = theme::availableLocales,
             ),
             registered = theme.globalObjects + renderContextBuilder.globalObjectsRegistry.values,
             renderContext = renderContext
         )
 
-        val buffer = RenderBuffer(maxOutputSize)
+        val buffer = RenderBuffer(
+            maxCapacity = maxOutputSize,
+            initialCapacity = template.nextBufferCapacity
+        )
 
         val evaluationContext = EvaluationContext(
             root = model,
@@ -133,6 +135,8 @@ internal class SiluetRenderer(
                     )
                 )
             )
+
+        template.nextBufferCapacity = RenderBuffer.capacityFor(buffer.length)
 
         return buffer.toString()
     }
@@ -188,397 +192,463 @@ internal class SiluetRenderer(
     ) {
         when (node) {
             is TextNode -> session.buffer.append(node.text)
+            is PrintNode -> renderPrintNode(node, session)
+            is IfNode -> renderIfNode(node, session)
+            is ForNode -> renderForNode(node, session)
+            is ComponentNode -> renderComponentNode(node, session)
+            is SectionsNode -> renderSectionsNode(node, session)
+            is PaginateNode -> renderPaginateNode(node, session)
+            is DirectiveNode -> renderDirectiveNode(node, session)
+        }
+    }
 
-            is PrintNode -> {
-                val rawValue = session.evaluator.evaluate(node.expression)
-                val filteredValue = session.evaluator.applyFilters(rawValue, node.filters)
+    private fun renderPrintNode(
+        node: PrintNode,
+        session: RenderSession
+    ) {
+        val value = session.evaluator.applyFilters(
+            session.evaluator.evaluate(node.expression),
+            node.filters
+        )
+        val context = node.htmlContext
 
-                if(node.htmlContext.embedded.isUrl) {
-                    val encoded: CharSequence = when {
-                        node.endsWithFilter(BuiltInFilter.RAW_HTML) && filteredValue is SafeHTML -> filteredValue
-                        filteredValue is EncodedUrl -> filteredValue
-                        else -> encodeUrl(printable(filteredValue, node, session.renderContext), node)
-                    }
-                    session.buffer.append(
-                        if(node.htmlContext is HtmlContext.AttributeValue) {
-                            escapeQuoted(encoded, node.htmlContext.quote!!)
-                        } else {
-                            encoded
-                        }
-                    )
-                    return
+        when {
+            context === HtmlContext.Content -> renderPrintNodeInContent(value, node, session)
+            context.embedded.isUrl -> renderPrintNodeInUrl(value, node, session)
+            context.isScript -> renderPrintNodeInScript(value, node, session)
+            context.isCss -> renderPrintNodeInCss(value, node, session)
+            context is HtmlContext.Tag -> renderPrintNodeInTag(value, node, session)
+            context is HtmlContext.AttributeValue -> renderPrintNodeInAttributeValue(value, context.quote!!, node, session)
+            context is HtmlContext.Comment -> renderPrintNodeInComment(value, node, session)
+            else -> renderPrintNodeInContent(value, node, session)
+        }
+    }
+
+    private fun renderPrintNodeInContent(
+        value: Any?,
+        node: PrintNode,
+        session: RenderSession
+    ) {
+        val printableValue = printable(value, node, session.renderContext)
+        HTMLEscape.escapeTo(printableValue, session.buffer)
+    }
+
+    private fun renderPrintNodeInUrl(
+        value: Any?,
+        node: PrintNode,
+        session: RenderSession
+    ) {
+        val encoded: CharSequence = when {
+            node.endsWithFilter(BuiltInFilter.RAW_HTML) && value is SafeHTML -> value
+            value is EncodedUrl -> value
+            else -> encodeUrl(printable(value, node, session.renderContext), node)
+        }
+
+        if(node.htmlContext is HtmlContext.AttributeValue) {
+            escapeQuoted(encoded, node.htmlContext.quote!!, session.buffer)
+        } else {
+            session.buffer.append(encoded)
+        }
+    }
+
+    private fun renderPrintNodeInScript(
+        value: Any?,
+        node: PrintNode,
+        session: RenderSession
+    ) {
+        val literal = when {
+            node.endsWithFilter(BuiltInFilter.RAW_HTML, BuiltInFilter.JSON) && value is SafeHTML -> {
+                value
+            }
+            node.htmlContext.embedded == EmbeddedPosition.JS_STRING -> {
+                JavaScriptLiteral.escapeString(printable(value, node, session.renderContext))
+            }
+            else -> try {
+                JavaScriptLiteral.of(value) {
+                    printable(it, node, session.renderContext)
                 }
+            } catch (e: IllegalArgumentException) {
+                throw RenderException(
+                    e.message!!,
+                    sourceLocation = node.sourceLocation
+                )
+            }
+        }
 
-                if(node.htmlContext.isScript) {
-                    val literal = when {
-                        node.endsWithFilter(BuiltInFilter.RAW_HTML, BuiltInFilter.JSON) && filteredValue is SafeHTML -> {
-                            filteredValue
-                        }
-                        node.htmlContext.embedded == EmbeddedPosition.JS_STRING -> {
-                            JavaScriptLiteral.escapeString(printable(filteredValue, node, session.renderContext))
-                        }
-                        else -> try {
-                            JavaScriptLiteral.of(filteredValue) {
-                                printable(it, node, session.renderContext)
-                            }
-                        } catch (e: IllegalArgumentException) {
-                            throw RenderException(
-                                e.message!!,
-                                sourceLocation = node.sourceLocation,
-                            )
-                        }
-                    }
+        if(node.htmlContext is HtmlContext.AttributeValue) {
+            escapeQuoted(literal.asSafeHTML(), node.htmlContext.quote!!, session.buffer)
+        } else {
+            session.buffer.append(literal)
+        }
+    }
 
-                    val toPrint = if(node.htmlContext is HtmlContext.AttributeValue) {
-                        escapeQuoted(literal.asSafeHTML(), node.htmlContext.quote!!)
+    private fun renderPrintNodeInCss(
+        value: Any?,
+        node: PrintNode,
+        session: RenderSession
+    ) {
+        val encoded = when {
+            node.endsWithFilter(BuiltInFilter.RAW_HTML) && value is SafeHTML -> value
+            else -> {
+                val text = printable(value, node, session.renderContext)
+                when (node.htmlContext.embedded) {
+                    EmbeddedPosition.CSS_STRING -> CssValue.escapeString(text)
+                    else -> if (CssValue.isAllowed(text)) {
+                        text
                     } else {
-                        literal
-                    }
-
-                    session.buffer.append(toPrint)
-                    return
-                }
-                if(node.htmlContext.isCss) {
-                    val encoded = when {
-                        node.endsWithFilter(BuiltInFilter.RAW_HTML) && filteredValue is SafeHTML -> filteredValue
-                        else -> {
-                            val text = printable(filteredValue, node, session.renderContext)
-                            when (node.htmlContext.embedded) {
-                                EmbeddedPosition.CSS_STRING -> CssValue.escapeString(text)
-                                else -> if (CssValue.isAllowed(text)) {
-                                    text
-                                } else {
-                                    throw RenderException(
-                                        "Value can't be printed as a CSS value. Print a color, a number with a unit, a name, " +
-                                                "rgb(), rgba(), hsl(), hsla() or var(); for a value you trust use rawHTML.",
-                                        sourceLocation = node.sourceLocation,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    session.buffer.append(
-                        if(node.htmlContext is HtmlContext.AttributeValue) {
-                            escapeQuoted(encoded.asSafeHTML(), node.htmlContext.quote!!)
-                        } else {
-                            encoded
-                        }
-                    )
-                    return
-                }
-
-                when (val context = node.htmlContext) {
-                    is HtmlContext.Tag -> {
-                        val escapedValue = TagAttributes.render(filteredValue, strictMode, node.afterWhitespace, node.sourceLocation)
-
-                        session.buffer.append(escapedValue)
-                    }
-                    is HtmlContext.AttributeValue -> {
-                        val printableValue = printable(filteredValue, node, session.renderContext)
-
-                        val escapedValue = escapeQuoted(printableValue, context.quote!!)
-                        session.buffer.append(escapedValue)
-                    }
-                    is HtmlContext.Comment -> {
-                        val printableValue = printable(filteredValue, node, session.renderContext)
-
-                        val escapedValue = escapeComment(printableValue)
-                        session.buffer.append(escapedValue)
-                    }
-                    else -> {
-                        val printableValue = printable(filteredValue, node, session.renderContext)
-
-                        val escapedValue = HTMLEscape.escape(printableValue)
-                        session.buffer.append(escapedValue)
+                        throw RenderException(
+                            "Value can't be printed as a CSS value. Print a color, a number with a unit, a name, " +
+                                    "rgb(), rgba(), hsl(), hsla() or var(); for a value you trust use rawHTML.",
+                            sourceLocation = node.sourceLocation,
+                        )
                     }
                 }
             }
+        }
 
-            is IfNode -> {
-                val conditionResult = session.evaluator.isTruthy(session.evaluator.evaluate((node.condition)))
-                if(conditionResult) {
-                    renderBlock(
-                        location = node.sourceLocation,
-                        nodes = node.thenBody,
-                        session = session
-                    )
-                } else if(node.elseBody != null) {
-                    renderBlock(
-                        location = node.sourceLocation,
-                        nodes = node.elseBody,
-                        session = session
-                    )
-                }
-            }
+        if(node.htmlContext is HtmlContext.AttributeValue) {
+            escapeQuoted(encoded.asSafeHTML(), node.htmlContext.quote!!, session.buffer)
+        } else {
+            session.buffer.append(encoded)
+        }
+    }
 
-            is ForNode -> {
-                val collection = session.evaluator.evaluate(node.collectionExpression)
-                val items = try{
-                    toIterable(collection)
-                } catch (e: IllegalArgumentException) {
-                    throw RenderException(
-                        e.message!!,
-                        sourceLocation = node.sourceLocation
-                    )
-                }
+    private fun renderPrintNodeInTag(
+        value: Any?,
+        node: PrintNode,
+        session: RenderSession
+    ) {
+        val escapedValue = TagAttributes.render(value, strictMode, node.afterWhitespace, node.sourceLocation)
+        session.buffer.append(escapedValue)
+    }
 
-                if(items is Collection<*> && items.size > maxLoopIterations) {
+    private fun renderPrintNodeInAttributeValue(
+        value: Any?,
+        quote: Char,
+        node: PrintNode,
+        session: RenderSession
+    ) {
+        val printableValue = printable(value, node, session.renderContext)
+
+        escapeQuoted(printableValue, quote, session.buffer)
+    }
+
+    private fun renderPrintNodeInComment(
+        value: Any?,
+        node: PrintNode,
+        session: RenderSession
+    ) {
+        val printableValue = printable(value, node, session.renderContext)
+
+        val escapedValue = escapeComment(printableValue)
+        session.buffer.append(escapedValue)
+    }
+
+    private fun renderIfNode(
+        node: IfNode,
+        session: RenderSession,
+    ) {
+        val conditionResult = session.evaluator.isTruthy(session.evaluator.evaluate((node.condition)))
+        if(conditionResult) {
+            renderBlock(
+                location = node.sourceLocation,
+                nodes = node.thenBody,
+                session = session
+            )
+        } else if(node.elseBody != null) {
+            renderBlock(
+                location = node.sourceLocation,
+                nodes = node.elseBody,
+                session = session
+            )
+        }
+    }
+
+    private fun renderForNode(
+        node: ForNode,
+        session: RenderSession,
+    ) {
+        val collection = session.evaluator.evaluate(node.collectionExpression)
+        val items = try{
+            toIterable(collection)
+        } catch (e: IllegalArgumentException) {
+            throw RenderException(
+                e.message!!,
+                sourceLocation = node.sourceLocation
+            )
+        }
+
+        if(items is Collection<*> && items.size > maxLoopIterations) {
+            throw LoopLimitExceededException(
+                maxLoopIterations,
+                sourceLocation = node.sourceLocation
+            )
+        }
+
+        session.evaluationContext.pushScope()
+        try {
+            var iterations = 0
+
+            for (item in items) {
+                if(++iterations > maxLoopIterations) {
                     throw LoopLimitExceededException(
                         maxLoopIterations,
                         sourceLocation = node.sourceLocation
                     )
                 }
 
-                session.evaluationContext.pushScope()
-                try {
-                    var iterations = 0
+                session.budget.step(node.sourceLocation)
 
-                    for (item in items) {
-                        if(++iterations > maxLoopIterations) {
-                            throw LoopLimitExceededException(
-                                maxLoopIterations,
-                                sourceLocation = node.sourceLocation
-                            )
-                        }
+                session.evaluationContext.setLocal(node.variableName, item)
 
-                        session.budget.step(node.sourceLocation)
-
-                        session.evaluationContext.setLocal(node.variableName, item)
-
-                        renderBlock(
-                            location = node.sourceLocation,
-                            nodes = node.body,
-                            session = session
-                        )
-                    }
-                } finally {
-                    session.evaluationContext.popScope()
-                }
+                renderBlock(
+                    location = node.sourceLocation,
+                    nodes = node.body,
+                    session = session
+                )
             }
+        } finally {
+            session.evaluationContext.popScope()
+        }
+    }
 
-            is ComponentNode -> {
-                val componentNameValue = session.evaluator.evaluate(node.componentName)
-                    ?: throw RenderException(
-                        "Component name evaluated to null",
-                        sourceLocation = node.sourceLocation
-                    )
+    private fun renderComponentNode(
+        node: ComponentNode,
+        session: RenderSession,
+    ){
+        val componentNameValue = session.evaluator.evaluate(node.componentName)
+            ?: throw RenderException(
+                "Component name evaluated to null",
+                sourceLocation = node.sourceLocation
+            )
 
-                val componentName = printableName(componentNameValue, node.sourceLocation)
+        val componentName = printableName(componentNameValue, node.sourceLocation)
 
-                if(!AssetNames.isValid(componentName)) {
-                    throw RenderException(AssetNames.invalidMessage("component", componentName), node.sourceLocation)
-                }
+        if(!AssetNames.isValid(componentName)) {
+            throw RenderException(AssetNames.invalidMessage("component", componentName), node.sourceLocation)
+        }
 
-                val componentView = try {
-                    session.theme.getComponentView(componentName)
-                } catch (e: ComponentViewNotFoundException) {
-                    throw RenderException(
-                        e.message!!,
-                        sourceLocation = node.sourceLocation
-                    )
-                }
+        val componentView = try {
+            session.theme.getComponentView(componentName)
+        } catch (e: ComponentViewNotFoundException) {
+            throw RenderException(
+                e.message!!,
+                sourceLocation = node.sourceLocation
+            )
+        }
 
-                val properties = node.properties.mapValues {
-                    session.evaluator.evaluate(it.value)
-                }
+        val properties = node.properties.mapValues {
+            session.evaluator.evaluate(it.value)
+        }
 
-                val componentEvaluationContext = EvaluationContext(
-                    root = properties,
-                    globals = session.evaluationContext.globals,
-                    accessor = accessor,
-                    filters = filters,
-                    directives = directives,
-                    template = session.evaluationContext.template
+        val componentEvaluationContext = EvaluationContext(
+            root = properties,
+            globals = session.evaluationContext.globals,
+            accessor = accessor,
+            filters = filters,
+            directives = directives,
+            template = session.evaluationContext.template
+        )
+
+        val componentEvaluator = ExpressionEvaluator(
+            context = componentEvaluationContext,
+            renderContext = session.renderContext,
+            strictMode = strictMode
+        )
+
+        session.renderStack.withFrame(
+            sourceName = componentView.sourceName,
+            callSite = node.sourceLocation
+        ){
+            renderNodes(
+                nodes = componentView.ast,
+                session = session.copy(
+                    evaluationContext = componentEvaluationContext,
+                    evaluator = componentEvaluator
+                )
+            )
+        }
+    }
+
+    private fun renderSectionsNode(
+        node: SectionsNode,
+        session: RenderSession,
+    ) {
+        val sectionsGroupName = if(node.sectionsGroupName != null) {
+            val groupNameValue = session.evaluator.evaluate(node.sectionsGroupName)
+                ?: throw RenderException(
+                    "Sections group name evaluated to null",
+                    sourceLocation = node.sourceLocation
                 )
 
-                val componentEvaluator = ExpressionEvaluator(
-                    context = componentEvaluationContext,
-                    renderContext = session.renderContext,
-                    strictMode = strictMode
+            val groupName = printableName(groupNameValue, node.sourceLocation)
+            if(!AssetNames.isValid(groupName)) {
+                throw RenderException(AssetNames.invalidMessage("section group", groupName), node.sourceLocation)
+            }
+            groupName
+        } else {
+            null
+        }
+
+        val sections = if(sectionsGroupName != null) {
+            try{
+                session.theme.getSectionsGroup(sectionsGroupName).sections
+            } catch (e: SectionsGroupNotFoundException) {
+                throw RenderException(
+                    e.message!!,
+                    sourceLocation = node.sourceLocation
                 )
+            } catch (e: SectionsGroupLoadingException) {
+                throw SiluetBlueprintException(
+                    e.message!!,
+                    sourceName = e.sourceName
+                )
+            }
+        } else {
+            session.evaluationContext.template.sections
+        }
 
-                session.renderStack.withFrame(
-                    sourceName = componentView.sourceName,
-                    callSite = node.sourceLocation
-                ){
-                    renderNodes(
-                        nodes = componentView.ast,
-                        session = session.copy(
-                            evaluationContext = componentEvaluationContext,
-                            evaluator = componentEvaluator
-                        )
-                    )
-                }
+        for(section in sections) {
+            val sectionView = try {
+                session.theme.getSectionView(section.name)
+            } catch (e: SectionViewNotFoundException) {
+                throw RenderException(
+                    e.message!!,
+                    sourceLocation = node.sourceLocation
+                )
             }
 
-            is SectionsNode -> {
-                val sectionsGroupName = if(node.sectionsGroupName != null) {
-                    val groupNameValue = session.evaluator.evaluate(node.sectionsGroupName)
-                        ?: throw RenderException(
-                            "Sections group name evaluated to null",
-                            sourceLocation = node.sourceLocation
-                        )
-
-                    val groupName = printableName(groupNameValue, node.sourceLocation)
-                    if(!AssetNames.isValid(groupName)) {
-                        throw RenderException(AssetNames.invalidMessage("section group", groupName), node.sourceLocation)
-                    }
-                    groupName
-                } else {
-                    null
-                }
-
-                val sections = if(sectionsGroupName != null) {
-                    try{
-                        session.theme.getSectionsGroup(sectionsGroupName).sections
-                    } catch (e: SectionsGroupNotFoundException) {
-                        throw RenderException(
-                            e.message!!,
-                            sourceLocation = node.sourceLocation
-                        )
-                    } catch (e: SectionsGroupLoadingException) {
-                        throw SiluetBlueprintException(
-                            e.message!!,
-                            sourceName = e.sourceName
-                        )
-                    }
-                } else {
-                    session.evaluationContext.template.sections
-                }
-
-                for(section in sections) {
-                    val sectionView = try {
-                        session.theme.getSectionView(section.name)
-                    } catch (e: SectionViewNotFoundException) {
-                        throw RenderException(
-                            e.message!!,
-                            sourceLocation = node.sourceLocation
-                        )
-                    }
-
-                    session.renderStack.withFrame(
-                        sourceName = sectionView.sourceName,
-                        callSite = node.sourceLocation
-                    ) {
-                        session.evaluationContext.pushScope()
-                        session.evaluationContext.setLocal("section", section)
-                        try{
-                            this.renderNodes(
-                                nodes = sectionView.ast,
-                                session = session
-                            )
-                        } finally {
-                            session.evaluationContext.popScope()
-                        }
-                    }
-                }
-            }
-
-            is PaginateNode -> {
-                val rawCollection = session.evaluator.evaluate(node.collectionExpression)
-                val variableName = node.variableName
-
-                val rawPageSize = session.evaluator.evaluate(node.pageSizeExpression)
-
-                val pageSize = (rawPageSize as? Number)?.toInt()?.coerceAtLeast(1) ?: 10
-
-                val currentPage = if (node.pageNumberExpression != null){
-                    (session.evaluator.evaluate(node.pageNumberExpression) as? Number)?.toInt()
-                        ?: throw RenderException(
-                            "Page must be a integer",
-                            sourceLocation = node.pageNumberExpression.sourceLocation
-                        )
-                } else {
-                    //TODO are we sure that we want to left this?
-                    (session.evaluationContext.variableOrNull("currentPage") as? Number)?.toInt()
-                        ?: (session.evaluationContext.variableOrNull("pageNumber") as? Number)?.toInt()
-                        ?: 1
-                }
-
-                val paginationContext = when(rawCollection) {
-                    is PaginationSource<*> -> {
-                        rawCollection.fetchPage(currentPage, pageSize)
-                    }
-                    is List<*> -> {
-                        val offset = (currentPage - 1) * pageSize
-                        val pagedSlice = rawCollection.drop(offset).take(pageSize)
-                        PaginationContext.of(pagedSlice, currentPage, pageSize, rawCollection.size)
-                    }
-                    is Sequence<*> -> {
-                        val offset = (currentPage - 1) * pageSize
-                        val pagedSlice = rawCollection.drop(offset).take(pageSize).toList()
-                        PaginationContext.of(pagedSlice, currentPage, pageSize)
-                    }
-                    else -> {
-                        //TODO maybe we should throw a exception instead of passing empty list?
-                        PaginationContext.of(emptyList(), currentPage, pageSize, 0)
-                    }
-                }
-
+            session.renderStack.withFrame(
+                sourceName = sectionView.sourceName,
+                callSite = node.sourceLocation
+            ) {
                 session.evaluationContext.pushScope()
-                try {
-                    session.evaluationContext.setLocal(variableName, paginationContext)
-                    renderBlock(
-                        location = node.sourceLocation,
-                        nodes = node.body,
+                session.evaluationContext.setLocal("section", section)
+                try{
+                    this.renderNodes(
+                        nodes = sectionView.ast,
                         session = session
                     )
                 } finally {
                     session.evaluationContext.popScope()
                 }
             }
+        }
+    }
 
-            is DirectiveNode -> {
-                val directive = session.evaluationContext.directives[node.name]
-                    ?: throw RenderException(
-                        "Unknown directive: @${node.name}",
-                        sourceLocation = node.sourceLocation
-                    )
+    private fun renderPaginateNode(
+        node: PaginateNode,
+        session: RenderSession,
+    ) {
+        val rawCollection = session.evaluator.evaluate(node.collectionExpression)
+        val variableName = node.variableName
 
-                val args = node.arguments.map { session.evaluator.evaluate(it) }
-                val namedArgs = node.namedArguments.mapValues { session.evaluator.evaluate(it.value) }
+        val rawPageSize = session.evaluator.evaluate(node.pageSizeExpression)
 
-                var blockFailure: Throwable? = null
+        val pageSize = (rawPageSize as? Number)?.toInt()?.coerceAtLeast(1) ?: 10
 
-                val bodySupplier: (() -> String)? = node.body?.let { bodyNodes -> {
-                    try{
-                        val bodyBuffer = RenderBuffer(session.buffer.remaining)
-                        renderBlock(
-                            location = node.sourceLocation,
-                            nodes = bodyNodes,
-                            session = session.copy(
-                                buffer = bodyBuffer
-                            )
-                        )
-                        bodyBuffer.toString()
-                    } catch (e: Throwable) {
-                        blockFailure = e
-                        throw e
-                    }
-                }}
+        val currentPage = if (node.pageNumberExpression != null){
+            (session.evaluator.evaluate(node.pageNumberExpression) as? Number)?.toInt()
+                ?: throw RenderException(
+                    "Page must be a integer",
+                    sourceLocation = node.pageNumberExpression.sourceLocation
+                )
+        } else {
+            //TODO are we sure that we want to left this?
+            (session.evaluationContext.variableOrNull("currentPage") as? Number)?.toInt()
+                ?: (session.evaluationContext.variableOrNull("pageNumber") as? Number)?.toInt()
+                ?: 1
+        }
 
-                try{
-                    directive.execute(args, namedArgs, bodySupplier, session.renderContext, session.buffer)
-                } catch (e: SiluetSecurityException) {
-                    if(e.sourceLocation != null) {
-                        throw e
-                    }
-
-                    throw SiluetSecurityException(
-                        e.rawMessage,
-                        sourceLocation = node.sourceLocation
-                    )
-                } catch (e: Exception) {
-                    if(e === blockFailure || e is RenderBufferOverflowException) {
-                        throw e
-                    }
-
-                    throw RenderException(
-                        "Directive '${node.name}' failed: ${e.message ?: e::class.simpleName}",
-                        sourceLocation = node.sourceLocation,
-                    )
-                }
+        val paginationContext = when(rawCollection) {
+            is PaginationSource<*> -> {
+                rawCollection.fetchPage(currentPage, pageSize)
             }
+            is List<*> -> {
+                val offset = (currentPage - 1) * pageSize
+                val pagedSlice = rawCollection.drop(offset).take(pageSize)
+                PaginationContext.of(pagedSlice, currentPage, pageSize, rawCollection.size)
+            }
+            is Sequence<*> -> {
+                val offset = (currentPage - 1) * pageSize
+                val pagedSlice = rawCollection.drop(offset).take(pageSize).toList()
+                PaginationContext.of(pagedSlice, currentPage, pageSize)
+            }
+            else -> {
+                //TODO maybe we should throw a exception instead of passing empty list?
+                PaginationContext.of(emptyList(), currentPage, pageSize, 0)
+            }
+        }
+
+        session.evaluationContext.pushScope()
+        try {
+            session.evaluationContext.setLocal(variableName, paginationContext)
+            renderBlock(
+                location = node.sourceLocation,
+                nodes = node.body,
+                session = session
+            )
+        } finally {
+            session.evaluationContext.popScope()
+        }
+    }
+
+    private fun renderDirectiveNode(
+        node: DirectiveNode,
+        session: RenderSession,
+    ) {
+        val directive = session.evaluationContext.directives[node.name]
+            ?: throw RenderException(
+                "Unknown directive: @${node.name}",
+                sourceLocation = node.sourceLocation
+            )
+
+        val args = node.arguments.map { session.evaluator.evaluate(it) }
+        val namedArgs = node.namedArguments.mapValues { session.evaluator.evaluate(it.value) }
+
+        var blockFailure: Throwable? = null
+
+        val bodySupplier: (() -> String)? = node.body?.let { bodyNodes -> {
+            try{
+                val bodyBuffer = RenderBuffer(
+                    maxCapacity = session.buffer.remaining,
+                    initialCapacity = 256
+                )
+
+                renderBlock(
+                    location = node.sourceLocation,
+                    nodes = bodyNodes,
+                    session = session.copy(
+                        buffer = bodyBuffer
+                    )
+                )
+                bodyBuffer.toString()
+            } catch (e: Throwable) {
+                blockFailure = e
+                throw e
+            }
+        }}
+
+        try{
+            directive.execute(args, namedArgs, bodySupplier, session.renderContext, session.buffer)
+        } catch (e: SiluetSecurityException) {
+            if(e.sourceLocation != null) {
+                throw e
+            }
+
+            throw SiluetSecurityException(
+                e.rawMessage,
+                sourceLocation = node.sourceLocation
+            )
+        } catch (e: Exception) {
+            if(e === blockFailure || e is RenderBufferOverflowException) {
+                throw e
+            }
+
+            throw RenderException(
+                "Directive '${node.name}' failed: ${e.message ?: e::class.simpleName}",
+                sourceLocation = node.sourceLocation,
+            )
         }
     }
 
@@ -617,11 +687,13 @@ internal class SiluetRenderer(
         }
     }
 
-    private fun escapeQuoted(text: CharSequence, quote: Char): CharSequence {
+    private fun escapeQuoted(text: CharSequence, quote: Char, output: Appendable) {
         if(text !is SafeHTML) {
-            return HTMLEscape.escape(text)
+            HTMLEscape.escapeTo(text, output)
+            return
         }
-        return text.toString().replace(quote.toString(), if(quote == '"') "&quot;" else "&#39;")
+        val escaped = text.toString().replace(quote.toString(), if(quote == '"') "&quot;" else "&#39;")
+        output.append(escaped)
     }
 
     private fun encodeUrl(text: CharSequence, node: PrintNode): CharSequence {

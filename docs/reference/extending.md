@@ -296,7 +296,11 @@ directive("tag") {
     val attributes = namedRest<Any?>("attributes")
     apply { body, ctx, out ->
         out.append("<${args[name]}")
-        args[attributes].forEach { (key, value) -> out.append(" $key=\"${HTMLEscape.escape(ctx.printableText(value))}\"") }
+        args[attributes].forEach { (key, value) ->
+            out.append(" $key=\"")
+            HTMLEscape.escapeTo(ctx.printableText(value), out)
+            out.append("\"")
+        }
         out.append(">${body?.invoke().orEmpty()}</${args[name]}>")
     }
 }
@@ -317,14 +321,14 @@ A directive is always called with parentheses, even without arguments, and posit
 The block is a function: call it to render the block, skip it to leave the block out, or call it several times to repeat it. It returns the rendered HTML of the block, with the block's own expressions already escaped. An empty block, `@alert() {}`, counts as a block.
 
 ::: warning Directive output is not escaped
-Everything a directive writes to `out` goes to the page as it is. Escape any value that comes from arguments or from the model with `HTMLEscape.escape(...)` from `dev.siluet.html` before writing it, as the `tag` example above does with the attribute values. Only the result of the block is safe to write directly. `HTMLEscape.escape` takes text, returns an empty string for `null` and writes `SafeHTML` as it is.
+Everything a directive writes to `out` goes to the page as it is. Write any value that comes from arguments or from the model with `HTMLEscape.escapeTo(value, out)` from `dev.siluet.html`, as the `tag` example above does with the attribute values. Only the result of the block is safe to write directly. `HTMLEscape.escapeTo` takes text, writes nothing for `null` and writes `SafeHTML` as it is. `HTMLEscape.escape(value)` returns the same text as a string, for when you need it as a value.
 
 Escaping protects text between tags and attribute values **in quotes**. Always write the quotes around a value yourself, as the `tag` example does: a space in a value without quotes, ` data-x=${...}`, starts a new attribute even after escaping.
 :::
 
 ### Printing Values
 
-`HTMLEscape.escape` accepts only text. To print a value of another type, as the `tag` and `replaceNamed` examples above do, turn it into text with `ctx.printableText(value)` (`renderContext.printableText(value)` in the class form). It follows the same rules as <span v-pre>`{{ }}`</span>: numbers, enums, dates, [`SiluetPrintable`](/reference/security#your-own-printable-types-siluetprintable) and the other [printable values](/reference/security#printing-values) give their text, `SafeHTML` stays `SafeHTML`, and any other object fails the render with `SiluetSecurityException` at the filter or directive instead of being printed with `toString()`. Do not call `toString()` on values from the model yourself: for a data class it lists every field, hidden ones included.
+`HTMLEscape.escape` and `HTMLEscape.escapeTo` accept only text. To print a value of another type, as the `tag` and `replaceNamed` examples above do, turn it into text with `ctx.printableText(value)` (`renderContext.printableText(value)` in the class form). It follows the same rules as <span v-pre>`{{ }}`</span>: numbers, enums, dates, [`SiluetPrintable`](/reference/security#your-own-printable-types-siluetprintable) and the other [printable values](/reference/security#printing-values) give their text, `SafeHTML` stays `SafeHTML`, and any other object fails the render with `SiluetSecurityException` at the filter or directive instead of being printed with `toString()`. Do not call `toString()` on values from the model yourself: for a data class it lists every field, hidden ones included.
 
 ### Class form
 
@@ -339,7 +343,11 @@ class AlertDirective : SiluetDirective(body = DirectiveBodyUsage.REQUIRED) {
 
     override fun apply(args: Args, body: (() -> String)?, renderContext: RenderContext, out: Appendable) {
         out.append("""<div class="alert alert-${args[type].name.lowercase()}">""")
-        args[title]?.let { out.append("<strong>${HTMLEscape.escape(it)}</strong>") }
+        args[title]?.let {
+            out.append("<strong>")
+            HTMLEscape.escapeTo(it, out)
+            out.append("</strong>")
+        }
         out.append(body!!())
         out.append("</div>")
     }

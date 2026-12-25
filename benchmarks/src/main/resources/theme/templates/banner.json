@@ -1,0 +1,6 @@
+{
+  "layout": "main",
+  "sections": {
+    "banner": { "name": "banner" }
+  }
+}

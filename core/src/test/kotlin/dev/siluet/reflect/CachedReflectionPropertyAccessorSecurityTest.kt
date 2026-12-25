@@ -9,6 +9,8 @@ import dev.siluet.reflect.fixtures.LegacyBean
 import dev.siluet.reflect.fixtures.Product
 import dev.siluet.reflect.fixtures.Status
 import dev.siluet.reflect.fixtures.ThreadHolder
+import dev.siluet.security.annotation.SiluetIgnore
+import dev.siluet.security.annotation.SiluetModel
 import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.test.assertEquals
@@ -214,5 +216,42 @@ class CachedReflectionPropertyAccessorSecurityTest {
     fun `ignored Java boolean property cannot be read under any name`() {
         assertMissing(JavaBean(), "internal")
         assertMissing(JavaBean(), "isInternal")
+    }
+
+    // --- Repeated reads -------------------------------------------------------------------------
+
+    @SiluetModel
+    open class Vehicle(val name: String) {
+        @get:SiluetIgnore
+        val vin: String = "VIN"
+    }
+
+    class StolenVehicle(name: String, val owner: String) : Vehicle(name)
+
+    @Test
+    fun `a denied property stays denied after other properties of the class were read`() {
+        val vehicle = StolenVehicle("Bike", owner = "Jan")
+
+        repeat(3) {
+            assertEquals("Bike", read(vehicle, "name"))
+            assertFailsWith<SiluetSecurityException> { accessor.getProperty(vehicle, "owner") }
+        }
+    }
+
+    @Test
+    fun `an ignored property stays missing after other properties of the class were read`() {
+        val vehicle = Vehicle("Bike")
+
+        repeat(3) {
+            assertEquals("Bike", read(vehicle, "name"))
+            assertMissing(vehicle, "vin")
+        }
+    }
+
+    @Test
+    fun `repeated reads return the current value of each object`() {
+        assertEquals("Bike", read(Vehicle("Bike"), "name"))
+        assertEquals("Car", read(Vehicle("Car"), "name"))
+        assertEquals("Van", read(StolenVehicle("Van", owner = "Jan"), "name"))
     }
 }

@@ -61,6 +61,9 @@ internal sealed interface HtmlContext {
     ) : HtmlContext {
         override val directives: Boolean = false
         override val prints: Boolean = true
+
+        override val isScript: Boolean = AttributeRules.isEventHandler(attributeName)
+        override val isCss: Boolean = attributeName.asciiLowercase() == "style"
     }
 
     data class RawText(

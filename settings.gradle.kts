@@ -9,5 +9,6 @@ include("plugins:money")
 include("plugins:ktor")
 include("examples:quick-start")
 include("examples:ktor-storefront")
+include("benchmarks")
 
 include("bom")
