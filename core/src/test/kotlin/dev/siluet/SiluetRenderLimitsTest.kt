@@ -3,11 +3,13 @@ package dev.siluet
 import dev.siluet.exception.SiluetException
 import dev.siluet.exception.SiluetLimitExceededException
 import dev.siluet.exception.SiluetViewException
+import dev.siluet.render.RenderContext
 import dev.siluet.support.InMemorySiluetAssetLoader
 import org.junit.jupiter.api.Test
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -254,6 +256,79 @@ class SiluetRenderLimitsTest {
                 filter<Any>("tick") { apply { value, _ -> time += 1.seconds; value } }
             },
         )
+    }
+
+    // ============================================================================================
+    // checkCancelled
+    // ============================================================================================
+
+    @Test
+    fun `filters, directives, translation tags and lazy globals can stop at the timeout`() {
+        val views = listOf(
+            "{{ \"a\" | work }}",
+            "@if((\"a\" | work)) { x }",
+            "@work()",
+            "@silent() { {{ \"a\" | work }} }",
+            "{{ \"key\" | t }}",
+            "{{ \$work }}",
+        )
+
+        for (view in views) {
+            val time = TestTimeSource()
+            val start = time.markNow()
+            val work: (RenderContext) -> String = { ctx ->
+                repeat(10) {
+                    time += 300.milliseconds
+                    ctx.checkCancelled()
+                }
+                "done"
+            }
+            val exception = limitError(
+                view,
+                assets = mapOf("locales/en.json" to """{ "key": "{#work}x{/work}" }"""),
+                configure = {
+                    timeSource = time
+                    renderTimeout = 1.seconds
+                    filter<Any>("work") { apply { _, ctx -> work(ctx) } }
+                    directive("work") { apply { _, ctx, out -> out.append(work(ctx)) } }
+                    translationTag("work") { apply { _, _, ctx -> work(ctx) } }
+                    global("work") { ctx -> work(ctx) }
+                },
+            )
+
+            assertEquals(SiluetLimitExceededException.LimitType.RENDER_TIMEOUT, exception.limitType, view)
+            exception.assertMessageContains("Render limit exceeded: rendering took longer than 1s (renderTimeout)")
+            assertEquals(1200.milliseconds, start.elapsedNow(), view)
+        }
+    }
+
+    @Test
+    fun `checkCancelled does nothing without a timeout`() {
+        assertEquals("a", render("{{ \"a\" | check }}") {
+            filter<Any>("check") { apply { value, ctx -> ctx.checkCancelled(); value } }
+        })
+    }
+
+    @Test
+    fun `checkCancelled stops an interrupted render`() {
+        try {
+            val exception = assertFailsWith<SiluetViewException> {
+                render("{{ \"a\" | check }}") {
+                    filter<Any>("check") {
+                        apply { value, ctx ->
+                            Thread.currentThread().interrupt()
+                            ctx.checkCancelled()
+                            value
+                        }
+                    }
+                }
+            }
+
+            exception.assertMessageContains("Render interrupted")
+            assertFalse(exception is SiluetLimitExceededException)
+        } finally {
+            Thread.interrupted()
+        }
     }
 
     // ============================================================================================

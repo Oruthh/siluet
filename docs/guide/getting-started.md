@@ -228,7 +228,7 @@ try {
 Render limit exceeded: more than 1000000 rendered nodes (maxRenderedNodes). at /theme/sections/products.html:4:9
 ```
 
-`renderTimeout` is checked before every node and every loop iteration. Siluet cannot stop code in the middle: a single slow property of your model, filter or directive is not interrupted, and the render stops at the next node after it. The same check stops a render whose thread was interrupted, e.g. when a request is cancelled: it fails with a `SiluetViewException` (`Render interrupted.`) and the thread stays interrupted.
+`renderTimeout` is checked before every node and every loop iteration. Siluet cannot stop code in the middle: a single slow property of your model, filter or directive is not interrupted, and the render stops at the next node after it. A filter or directive that may work for long can [check the timeout itself](/reference/extending#long-running-code). The same check stops a render whose thread was interrupted, e.g. when a request is cancelled: it fails with a `SiluetViewException` (`Render interrupted.`) and the thread stays interrupted.
 
 Three more limits are fixed, so that no template can end the render with a `StackOverflowError`:
 

@@ -17,6 +17,7 @@ dependencies {
     dokka(project(":core"))
     dokka(project(":plugins:money"))
     dokka(project(":plugins:ktor"))
+    dokka(project(":plugins:markdown"))
 }
 
 dokka {

@@ -5,6 +5,7 @@ import dev.siluet.exception.SiluetLocaleNotFoundException
 import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.internal.GlobalObjectFailedException
 import dev.siluet.exception.internal.PropertyAccessException
+import dev.siluet.exception.internal.RenderCancelledException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.parser.BinaryOpNode
 import dev.siluet.parser.BinaryOperator
@@ -220,6 +221,8 @@ internal class ExpressionEvaluator(
                     e.rawMessage,
                     sourceLocation = filterNode.sourceLocation
                 )
+            } catch (e: RenderCancelledException) {
+                throw e
             } catch (e: Exception) {
                 throw RenderException(
                     "Filter '${filterNode.name}' failed: ${e.message ?: e::class.simpleName}",

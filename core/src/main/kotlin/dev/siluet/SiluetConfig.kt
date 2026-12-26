@@ -182,7 +182,8 @@ class SiluetConfig {
 
     /**
      * Maximum time of a single render, checked before every node and loop iteration. A single slow model property,
-     * filter or directive is not interrupted; the render stops at the next node.
+     * filter or directive is not interrupted, unless it calls [dev.siluet.render.RenderContext.checkCancelled]; the
+     * render stops at the next node.
      *
      * Exceeding it aborts the entire render with a [dev.siluet.exception.SiluetLimitExceededException];
      * no partial output is returned.

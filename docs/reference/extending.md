@@ -25,7 +25,7 @@ val siluet = Siluet {
 <!-- If fullName is "Jane Doe", renders: <span class="avatar">JD</span> -->
 ```
 
-`apply` receives the value and the current `RenderContext` (locale, time zone, [render attributes](#render-attributes) and [value adapters](#value-adapters)). Filters that depend on the reader's language should use the locale from the context.
+`apply` receives the value and the current `RenderContext` (locale, time zone, [render attributes](#render-attributes) and [value adapters](#value-adapters)). Filters that depend on the reader's language should use the locale from the context. `renderContext.strictMode` tells whether the engine renders in [strict mode](/guide/getting-started#strict-mode), so that a filter can fail on missing data there and print a fallback otherwise.
 
 ### Parameters
 
@@ -216,7 +216,7 @@ siluet.filters.values.forEach { filter ->
 
 ### Returning HTML
 
-A filter that produces markup, such as rendered Markdown or an inline SVG icon, returns it as `SafeHTML` with `asSafeHTML()` from `dev.siluet.html`. `SafeHTML` is printed without escaping, so escape every untrusted part with `HTMLEscape.escape(...)` before combining it into the result:
+A filter that produces markup, such as an inline SVG icon, returns it as `SafeHTML` with `asSafeHTML()` from `dev.siluet.html`. `SafeHTML` is printed without escaping, so escape every untrusted part with `HTMLEscape.escape(...)` before combining it into the result:
 
 ```kotlin
 import dev.siluet.html.HTMLEscape
@@ -240,6 +240,25 @@ filter<String>("icon") {
 In `<script>`, `<style>`, event handler and `style` attributes a `SafeHTML` result is encoded like text, because HTML that is safe between tags is not safe code. Only `rawHTML`, and `json` in JavaScript code, print as they are there. See [Printing Values in JavaScript and CSS](/reference/syntax#printing-values-in-javascript-and-css).
 
 `SafeHTML` passes through filters that do not change it, such as `default`, but built-in text filters (`uppercase`, `truncate`...) reject it with `expected a String value, got SafeHTML`, because changing HTML as plain text would break it. Put such filters before the one that returns HTML.
+
+### Long-Running Code {#long-running-code}
+
+The engine checks [`renderTimeout`](/guide/getting-started#render-limits) and an interrupted thread between nodes, not while a filter runs. A filter whose work grows with its input calls `renderContext.checkCancelled()` regularly, e.g. once per loop iteration:
+
+```kotlin
+filter<String>("highlight") {
+    apply { value, ctx ->
+        value.lines().joinToString("\n") { line ->
+            ctx.checkCancelled()
+            highlight(line)
+        }.asSafeHTML()
+    }
+}
+```
+
+When the time is up, the call throws an exception that ends the whole render with the same `SiluetLimitExceededException` as a timeout between two nodes (or `Render interrupted.` for an interrupted thread). Let it pass: don't catch it, also not with `catch (e: Exception)`. Call the method on the thread that renders. Without a timeout it only checks for an interrupted thread.
+
+It works the same way in directives, [translation tags](#translation-tags) and [lazy global objects](#lazy-values). It can't wake code that waits, such as a network call; give such a call its own timeout, or better, load the data before the render.
 
 ### Rules
 
@@ -384,6 +403,7 @@ Argument values are checked when the directive runs, because they come from the 
 - **Exceptions become template errors.** If a directive throws, the render fails with a `SiluetViewException` that points at the directive in the template, with the message `Directive '<name>' failed: <your message>` (or the exception type when there is no message). As with filters, write the message without the directive name. Errors raised while rendering the block, such as a failing filter or another directive inside it, are reported as they are, with their own message and location, not as an error of your directive.
 - **Names are unique.** The names of built-in directives (`if`, `else`, `for`, `component`, `sections`, `paginate`, `schema`) are reserved, and as with filters, registering a reserved name or the same name twice throws an `IllegalArgumentException`. A filter and a directive may share a name.
 - **Syntax rules.** Directives follow the same [syntax rules](/reference/syntax#where-template-syntax-is-active) as the built-in ones: they work in HTML content, inside tags and in comments, but not inside attribute values, `<style>` or `<script>`.
+- **Long-running code** checks the render timeout with `renderContext.checkCancelled()`, as in [filters](#long-running-code).
 - **Render limits.** The block and `out` count towards the [render limits](/guide/getting-started#render-limits) of the page: `body()` gets what is left of `maxOutputSize`, and writing more to `out` than is left fails the render. Catching a limit error from `body()` does not help, because the next node of the page fails with the same error.
 - **Directives must be thread-safe.** One `Siluet` instance renders many pages in parallel and shares its directives; keep per-call state in local variables.
 

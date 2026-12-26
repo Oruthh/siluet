@@ -2,6 +2,7 @@ package dev.siluet.global
 
 import dev.siluet.exception.SiluetException
 import dev.siluet.exception.internal.GlobalObjectFailedException
+import dev.siluet.exception.internal.RenderCancelledException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.reflect.PropertyLookup
 import dev.siluet.render.RenderContext
@@ -26,6 +27,8 @@ internal class GlobalObjects(
                             val value = try {
                                 globalValue.value(renderContext)
                             } catch (e: SiluetException) {
+                                throw e
+                            } catch (e: RenderCancelledException) {
                                 throw e
                             } catch (e: Exception) {
                                 throw GlobalObjectFailedException("Global object '\$$name' failed: ${e.message ?: e::class.simpleName}")

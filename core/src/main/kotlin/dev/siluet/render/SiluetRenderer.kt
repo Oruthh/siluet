@@ -12,6 +12,7 @@ import dev.siluet.exception.SiluetSecurityException
 import dev.siluet.exception.internal.LimitExceededException
 import dev.siluet.exception.internal.LoopLimitExceededException
 import dev.siluet.exception.internal.RenderBufferOverflowException
+import dev.siluet.exception.internal.RenderCancelledException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.exception.internal.SectionViewNotFoundException
 import dev.siluet.exception.internal.SectionsGroupLoadingException
@@ -77,6 +78,12 @@ internal class SiluetRenderer(
             contextBuilder
         )
 
+        val renderBudget = RenderBudget(
+            maxRenderedNodes = maxRenderedNodes,
+            renderTimeout = renderTimeout,
+            startedAt = timeSource.markNow()
+        )
+
         val renderContext = renderContextBuilder.build(
             localeRegistry = theme.translations,
             defaultLocale = theme.translations.defaultLocale,
@@ -84,6 +91,7 @@ internal class SiluetRenderer(
             valueAdapters = valueAdapters,
             allowedUrlSchemes = allowedUrlSchemes,
             strictMode = strictMode,
+            renderBudget = renderBudget
         )
 
         GlobalObjectsReadability.checkReadable(renderContextBuilder.globalObjectsRegistry.values, securityPolicy)
@@ -128,11 +136,7 @@ internal class SiluetRenderer(
                     evaluationContext = evaluationContext,
                     evaluator = evaluator,
                     buffer = buffer,
-                    budget = RenderBudget(
-                        maxRenderedNodes = maxRenderedNodes,
-                        renderTimeout = renderTimeout,
-                        startedAt = timeSource.markNow()
-                    )
+                    budget = renderBudget
                 )
             )
 
@@ -183,6 +187,8 @@ internal class SiluetRenderer(
                 SiluetLimitExceededException.LimitType.MAX_OUTPUT_SIZE,
                 node.sourceLocation
             )
+        } catch (e: RenderCancelledException) {
+            throw e.at(node.sourceLocation)
         }
     }
 
@@ -641,7 +647,7 @@ internal class SiluetRenderer(
                 sourceLocation = node.sourceLocation
             )
         } catch (e: Exception) {
-            if(e === blockFailure || e is RenderBufferOverflowException) {
+            if(e === blockFailure || e is RenderBufferOverflowException || e is RenderCancelledException) {
                 throw e
             }
 

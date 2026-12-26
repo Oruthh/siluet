@@ -3,6 +3,7 @@ package dev.siluet.render
 import dev.siluet.SourceLocation
 import dev.siluet.exception.SiluetLimitExceededException
 import dev.siluet.exception.internal.LimitExceededException
+import dev.siluet.exception.internal.RenderCancelledException
 import dev.siluet.exception.internal.RenderException
 import dev.siluet.parser.SiluetParser
 import kotlin.time.ComparableTimeMark
@@ -17,8 +18,8 @@ internal class RenderBudget(
     private var blocks = 0
 
     fun step(location: SourceLocation) {
-        if(Thread.currentThread().isInterrupted) {
-            throw RenderException("Render interrupted.", location)
+        cancellation()?.let {
+            throw it.at(location)
         }
 
         nodes++
@@ -26,14 +27,6 @@ internal class RenderBudget(
             throw LimitExceededException(
                 "Render limit exceeded: more than $maxRenderedNodes rendered nodes (maxRenderedNodes).",
                 SiluetLimitExceededException.LimitType.MAX_RENDERED_NODES,
-                location
-            )
-        }
-
-        if(renderTimeout != null && startedAt.elapsedNow() > renderTimeout) {
-            throw LimitExceededException(
-                "Render limit exceeded: rendering took longer than $renderTimeout (renderTimeout).",
-                SiluetLimitExceededException.LimitType.RENDER_TIMEOUT,
                 location
             )
         }
@@ -51,5 +44,24 @@ internal class RenderBudget(
 
     fun exitBlock() {
         blocks--
+    }
+
+    fun checkCancelled() {
+        cancellation()?.let {
+            throw it
+        }
+    }
+
+    private fun cancellation(): RenderCancelledException? {
+        if(Thread.currentThread().isInterrupted) {
+            return RenderCancelledException("Render interrupted.")
+        }
+        if(renderTimeout != null && startedAt.elapsedNow() > renderTimeout) {
+            return RenderCancelledException(
+                "Render limit exceeded: rendering took longer than $renderTimeout (renderTimeout).",
+                SiluetLimitExceededException.LimitType.RENDER_TIMEOUT
+            )
+        }
+        return null
     }
 }

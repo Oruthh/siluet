@@ -33,6 +33,8 @@ import java.util.Locale
  * the theme's values from [dev.siluet.theme.SiluetThemeConfig.attributes]. Not visible to template expressions.
  * @property adapters The value adapters registered on the engine with [dev.siluet.SiluetConfig.adapter]. Filters and
  * directives call `adapters.adapt<T>(value)` to get a value as the type they understand.
+ * @property strictMode Whether the engine renders in strict mode, see [dev.siluet.SiluetConfig.strictMode]. Filters and
+ * directives use it to fail on missing data instead of printing a fallback.
  */
 class RenderContext internal constructor(
     val locale: Locale,
@@ -41,7 +43,8 @@ class RenderContext internal constructor(
     val adapters: ValueAdapters,
     internal val localeRegistry: LocaleRegistry ?= null,
     internal val allowedUrlSchemes: Set<String> = setOf("http", "https", "mailto", "tel", "sms"),
-    internal val strictMode: Boolean = false,
+    val strictMode: Boolean = false,
+    private val renderBudget: RenderBudget? = null
 ) {
 
     /**
@@ -66,6 +69,35 @@ class RenderContext internal constructor(
         return PrintableText.of(value)
     }
 
+    /**
+     * Address in [value] that is safe to put into a link, for filters, directives and translation tags that write one.
+     *
+     * [value] is turned into text like in [printableText]; `null` gives an empty address. Whitespace around the address
+     * and tabs and line breaks inside it are removed, characters that are not valid in a URL are percent-encoded, and
+     * existing escapes such as `%20` stay as they are.
+     *
+     * The scheme must be one of [dev.siluet.SiluetConfig.allowedUrlSchemes]; an address without a scheme, such as
+     * `/terms` or `#top`, is always allowed. For any other scheme, such as `javascript:`, the result is
+     * `about:invalid#siluet`.
+     *
+     * The result is not escaped for HTML, because a query may contain `&`:
+     * ```kotlin
+     * directive("button") {
+     *     val url = positional<String>("url")
+     *     apply { body, ctx, out ->
+     *         out.append("<a class=\"button\" href=\"")
+     *         HTMLEscape.escapeTo(ctx.safeUrl(args[url]), out)
+     *         out.append("\">").append(body?.invoke()).append("</a>")
+     *     }
+     * }
+     * ```
+     *
+     * Pass the whole address. A value that is only a part of it, e.g. a query parameter, must be encoded first.
+     *
+     * @throws IllegalArgumentException In strict mode, if the scheme is not allowed; the engine reports it at the
+     * filter or directive in the view.
+     * @throws dev.siluet.exception.SiluetSecurityException If [value] is not meant to be printed.
+     */
     fun safeUrl(value: Any?): String {
         return when (val result = UrlEncoder.start(printableText(value), allowedUrlSchemes)) {
             is UrlEncoder.Start.Allowed -> result.url
@@ -76,6 +108,30 @@ class RenderContext internal constructor(
                 UrlEncoder.INVALID_URL
             }
         }
+    }
+
+    /**
+     * Stops the render if it took longer than [dev.siluet.SiluetConfig.renderTimeout] or its thread was interrupted.
+     *
+     * The engine checks this before every node and loop iteration, but not while a filter or directive runs. One whose
+     * work grows with its input calls this method regularly, e.g. once per loop iteration:
+     * ```kotlin
+     * filter<String>("highlight") {
+     *     apply { value, ctx ->
+     *         value.lines().joinToString("\n") { line ->
+     *             ctx.checkCancelled()
+     *             highlight(line)
+     *         }.asSafeHTML()
+     *     }
+     * }
+     * ```
+     *
+     * The exception it throws ends the whole render with a [dev.siluet.exception.SiluetLimitExceededException], or with
+     * a [dev.siluet.exception.SiluetViewException] for an interrupted thread. Don't catch it. Call this method on the
+     * thread that renders.
+     */
+    fun checkCancelled() {
+        renderBudget?.checkCancelled()
     }
 
     /**
@@ -169,6 +225,7 @@ class RenderContext internal constructor(
             valueAdapters: ValueAdapters,
             allowedUrlSchemes: Set<String>,
             strictMode: Boolean,
+            renderBudget: RenderBudget
         ): RenderContext {
             return RenderContext(
                 locale = locale ?: defaultLocale,
@@ -178,6 +235,7 @@ class RenderContext internal constructor(
                 localeRegistry = localeRegistry,
                 allowedUrlSchemes = allowedUrlSchemes,
                 strictMode = strictMode,
+                renderBudget = renderBudget
             )
         }
     }

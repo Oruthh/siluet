@@ -2,6 +2,7 @@ package dev.siluet.locale
 
 import dev.siluet.exception.internal.InvalidTranslationParameterException
 import dev.siluet.exception.internal.MissingTranslationParameterException
+import dev.siluet.exception.internal.RenderCancelledException
 import dev.siluet.filter.number.NumberOptions
 import dev.siluet.html.HTMLEscape
 import dev.siluet.html.SafeHTML
@@ -172,6 +173,8 @@ internal class TranslationMessageFormatter(
 
                     val result = try {
                         tag.apply(content, value, call.renderContext)
+                    } catch (e: RenderCancelledException) {
+                        throw e
                     } catch (e: RuntimeException) {
                         throw IllegalArgumentException("Translation tag '${part.tagName}' failed: ${e.message}", e)
                     }

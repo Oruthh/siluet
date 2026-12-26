@@ -38,7 +38,7 @@ Instead of monolithic page templates, Siluet separates **what is on a page** fro
 - **Safe by default.** Every printed value is encoded for the place it is printed in: HTML, attribute values, JavaScript, CSS and URLs, whose schemes are checked. Objects are never printed through `toString()`, templates can only read getters of classes you mark with `@SiluetModel`, and every render is bounded by limits on its size, time and nesting.
 - **Pages with their models.** Register each page with the class of its view model; `theme.render(model)` picks the template and checks that every page gets the data it expects.
 - **Built-in localization.** JSON dictionaries per locale with parameters, plural and select messages, a fallback chain from regional to general locales, and the `t` filter in views.
-- **Extensible.** Custom filters, directives, value adapters and plugins, and asset loaders that read themes from the classpath, a database or any other store. Official plugins, such as [Money](https://siluet.dev/plugins/money.html) and the [Ktor](https://siluet.dev/plugins/ktor.html) integration, ship as separate artifacts.
+- **Extensible.** Custom filters, directives, value adapters and plugins, and asset loaders that read themes from the classpath, a database or any other store. Official plugins, such as [Money](https://siluet.dev/plugins/money.html), [Markdown](https://siluet.dev/plugins/markdown.html) and the [Ktor](https://siluet.dev/plugins/ktor.html) integration, ship as separate artifacts.
 - **Many themes, one engine.** Each theme (e.g., one per tenant) has its own files, translations and bounded cache, while filters, directives and settings are shared.
 
 ## At a Glance
@@ -178,6 +178,7 @@ The planned building blocks:
 - [x] Global objects registered on the engine, theme or render (`$shop`, `$user`)
 - [x] File system asset loader with themes confined to their directory
 - [x] Official Ktor integration (`siluet-ktor`)
+- [x] Official Markdown plugin (`siluet-markdown`)
 - [ ] HTML output beautifier and whitespace management
 - [ ] `@schema` directive for section configuration and metadata
 - [ ] IntelliJ IDEA plugin with syntax highlighting
