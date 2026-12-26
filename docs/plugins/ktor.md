@@ -23,7 +23,7 @@ The plugin is a separate artifact, `siluet-ktor`, released together with `siluet
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation(platform("dev.siluet:siluet-bom:0.0.10"))
+    implementation(platform("dev.siluet:siluet-bom:0.0.11"))
     implementation("dev.siluet:siluet-core")
     implementation("dev.siluet:siluet-ktor")
 }
@@ -35,7 +35,7 @@ dependencies {
         <dependency>
             <groupId>dev.siluet</groupId>
             <artifactId>siluet-bom</artifactId>
-            <version>0.0.10</version>
+            <version>0.0.11</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
