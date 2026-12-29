@@ -181,6 +181,31 @@ install(SiluetKtor) {
 
 `zoneIdResolver` sets the time zone of [date filters](/reference/filters); without it, or when it returns `null`, the system time zone is used.
 
+## Pagination
+
+[`@paginate`](/reference/directives#paginate) with `pageParamName` works without any setup. The plugin gives every render the query parameters of the call, so the page number is read from the address and links to other pages keep the other parameters:
+
+```html
+@paginate(products as page by 12, pageParamName = "products") {
+    ...
+    @if(page.nextUrl) {
+        <a href="{{ page.nextUrl }}">Next</a>
+    }
+}
+```
+
+On `/bikes?color=red&products=2` the link is `?color=red&products=3`.
+
+For addresses of another shape, set your own [`PaginationRequest`](/reference/directives#page-numbers-from-the-request) as `pagination`, for every call or for a single one:
+
+```kotlin
+get("/bikes/page/{page}") {
+    call.respondSiluet(BikesPage(bikes)) {
+        pagination = PathPaginationRequest("/bikes", call.parameters["page"]?.toIntOrNull())
+    }
+}
+```
+
 ## Options for Every Call
 
 `contextBuilder` in the plugin configuration sets render options for every call, e.g. [global objects](/reference/extending#global-objects) that every layout needs:
@@ -205,7 +230,7 @@ install(SiluetKtor) {
 
 The render options of a call are applied in this order, so each step can change what the previous one set:
 
-1. `localeResolver` and `zoneIdResolver`;
+1. `localeResolver`, `zoneIdResolver` and the query parameters for [pagination](#pagination);
 2. `contextBuilder` from the plugin configuration;
 3. `contextBuilder` of `respondSiluet` or `SiluetContent`.
 

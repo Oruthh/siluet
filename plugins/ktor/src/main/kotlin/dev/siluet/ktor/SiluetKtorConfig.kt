@@ -106,7 +106,8 @@ class SiluetKtorConfig {
     }
 
     /**
-     * Sets render options for every call, e.g. render-level global objects from the session.
+     * Sets render options for every call, e.g. render-level global objects from the session, or a `pagination` that
+     * replaces the default one, which reads page numbers from the query parameters of the call.
      *
      * It runs after [localeResolver] and [zoneIdResolver] and before the `contextBuilder` of
      * [respondSiluet] or [SiluetContent], so a single call can still change what it set. A global object

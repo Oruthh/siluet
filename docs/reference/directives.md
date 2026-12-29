@@ -137,65 +137,147 @@ Like `@component`, `@sections` works only between tags. Every mounted section co
 
 ### `@paginate`
 
-A powerful directive for handling paginated collections directly in the template. It automatically chunks your list based on the provided page size and current page number.
+Splits a list into pages. The block gets the items of one page, together with everything needed to link to the others.
 
-The mapped alias (in this case, `page`) exposes a rich context object, giving you access not only to the items but also to metadata essential for building pagination controls.
-
-**Syntax:** `@paginate(list as alias by pageSize, page = currentPageNumber)`
-
-`page` is required and must be a number, so convert a query parameter such as `?p=2` in your application, and use `1` when it is missing. A view without `page = …` fails when it is loaded.
-
-To paginate several lists on one page, give each of them its own page number:
-
-```html
-@paginate(products as page by 12, page = productsPage) { ... }
-
-@paginate(reviews as page by 10, page = reviewsPage) { ... }
-```
-
-A link such as `?reviews=2` replaces the whole query of the address, so include the page of the other list in it: <span v-pre>`href="?products={{ productsPage }}&reviews={{ page.nextPage }}"`</span>.
+**Syntax:** `@paginate(list as alias by pageSize, pageParamName = "parameter")`
 
 ```html
 <div class="reviews-section">
-    <!-- Paginates the 'allReviews' list, taking 10 items for the 'currentPage' -->
-    @paginate(allReviews as page by 10, page = currentPage) {
-        
-        <div class="pagination-stats">
-            <p>Showing page {{ page.currentPage }} of {{ page.totalPages }} ({{ page.totalItems }} total reviews)</p>
-        </div>
+    <!-- 10 reviews per page, the page number is in the address: ?reviews=2 -->
+    @paginate(allReviews as page by 10, pageParamName = "reviews") {
+        <p>Page {{ page.currentPage }} of {{ page.totalPages }} ({{ page.totalItems }} reviews)</p>
 
-        <div class="review-list">
-            @for(review in page.items) {
-                @component("reviewCard", data = review)
+        @for(review in page.items) {
+            @component("reviewCard", data = review)
+        }
+
+        <nav>
+            @if(page.previousUrl) {
+                <a href="{{ page.previousUrl }}">Previous</a>
             }
-        </div>
-        
-        <!-- Smart Pagination Controls -->
-        <nav class="pagination-nav">
-            @if(page.hasPrevious) {
-                <a href="?p={{ page.previousPage }}" class="btn">Previous</a>
-            }
-            
-            @if(page.hasNext) {
-                <a href="?p={{ page.nextPage }}" class="btn">Next</a>
+            @if(page.nextUrl) {
+                <a href="{{ page.nextUrl }}">Next</a>
             }
         </nav>
-        
     }
 </div>
 ```
 
-#### Available Pagination Context Properties:
-Inside the `@paginate` block, your alias object provides the following data:
-* `items`: The chunked list of items for the current page.
-* `currentPage`: The current page number.
-* `pageSize`: The configured number of items per page.
-* `totalItems`: The total number of items in the original list.
-* `totalPages`: The total number of calculated pages.
-* `hasPrevious` / `hasNext`: Booleans indicating if navigation to surrounding pages is possible.
-* `previousPage` / `nextPage`: The exact page numbers for navigation (or null if unavailable).
+`pageParamName` is the name of the query parameter that holds the page number. Siluet reads the page from it and writes the addresses of the other pages, which keep all other parameters: on `?sort=price&reviews=2`, `nextUrl` is `?sort=price&reviews=3`. A parameter that is missing or is not a number shows the first page.
+
+With the [Ktor plugin](/plugins/ktor#pagination) this works without any setup. In other applications, [pass the query parameters](#page-numbers-from-the-request) to the render.
+
+#### Page Properties
+
+Inside the block, the alias (`page` above) has these properties:
+
+| Property | Value |
+| :--- | :--- |
+| `items` | The items of this page |
+| `currentPage` | The number of this page, starting with 1 |
+| `pageSize` | The number of items per page |
+| `totalItems` | The number of all items |
+| `totalPages` | The number of pages, at least 1 |
+| `hasPrevious`, `hasNext` | Whether there is a page before and after this one |
+| `previousPage`, `nextPage` | Their numbers, `null` when there is no such page |
+| `previousUrl`, `nextUrl` | Their addresses, `null` when there is no such page |
+| `links` | [Links to pages](#links-to-pages) for a list of page numbers |
 
 A page number below 1 shows the first page. A page number after the last page has no `items`, and `currentPage` is the last page.
+
+#### Links to Pages
+
+`links` holds the first page, the last page and two pages on both sides of the current one, with gaps between them: `1 … 8 9 10 11 12 … 20`. A short list has no gaps.
+
+| Property | Value |
+| :--- | :--- |
+| `number` | The page number, `null` for a gap |
+| `url` | The address of the page, `null` for a gap |
+| `current` | Whether this is the current page |
+| `gap` | Whether pages are left out here |
+
+Put them in a component to use the same navigation for every list:
+
+```html
+<!-- components/pagination.html -->
+@if(page.totalPages > 1) {
+    <nav aria-label="Pages">
+        @for(link in page.links) {
+            @if(link.gap) {
+                <span>…</span>
+            } @else {
+                <a href="{{ link.url }}" @if(link.current) { aria-current="page" }>{{ link.number }}</a>
+            }
+        }
+    </nav>
+}
+```
+
+```html
+@paginate(products as page by 12, pageParamName = "products") {
+    ...
+    @component("pagination", page = page)
+}
+```
+
+#### Several Lists on One Page
+
+Give each list its own parameter. The links of one list keep the page of the other:
+
+```html
+@paginate(products as page by 12, pageParamName = "products") { ... }
+
+@paginate(reviews as page by 10, pageParamName = "reviews") { ... }
+```
+
+`pageParamName` can also come from data. A section that is used several times on a page takes it from its properties, so that each copy has its own page number:
+
+```html
+@paginate(products as page by 12, pageParamName = section.properties.pageParamName) { ... }
+```
+
+It must be a non-empty text, otherwise the render fails.
+
+#### Page Numbers from the Request
+
+Siluet does not know the request, so the application passes it to the render as `pagination`. `QueryPaginationRequest` takes the query parameters, decoded, with all values of each of them:
+
+```kotlin
+val html = theme.render("product", model) {
+    pagination = QueryPaginationRequest(mapOf("reviews" to listOf("2"), "sort" to listOf("price")))
+}
+```
+
+Its addresses contain only the query, e.g. `?sort=price&reviews=3`, so they lead to the page the visitor is on. If the layout has a `<base>` element, the browser resolves them against its address instead.
+
+For addresses of another shape, implement `PaginationRequest`. Views stay the same:
+
+```kotlin
+// /bikes/page/2
+class PathPaginationRequest(private val path: String, private val page: Int?) : PaginationRequest {
+    override fun page(name: String): Int? = page
+
+    override fun url(name: String, page: Int): String = "$path/page/$page"
+}
+```
+
+`name` is the value of `pageParamName`. A view with `pageParamName` rendered without `pagination` fails with `'pageParamName' needs a PaginationRequest.`
+
+#### Your Own Page Number
+
+To choose the page yourself, pass its number in `page` instead of `pageParamName`:
+
+```html
+@paginate(allReviews as page by 10, page = currentPage) {
+    @if(page.hasNext) {
+        <a href="/reviews/{{ page.nextPage }}">Next</a>
+    }
+}
+```
+
+It must be a number, so convert a value from the address in your application, and use `1` when it is missing. Siluet does not know the addresses then: `previousUrl` and `nextUrl` are `null` and `links` is empty.
+
+A view must have either `page` or `pageParamName`, otherwise it fails when it is loaded.
 
 #### Loading Only One Page
 
@@ -209,7 +291,7 @@ class ReviewSource(private val reviews: ReviewRepository) : PaginationSource<Rev
     }
 }
 
-theme.render("reviews", mapOf("allReviews" to ReviewSource(reviews), "currentPage" to 2))
+theme.render("reviews", mapOf("allReviews" to ReviewSource(reviews)))
 ```
 
 The template stays the same. Always pass `totalItems`: without it, the items of the page are taken for all items and there are no links to other pages.

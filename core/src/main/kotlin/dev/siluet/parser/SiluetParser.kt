@@ -215,28 +215,34 @@ internal class SiluetParser(
     ): PaginateNode {
         consume(TokenType.LPAREN, "Directive '@paginate' requires parentheses, e.g. '@paginate(...)'.", sourceLocation)
         val collectionExpression = parseArgument()
-        consume(TokenType.KEYWORD_AS, "Expected 'as' after the collection in '@paginate', e.g. '@paginate(products as page by 10)'.")
+        consume(TokenType.KEYWORD_AS, "Expected 'as' after the collection in '@paginate', e.g. '@paginate(products as page by 10, pageParamName = \"products\")'.")
         val variableName = consume(TokenType.IDENTIFIER, "Expected a variable name after 'as' in '@paginate'.").value
-        consume(TokenType.KEYWORD_BY, "Expected 'by' after the variable name in '@paginate', e.g. '@paginate(products as page by 10)'.")
+        consume(TokenType.KEYWORD_BY, "Expected 'by' after the variable name in '@paginate', e.g. '@paginate(products as page by 10, pageParamName = \"products\")'.")
         val pageSizeExpression = parseArgument()
 
         var pageNumberExpression: ExpressionNode? = null
+        var pageParamNameExpression: ExpressionNode? = null
 
         while(match(TokenType.COMMA)){
             if (check(TokenType.IDENTIFIER) && peek(1).type == TokenType.ASSIGN) {
                 val keyToken = advance()
-                if(keyToken.value != "page"){
+                if(keyToken.value == "page"){
+                    advance() // Consume ASSIGN
+                    pageNumberExpression = parseArgument()
+                } else if (keyToken.value == "pageParamName") {
+                    advance() // Consume ASSIGN
+                    pageParamNameExpression = parseArgument()
+                } else {
                     throw ParseException(
-                        "Unknown argument '${keyToken.value}' in '@paginate'. The only named argument is 'page'.",
+                        "Unknown argument '${keyToken.value}' in '@paginate'. The named arguments are 'page' and 'pageParamName'.",
                         sourceLocation = keyToken.sourceLocation
                     )
                 }
-                advance() // Consume ASSIGN
-                pageNumberExpression = parseArgument()
+
             } else {
                 val currentToken = peek()
                 throw ParseException(
-                    "'@paginate' accepts only the named argument 'page' after 'by', e.g. '@paginate(products as page by 10, page = currentPage)'.",
+                    "'@paginate' accepts only the named arguments 'page' and 'pageParamName' after 'by', e.g. '@paginate(products as page by 10, pageParamName = \"products\")'.",
                     sourceLocation = currentToken.sourceLocation
                 )
             }
@@ -244,14 +250,21 @@ internal class SiluetParser(
 
         consume(TokenType.RPAREN, "Expected ')' to close the '@paginate' arguments.")
 
-        if(pageNumberExpression == null) {
+        if(pageNumberExpression == null && pageParamNameExpression == null) {
             throw ParseException(
-                "Directive '@paginate' requires the page number, e.g. '@paginate(products as page by 10, page = currentPage)'.",
+                "Directive '@paginate' requires 'page' or 'pageParamName', e.g. '@paginate(products as page by 10, pageParamName = \"products\")'.",
                 sourceLocation = sourceLocation
             )
         }
 
-        consume(TokenType.LBRACE, "Directive '@paginate' requires a block, e.g. '@paginate(products as page by 10) { ... }'.", sourceLocation)
+        if(pageNumberExpression != null && pageParamNameExpression != null) {
+            throw ParseException(
+                "Directive '@paginate' takes either 'page' or 'pageParamName', not both.",
+                sourceLocation = sourceLocation
+            )
+        }
+
+        consume(TokenType.LBRACE, "Directive '@paginate' requires a block, e.g. '@paginate(products as page by 10, pageParamName = \"products\") { ... }'.", sourceLocation)
         val block = parseBlock("paginate", sourceLocation)
 
         return PaginateNode(
@@ -259,6 +272,7 @@ internal class SiluetParser(
             variableName = variableName,
             pageSizeExpression = pageSizeExpression,
             pageNumberExpression = pageNumberExpression,
+            pageParamNameExpression = pageParamNameExpression,
             body = block,
             sourceLocation = sourceLocation
         )

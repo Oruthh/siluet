@@ -71,12 +71,23 @@ class SiluetParserErrorLocationTest {
     }
 
     @Test
-    fun `paginate without the page number points at the directive name`() {
+    fun `paginate without page and pageParamName points at the directive name`() {
         assertError(
             "<div>\n  @paginate(items as p by 2) {x}\n</div>",
-            "Directive '@paginate' requires the page number",
+            "Directive '@paginate' requires 'page' or 'pageParamName'",
             line = 2, column = 4
         )
+    }
+
+    @Test
+    fun `paginate with both page and pageParamName points at the directive name`() {
+        listOf("page = 1, pageParamName = \"r\"", "pageParamName = \"r\", page = 1").forEach {
+            assertError(
+                "<div>\n  @paginate(items as p by 2, $it) {x}\n</div>",
+                "Directive '@paginate' takes either 'page' or 'pageParamName', not both",
+                line = 2, column = 4
+            )
+        }
     }
 
     @Test
@@ -92,7 +103,7 @@ class SiluetParserErrorLocationTest {
     fun `positional paginate argument points at the argument`() {
         assertError(
             "@paginate(items as p by 2, 3) {x}",
-            "'@paginate' accepts only the named argument 'page'",
+            "'@paginate' accepts only the named arguments 'page' and 'pageParamName'",
             line = 1, column = 28
         )
     }

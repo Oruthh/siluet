@@ -6,6 +6,7 @@ import dev.siluet.global.GlobalObjectsRegistry
 import dev.siluet.global.GlobalValue
 import dev.siluet.html.UrlEncoder
 import dev.siluet.locale.LocaleRegistry
+import dev.siluet.pagination.PaginationRequest
 import dev.siluet.render.attribute.RenderAttributes
 import java.time.ZoneId
 import java.util.Locale
@@ -44,7 +45,8 @@ class RenderContext internal constructor(
     internal val localeRegistry: LocaleRegistry ?= null,
     internal val allowedUrlSchemes: Set<String> = setOf("http", "https", "mailto", "tel", "sms"),
     val strictMode: Boolean = false,
-    private val renderBudget: RenderBudget? = null
+    private val renderBudget: RenderBudget? = null,
+    internal val pagination: PaginationRequest? = null,
 ) {
 
     /**
@@ -156,6 +158,24 @@ class RenderContext internal constructor(
          */
         var zoneId: ZoneId = ZoneId.systemDefault()
 
+        /**
+         * The request of the visitor, from which `@paginate` with `pageParamName` takes the page number and the addresses
+         * of other pages.
+         *
+         * `null` (the default) makes such a `@paginate` fail the render; one with `page` does not need it. The Ktor
+         * plugin sets it to the query parameters of the call.
+         *
+         * ### Example:
+         * ```kotlin
+         * val html = theme.render("product", model) {
+         *     pagination = QueryPaginationRequest(queryParameters)
+         * }
+         * ```
+         *
+         * @see dev.siluet.pagination.QueryPaginationRequest
+         */
+        var pagination: PaginationRequest? = null
+
         internal val renderAttributesBuilder: RenderAttributes.Builder = RenderAttributes.Builder()
 
         internal val globalObjectsRegistry = GlobalObjectsRegistry()
@@ -230,6 +250,7 @@ class RenderContext internal constructor(
             return RenderContext(
                 locale = locale ?: defaultLocale,
                 zoneId = zoneId,
+                pagination = pagination,
                 attributes = renderAttributesBuilder.build(renderAttributes),
                 adapters = valueAdapters,
                 localeRegistry = localeRegistry,

@@ -2,6 +2,7 @@ package dev.siluet.ktor
 
 import dev.siluet.Siluet
 import dev.siluet.exception.SiluetException
+import dev.siluet.pagination.QueryPaginationRequest
 import dev.siluet.render.RenderContext
 import dev.siluet.theme.SiluetTheme
 import io.ktor.http.ContentType
@@ -15,6 +16,7 @@ import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.plugins.NotFoundException
 import io.ktor.server.response.respond
 import io.ktor.util.AttributeKey
+import io.ktor.util.toMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -212,6 +214,7 @@ internal suspend fun ApplicationCall.renderSiluet(content: SiluetContent): Strin
         if (zoneId != null) {
             this.zoneId = zoneId
         }
+        pagination = QueryPaginationRequest(call.request.queryParameters.toMap())
         runtime.contextBuilder?.invoke(this, call)
         content.contextBuilder(this)
     }

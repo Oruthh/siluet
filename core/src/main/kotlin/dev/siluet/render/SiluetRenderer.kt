@@ -553,15 +553,36 @@ internal class SiluetRenderer(
 
         val pageSize = (rawPageSize as? Number)?.toInt()?.coerceAtLeast(1) ?: 10
 
-        val requestedPage = (session.evaluator.evaluate(node.pageNumberExpression) as? Number)?.toInt()
-            ?: throw RenderException(
-                "Page must be an integer",
-                sourceLocation = node.pageNumberExpression.sourceLocation
-            )
+        val name = node.pageParamNameExpression?.let {
+            (session.evaluator.evaluate(it) as? String)?.takeIf(String::isNotBlank)
+                ?: throw RenderException(
+                    "'pageParamName' must be a non-empty text",
+                    sourceLocation = it.sourceLocation
+                )
+        }
+
+        val request = name?.let {
+            session.renderContext.pagination
+                ?: throw RenderException(
+                    "'pageParamName' needs a PaginationRequest. Set 'pagination' in the options of the render.",
+                    sourceLocation = node.sourceLocation
+                )
+        }
+
+        val requestedPage = if(name != null && request != null) {
+            request.page(name) ?: 1
+        } else {
+            val pageNumberExpression = node.pageNumberExpression!!
+            (session.evaluator.evaluate(pageNumberExpression) as? Number)?.toInt()
+                ?: throw RenderException(
+                    "Page must be an integer",
+                    sourceLocation = pageNumberExpression.sourceLocation
+                )
+        }
 
         val currentPage = requestedPage.coerceAtLeast(1)
 
-        val paginationContext = when(rawCollection) {
+        val fetchedPage = when(rawCollection) {
             null -> PaginationContext.of(emptyList(), currentPage, pageSize, 0)
             is PaginationSource<*> -> rawCollection.fetchPage(currentPage, pageSize)
             is Collection<*> -> paginate(rawCollection, currentPage, pageSize)
@@ -571,6 +592,12 @@ internal class SiluetRenderer(
                         "Pass a list, another collection or an array, or a PaginationSource that loads one page.",
                 sourceLocation = node.sourceLocation
             )
+        }
+
+        val paginationContext = if(name != null && request != null) {
+            fetchedPage.withUrls { page -> request.url(name, page) }
+        } else {
+            fetchedPage
         }
 
         session.evaluationContext.pushScope()

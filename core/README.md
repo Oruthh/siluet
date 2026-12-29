@@ -105,5 +105,5 @@ val siluet = Siluet {
 | [`dev.siluet.html`](dev.siluet.html/index.html) | `HTMLEscape` and `SafeHTML` for filters and directives that write markup. |
 | [`dev.siluet.security`](dev.siluet.security/index.html) | `SecurityConfig` for `security { allow(...) }`. |
 | [`dev.siluet.security.annotation`](dev.siluet.security.annotation/index.html) | `@SiluetModel` and `@SiluetIgnore`. |
-| [`dev.siluet.pagination`](dev.siluet.pagination/index.html) | Pages of a list for `@paginate`: `PaginationContext` and `PaginationSource`. |
+| [`dev.siluet.pagination`](dev.siluet.pagination/index.html) | Pages of a list for `@paginate`: `PaginationContext`, `PaginationSource` and `PaginationRequest`. |
 | [`dev.siluet.exception`](dev.siluet.exception/index.html) | Exceptions thrown when a page cannot be rendered. |

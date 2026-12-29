@@ -137,7 +137,7 @@ theme/
 | Loops | `@for(item in items) { ... }` | Iterates over collections, arrays, maps and sequences. |
 | Components | `@component("card", item = product)` | Includes a component with its own arguments. |
 | Section slots | `@sections()` / `@sections("footer")` | Mounts the page's sections or a section group. |
-| Pagination | `@paginate(items as page by 10, page = current) { ... }` | Splits a list into pages. |
+| Pagination | `@paginate(items as page by 10, pageParamName = "items") { ... }` | Splits a list into pages, with links to the others. |
 | Translations | `{{ "store.addToCart" \| t }}` | Prints a translation for the render locale. |
 | Literal `@` | `hello\@shop.com` | Escapes `@`, `{` and `}` in text between tags. |
 

@@ -10,17 +10,17 @@ import dev.siluet.security.annotation.SiluetModel
  *
  * ### Template Usage Example:
  * ```html
- * @paginate(products as page by 20, page = currentPage) {
+ * @paginate(products as page by 20, pageParamName = "products") {
  *     @for(product in page.items) {
  *         @component("productCard", item = product)
  *     }
  *
- *     @if(page.hasPrevious) {
- *         <a href="?page={{ page.previousPage }}">Previous</a>
+ *     @if(page.previousUrl) {
+ *         <a href="{{ page.previousUrl }}">Previous</a>
  *     }
  *     <span>Page {{ page.currentPage }} of {{ page.totalPages }}</span>
- *     @if(page.hasNext) {
- *         <a href="?page={{ page.nextPage }}">Next</a>
+ *     @if(page.nextUrl) {
+ *         <a href="{{ page.nextUrl }}">Next</a>
  *     }
  * }
  * ```
@@ -35,6 +35,10 @@ import dev.siluet.security.annotation.SiluetModel
  * @property hasNext `true` if another page exists after [currentPage]; otherwise `false`.
  * @property previousPage The 1-based index of the preceding page, or `null` if [currentPage] is the first page.
  * @property nextPage The 1-based index of the subsequent page, or `null` if [currentPage] is the last page.
+ * @property previousUrl The address of the preceding page, or `null` if there is none. `@paginate` with `pageParamName`
+ * sets it, [nextUrl] and [links] from the [PaginationRequest] of the render; a [PaginationSource] leaves them out.
+ * @property nextUrl The address of the subsequent page, or `null` if there is none.
+ * @property links Links to the first page, the last page and the pages around [currentPage], with gaps between them.
  */
 @SiluetModel
 data class PaginationContext<T>(
@@ -46,8 +50,19 @@ data class PaginationContext<T>(
     val hasPrevious: Boolean,
     val hasNext: Boolean,
     val previousPage: Int?,
-    val nextPage: Int?
+    val nextPage: Int?,
+    val previousUrl: String? = null,
+    val nextUrl: String? = null,
+    val links: List<PaginationLink> = emptyList()
 ) {
+    internal fun withUrls(url: (page: Int) -> String): PaginationContext<T> {
+        return copy(
+            previousUrl = previousPage?.let(url),
+            nextUrl = nextPage?.let(url),
+            links = PaginationLink.of(currentPage, totalPages, url)
+        )
+    }
+
     companion object {
         /**
          * Computes page boundaries and constructs a validated [PaginationContext].
@@ -79,11 +94,17 @@ data class PaginationContext<T>(
             items: List<T>,
             currentPage: Int,
             pageSize: Int,
-            totalItems: Int = items.size
+            totalItems: Int = items.size,
         ): PaginationContext<T> {
             val validPageSize = pageSize.coerceAtLeast(1)
             val pagesCount = if (totalItems == 0) 1 else (totalItems + validPageSize - 1) / validPageSize
             val activePage = currentPage.coerceIn(1, pagesCount)
+
+            val hasPrevious = activePage > 1
+            val hasNext = activePage < pagesCount
+
+            val previousPage = if (hasPrevious) activePage - 1 else null
+            val nextPage = if (hasNext) activePage + 1 else null
 
             return PaginationContext(
                 items = items,
@@ -91,10 +112,10 @@ data class PaginationContext<T>(
                 pageSize = validPageSize,
                 totalItems = totalItems,
                 totalPages = pagesCount,
-                hasPrevious = activePage > 1,
-                hasNext = activePage < pagesCount,
-                previousPage = if (activePage > 1) activePage - 1 else null,
-                nextPage = if (activePage < pagesCount) activePage + 1 else null
+                hasPrevious = hasPrevious,
+                hasNext = hasNext,
+                previousPage = previousPage,
+                nextPage = nextPage,
             )
         }
     }

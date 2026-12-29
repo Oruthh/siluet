@@ -66,14 +66,6 @@ internal class EvaluationContext(
         }
     }
 
-    fun variableOrNull(name: String): Any? {
-        return when(val lookup = resolveVariable(name)){
-            is PropertyLookup.Found -> lookup.value
-            PropertyLookup.Missing -> null
-        }
-
-    }
-
     private fun resolvePropertyValue(value: PropertyValue<*>): Any? {
         return when(value) {
             is ArrayPropertyValue -> value.value.map {
