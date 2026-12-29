@@ -153,8 +153,12 @@ class FileSystemSiluetAssetLoader(
             return emptySet()
         }
 
+        if(!localesDir.toRealPath().startsWith(root)) {
+            return emptySet()
+        }
+
         return Files.list(localesDir).use { files ->
-            files.filter { it.isRegularFile() }
+            files.filter { it.isRegularFile() && it.toRealPath().startsWith(root) }
                 .map { it.fileName.toString() }
                 .filter { it.endsWith(".json") }
                 .map { it.removeSuffix(".json") }

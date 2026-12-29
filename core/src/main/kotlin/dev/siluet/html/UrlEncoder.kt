@@ -13,14 +13,13 @@ internal object UrlEncoder {
     }
 
     fun start(text: CharSequence, allowedSchemes: Set<String>): Start {
-        val cleaned = text.toString()
-            .trim{ it <= ' ' }
-            .filter { it != '\t' && it != '\n' && it != '\r' }
-
-        val scheme = SCHEME.find(cleaned)?.groupValues?.get(1)?.lowercase()
-        if(scheme != null && scheme !in allowedSchemes) {
+        val scheme = schemeOf(text)
+        if (scheme != null && scheme !in allowedSchemes) {
             return Start.Rejected(scheme)
         }
+        val cleaned = text.toString()
+            .trim { it <= ' ' }
+            .filter { it != '\t' && it != '\n' && it != '\r' }
         return Start.Allowed(normalize(cleaned))
     }
 
@@ -38,6 +37,16 @@ internal object UrlEncoder {
         val out = StringBuilder(text.length + 16)
         appendUnreservedOrEncoded(text, out)
         return out.toString()
+    }
+
+    fun schemeOf(text: CharSequence): String? {
+        val cleaned = text.toString().trim {
+            it <= ' '
+        }.filter {
+            it != '\t' && it != '\n' && it != '\r'
+        }
+
+        return SCHEME.find(cleaned)?.groupValues?.get(1)?.lowercase()
     }
 
     private fun normalize(text: String): String {

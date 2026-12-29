@@ -36,7 +36,8 @@ export default defineConfig({
                     { text: 'Directives', link: '/reference/directives' },
                     { text: 'Built-in Filters', link: '/reference/filters' },
                     { text: 'Template Configuration', link: '/reference/template-configuration' },
-                    { text: 'Localization', link: '/reference/i18n' }
+                    { text: 'Localization', link: '/reference/i18n' },
+                    { text: 'XSS Protection', link: '/reference/xss' }
                 ]
             },
             {

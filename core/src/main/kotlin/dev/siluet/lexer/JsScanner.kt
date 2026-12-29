@@ -17,15 +17,30 @@ internal class JsScanner {
     private var skipNext = false
     private var afterStar = false
 
-    private var regexAllowed = true
+    private enum class Slash { REGEX, DIVISION, UNKNOWN }
+
+    private var slash = Slash.REGEX
+
+    private var ambiguous = false
+
     private val word = StringBuilder()
     private var propertyName = false
+    private var separatedFromDot = false
     private var previous = '\u0000'
+    private var dots = 0
+
+    private var gap = false
+
+    private var lineStart = true
+    private var decrementAtLineStart = false
 
     private val substitutions = ArrayDeque<Int>()
+    private val parens = ArrayDeque<Slash>()
+
+    private var slashAfterParens = Slash.DIVISION
 
     val position: EmbeddedPosition
-        get() = when(state) {
+        get() = if(ambiguous) EmbeddedPosition.JS_AMBIGUOUS else when(state) {
             State.CODE -> EmbeddedPosition.JS_CODE
             State.SINGLE_QUOTED, State.DOUBLE_QUOTED, State.TEMPLATE -> EmbeddedPosition.JS_STRING
             State.REGEX -> EmbeddedPosition.JS_REGEX
@@ -35,11 +50,14 @@ internal class JsScanner {
     fun print() {
         endWord()
         if(state == State.CODE) {
-            regexAllowed = false
+            token(PRINT, Slash.DIVISION)
         }
     }
 
     fun advance(c: Char, next: Char) {
+        if(ambiguous) {
+            return
+        }
         if(skipNext) {
             skipNext = false
             return
@@ -50,14 +68,18 @@ internal class JsScanner {
             State.SINGLE_QUOTED -> string(c, '\'')
             State.DOUBLE_QUOTED -> string(c, '"')
             State.TEMPLATE -> template(c, next)
-            State.LINE_COMMENT -> if (c == '\n' || c == '\r' || c == '\u2028' || c == '\u2029') {
+            State.LINE_COMMENT -> if (isLineTerminator(c)) {
                 state = State.CODE
+                lineStart = true
             }
             State.BLOCK_COMMENT -> {
                 if (afterStar && c == '/') {
                     state = State.CODE
                 }
                 afterStar = c == '*'
+                if (isLineTerminator(c)) {
+                    lineStart = true
+                }
             }
             State.REGEX -> regex(c)
             State.REGEX_CLASS -> when {
@@ -69,38 +91,72 @@ internal class JsScanner {
     }
 
     private fun code(c: Char, next: Char) {
-        if (c.isLetterOrDigit() || c == '_' || c == '$') {
+        if (isIdentifierPart(c)) {
             if(word.isEmpty()) {
-                propertyName = previous == '.'
+                propertyName = previous == '.' || previous == '#'
+                separatedFromDot = previous == '.' && gap
             }
             word.append(c)
             previous = c
+            gap = false
+            lineStart = false
+            decrementAtLineStart = false
+            dots = 0
             return
         }
         endWord()
-        if(c.isWhitespace()) {
+        if(c.isWhitespace() || c == '\uFEFF') {
+            gap = true
+            if(isLineTerminator(c)) {
+                lineStart = true
+            }
             return
         }
-        val increment = (c == '+' || c == '-') && previous == c
+        if(c == '/' && (next == '/' || next == '*')) {
+            state = if(next == '/') State.LINE_COMMENT else State.BLOCK_COMMENT
+            afterStar = false
+            skipNext = true
+            gap = true
+            return
+        }
         when {
-            c == '\'' -> state = State.SINGLE_QUOTED
-            c == '"' -> state = State.DOUBLE_QUOTED
-            c == '`' -> state = State.TEMPLATE
-            c == '/' && next == '/' -> {
-                state = State.LINE_COMMENT
-                skipNext = true
-                return
+            c == '\\' || (c == '#' && next == '!') || (c == '>' && decrementAtLineStart && !gap) -> ambiguous = true
+            c == '\'' -> openString(State.SINGLE_QUOTED, c)
+            c == '"' -> openString(State.DOUBLE_QUOTED, c)
+            c == '`' -> openString(State.TEMPLATE, c)
+            c == '/' -> {
+                when {
+                    slash == Slash.REGEX -> state = State.REGEX
+                    // `let a` ends at the line break, `x = a` does not; after `)`, `]` and a print it is always a division.
+                    slash == Slash.UNKNOWN || (lineStart && previous !in ")]$PRINT") -> ambiguous = true
+                }
+                token(c, Slash.REGEX)
             }
-            c == '/' && next == '*' -> {
-                state = State.BLOCK_COMMENT
-                afterStar = false
+            (c == '+' || c == '-') && next == c -> {
+                val atLineStart = lineStart
+                val after = if(lineStart && slash == Slash.DIVISION) Slash.REGEX else slash
+                token(c, after)
+                decrementAtLineStart = c == '-' && atLineStart
                 skipNext = true
-                return
             }
-            c == '/' && regexAllowed -> state = State.REGEX
+            c == '.' -> {
+                val count = dots + 1
+                if(count == 3) {
+                    token('\u0000', Slash.REGEX)
+                } else {
+                    token(c, Slash.DIVISION)
+                    dots = count
+                }
+            }
+            c == '(' -> {
+                parens.addLast(slashAfterParens)
+                token(c, Slash.REGEX)
+            }
+            c == ')' -> token(c, parens.removeLastOrNull() ?: Slash.DIVISION)
+            c == ']' -> token(c, Slash.DIVISION)
             c == '{' -> {
                 substitutions.addOpenBraces(1)
-                regexAllowed = true
+                token(c, Slash.REGEX)
             }
             c == '}' && substitutions.lastOrNull() == 0 -> {
                 substitutions.removeLast()
@@ -108,17 +164,25 @@ internal class JsScanner {
             }
             c == '}' -> {
                 substitutions.addOpenBraces(-1)
-                regexAllowed = true
+                token(c, Slash.UNKNOWN)
             }
-            c == ')' || c == ']' -> regexAllowed = false
-            increment -> regexAllowed = false
-            else -> regexAllowed = true
+            else -> token(c, Slash.REGEX)
         }
-        previous = if(increment) {
-            '\u0000'
-        } else {
-            c
-        }
+    }
+
+    private fun token(c: Char, slashAfter: Slash) {
+        previous = c
+        slash = slashAfter
+        slashAfterParens = Slash.DIVISION
+        gap = false
+        lineStart = false
+        decrementAtLineStart = false
+        dots = 0
+    }
+
+    private fun openString(quoted: State, c: Char) {
+        token(c, Slash.DIVISION)
+        state = quoted
     }
 
     private fun string(c: Char, quote: Char) {
@@ -127,7 +191,7 @@ internal class JsScanner {
             c == '\\' -> escaped = true
             c == quote -> {
                 state = State.CODE
-                regexAllowed = false
+                slash = Slash.DIVISION
             }
         }
     }
@@ -138,12 +202,12 @@ internal class JsScanner {
             c == '\\' -> escaped = true
             c == '`' -> {
                 state = State.CODE
-                regexAllowed = false
+                slash = Slash.DIVISION
             }
             c == '$' && next == '{' -> {
                 substitutions.addLast(0)
                 state = State.CODE
-                regexAllowed = true
+                slash = Slash.REGEX
                 skipNext = true
             }
         }
@@ -156,7 +220,7 @@ internal class JsScanner {
             c == '[' -> state = State.REGEX_CLASS
             c == '/' -> {
                 state = State.CODE
-                regexAllowed = false
+                slash = Slash.DIVISION
             }
         }
     }
@@ -165,8 +229,28 @@ internal class JsScanner {
         if(word.isEmpty()) {
             return
         }
-        regexAllowed = !propertyName && word.toString() in REGEX_KEYWORDS
+        val text = word.toString()
+        slash = when {
+            text !in REGEX_KEYWORDS && text !in CONTEXTUAL_KEYWORDS -> Slash.DIVISION
+            propertyName && !separatedFromDot -> Slash.DIVISION
+            propertyName || text in CONTEXTUAL_KEYWORDS -> Slash.UNKNOWN
+            else -> Slash.REGEX
+        }
+        slashAfterParens = when {
+            text == "await" && !propertyName -> slashAfterParens
+            text !in CONTROL_FLOW_KEYWORDS || (propertyName && !separatedFromDot) -> Slash.DIVISION
+            propertyName -> Slash.UNKNOWN
+            else -> Slash.REGEX
+        }
         word.clear()
+    }
+
+    private fun isIdentifierPart(c: Char): Boolean {
+        return c.isLetterOrDigit() || c == '_' || c == '$' || (c.code >= 0x80 && !c.isWhitespace() && c != '\uFEFF')
+    }
+
+    private fun isLineTerminator(c: Char): Boolean {
+        return c == '\n' || c == '\r' || c == '\u2028' || c == '\u2029'
     }
 
     private fun ArrayDeque<Int>.addOpenBraces(delta: Int) {
@@ -176,9 +260,12 @@ internal class JsScanner {
     }
 
     private companion object {
+        const val PRINT = '\u0000'
         val REGEX_KEYWORDS = setOf(
-            "return", "typeof", "instanceof", "in", "of", "new", "delete", "void",
-            "throw", "case", "do", "else", "yield", "await",
+            "return", "typeof", "instanceof", "in", "new", "delete", "void", "throw", "case", "do", "else",
+            "default", "extends", "break", "continue", "debugger",
         )
+        val CONTEXTUAL_KEYWORDS = setOf("of", "yield", "await")
+        val CONTROL_FLOW_KEYWORDS = setOf("if", "for", "while", "with")
     }
 }

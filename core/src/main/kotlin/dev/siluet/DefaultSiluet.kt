@@ -94,7 +94,8 @@ class DefaultSiluet(
 
         viewValidator = ViewValidator(
             filters = allFilters,
-            directives = config.declaredDirectives
+            directives = config.declaredDirectives,
+            allowedUrlSchemes = config.allowedUrlSchemes
         )
 
         val propertyAccessor = CachedReflectionPropertyAccessor(

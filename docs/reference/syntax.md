@@ -65,7 +65,7 @@ Filters can also take named arguments, written as `name = expression`. Positiona
 <p>{{ post.body | excerpt(80, suffix = "…") }}</p>
 ```
 
-A single `=` names an argument, `==` compares: `excerpt(80, suffix == "…")` passes `80` and one positional `true` or `false`. Arguments are evaluated before the filter runs, in the scope where the filter is used, so they can refer to loop variables or component parameters. Among the built-in filters, [`number` and `percent`](/reference/filters#number-formatting) take their options as named arguments, e.g. `number(maxFractionDigits = 2)`; the others take positional arguments only. Named arguments are also available to [custom filters](/reference/extending#named-arguments).
+A single `=` names an argument, `==` compares: `excerpt(80, suffix == "…")` passes `80` and one positional `true` or `false`. Arguments are evaluated before the filter runs, in the scope where the filter is used, so they can refer to loop variables or component parameters. Among the built-in filters, [`number` and `percent`](/reference/filters#number-formatting) take their options as named arguments, e.g. `number(maxFractionDigits = 2)`; the others take positional arguments only. Named arguments are also available to [custom filters](/reference/extending#parameters).
 
 ### Filters Inside Expressions {#filters-inside-expressions}
 
@@ -97,6 +97,10 @@ See [Built-in Filters](/reference/filters) for the full list, and [Extending Sil
 
 ### Printing Values in Tags and Attributes {#printing-values-in-tags-and-attributes}
 
+::: tip
+This section and the next two list the exact rules. For a short overview of what is safe and what to avoid, see [XSS Protection](/reference/xss).
+:::
+
 Escaping alone does not protect a value printed **without quotes** around it: a space ends the value and anything after it becomes a new attribute, e.g. `x onmouseover=alert(1)`. Siluet therefore allows prints in two places of a tag only.
 
 **Attribute values must be quoted.** A print in an attribute value without quotes fails when the view loads:
@@ -116,7 +120,7 @@ In a quoted value the quote character around it is always escaped, also in `Safe
 | :--- | :--- |
 | Text | One or more attribute names separated by whitespace: `"required disabled"` → `required disabled` |
 | `Map` | A `name="value"` pair for each entry. `true` prints the bare name, `false` and `null` leave the entry out, other values are printed like <span v-pre>`{{ }}`</span> and escaped. |
-| `SafeHTML` | Printed as it is. Use it only for markup you fully trust. |
+| `SafeHTML` | Inserted as raw markup, **without the attribute-name checks** below. Use it only for markup you fully trust, through [`rawHTML`](/reference/filters#rawhtml). `json` and `t` are rejected here when the view loads, and other filters that return `SafeHTML` (such as [`markdown`](/plugins/markdown)) must not be printed directly inside a tag. |
 | `null` | Nothing |
 | Anything else | Fails the render |
 
@@ -145,7 +149,10 @@ Directives inside tags keep working, e.g. `<input @if(checked) { checked }>`. A 
 @if(link) {<a href="/x">} @else {<span>}       <!-- ok: starts and ends between tags -->
 @if(link) {<a } @else { > }                   <!-- error: the first branch ends inside a tag -->
 <a @if(c) { checked }="{{ value }}">           <!-- error: a block inside a tag followed by '=' -->
+<a @if(c) { download }href="{{ link }}">       <!-- error: no space between the block and the next attribute -->
 ```
+
+Inside a tag, separate a block from the attribute names around it with whitespace. A space right after `{` is not needed: `@if(link) {href="/x"}`.
 
 `@component` and `@sections` can only be used between tags, not inside a tag or a comment, because the view they render starts as text between tags.
 
@@ -156,7 +163,7 @@ HTML escaping does not protect a value inside JavaScript or CSS: a `\` at the en
 | Where | Example | Printed as |
 | :--- | :--- | :--- |
 | JavaScript code: `<script>` of any `type`, JSON-LD included, `<script>` in SVG and event handler attributes (`on…`) | <span v-pre>`var id = {{ product.id }};`</span> | A JavaScript literal, the same as with the [`json`](/reference/filters#json) filter: `"text"`, `42`, `true`, `null`, `[…]`, `{…}` |
-| A JavaScript string or template literal | <span v-pre>`var a = "Hello {{ name }}";`</span> | The text without quotes; quotes, `\`, `<`, `>`, `&`, `` ` ``, `$`, line breaks and other control characters are written as `\uXXXX` |
+| A JavaScript string or template literal | <span v-pre>`var a = "Hello {{ name }}";`</span> | The text without quotes; quotes, `\`, `<`, `>`, `&`, `` ` ``, `$`, line breaks and other control characters are written as `\uXXXX`. In a template literal a `$` right before the print is text: <span v-pre>`` `Total: ${{ total }}` ``</span> with `12` prints `` `Total: $12` ``. |
 | A CSS value: `<style>`, `<style>` in SVG and `style` attributes | <span v-pre>`color: {{ block.color }};`</span> | Colors, numbers with units, names and `rgb()`, `rgba()`, `hsl()`, `hsla()`, `var()`, separated by spaces, commas or `/`. Any other value fails the render. |
 | A CSS string | <span v-pre>`font-family: "{{ block.font }}";`</span> | The text without quotes; punctuation such as quotes, `\`, `<`, `>`, `/` and `*` is written as `\HEX ` |
 
@@ -185,11 +192,14 @@ These prints fail when the view loads, even in a branch that does not run:
 | In a CSS comment | There is no safe encoding there |
 | In `url(…)` without quotes or in the string of `@import` | See [Printing Values in URLs](#printing-values-in-urls); quoted URLs are encoded there |
 | With `json` in a JavaScript string or in CSS | `json` adds quotes of its own, which would end the string |
-| In `srcdoc` | Its value is a whole HTML page; use `rawHTML` for HTML you trust |
+| In `srcdoc` | Its value is a whole HTML page; use `rawHTML` for HTML you trust. The browser decodes character references when it parses that page, so content only escaped for text — a filter's `SafeHTML` such as [`markdown`](/plugins/markdown) — is **not** safe here; put only HTML you fully control in `srcdoc`. |
+| Right after `&` in an event handler or in `<script>` in SVG, e.g. <span v-pre>`'/list?a=1&{{ filter }}'`</span> | The value could complete a character reference such as `&#39;`, which the browser decodes before it runs the code. Print the name and the value apart: <span v-pre>`'/list?a=1&' + {{ filter }}`</span> |
 | Next to a character reference such as `&quot;` or `&#39;` in the same event handler, `style` attribute or `<script>` and `<style>` in SVG | The browser decodes the reference before it runs the code, so Siluet cannot tell where a string starts; write the character itself, e.g. <span v-pre>`onclick="greet('{{ name }}')"`</span> |
 
 ::: warning Limits
-- Siluet tells a regular expression from a division by the code before the `/`, as browsers do. A regular expression right after `)`, such as `if (ok) /x/.test(s)`, is read as a division; wrap it in braces: `if (ok) { /x/.test(s) }`.
+- Siluet tells a regular expression from a division by the code before the `/`, as browsers do, including a regular expression right after the `)` of `if`, `for` or `while`. After the `)` of a grouped expression or a call — `(a) /x/`, `f() /x/` — a `/` is a division, the same as in a browser.
+- Where the code before the `/` does not decide, such as after `}` or after a name at the end of the previous line, a print later in the same script or handler fails when the view loads. Put `;` before the regular expression, or parentheses around the value being divided: `({}) / 2`.
+- Don't print right after a `\` or a `<` in a JavaScript string, as in <span v-pre>`'C:\{{ folder }}'`</span> or <span v-pre>`"</{{ tag }}>"`</span>. The value could change what the character before it means, and Siluet does not detect it. Join the parts instead: <span v-pre>`'C:\\' + {{ folder }}`</span>, <span v-pre>`'\x3C/' + {{ tag }} + '>'`</span>.
 - An address printed into JavaScript is encoded as a string, but its scheme is not checked: <span v-pre>`location.href = "{{ next }}"`</span> still follows a `javascript:` address. Print addresses into JavaScript with the [`url`](/reference/filters#url) filter.
 :::
 
@@ -200,7 +210,7 @@ HTML escaping does not protect an address: `javascript:alert(1)` holds nothing t
 | Part | Example | Printed as |
 | :--- | :--- | :--- |
 | **Start**: only whitespace before the print | <span v-pre>`href="{{ banner.link }}"`</span> | The scheme is checked. Relative addresses (`/path`, `path`, `?query`, `#id`, `//host`) and `http`, `https`, `mailto`, `tel` and `sms` are printed. Any other scheme, such as `javascript:`, `data:` or `file:`, is replaced with `about:invalid#siluet`, or fails the render in [strict mode](/guide/getting-started#strict-mode). Whitespace around the value is removed and tabs and line breaks inside it are dropped, as browsers do. Characters that are not valid in URLs, such as spaces, quotes, `<`, `>` and letters outside ASCII, are percent-encoded; `/ ? # & =` and existing `%XX` are kept. |
-| **Path**: after other text, before any `?` or `#` | <span v-pre>`href="/products/{{ product.slug }}"`</span> | Everything except `A-Z a-z 0-9 - . _ ~` and `/` is percent-encoded, so the value cannot start a query or a fragment. Right after a single `/`, a `/` at the start of the value is encoded too, so <span v-pre>`href="/{{ path }}"`</span> cannot become `//evil.example`. |
+| **Path**: after other text, before any `?` or `#` | <span v-pre>`href="/products/{{ product.slug }}"`</span> | Everything except `A-Z a-z 0-9 - . _ ~` and `/` is percent-encoded, so the value cannot start a query or a fragment. Right after a single `/`, a `/` at the start of the value is encoded too, so <span v-pre>`href="/{{ path }}"`</span> cannot become `//evil.example`. An empty value there prints `.`, so <span v-pre>`href="/{{ category }}/{{ slug }}"`</span> without a category gives `/./shoes`, which browsers read as `/shoes`. |
 | **Query or fragment**: after `?` or `#` | <span v-pre>`href="/search?q={{ query }}"`</span> | Everything except `A-Z a-z 0-9 - . _ ~` is percent-encoded, so the value cannot add parameters or end the query. |
 
 ```html
@@ -246,6 +256,7 @@ val siluet = Siluet {
 | In `to`, `from`, `by` or `values` of SVG `<animate>` and `<set>` | An animation can set `href` of its parent to a `javascript:` address. Use `rawHTML` for values you trust. |
 
 ::: warning What Siluet does not check
+- **The host in an address**: a value printed in it, as in <span v-pre>`https://{{ shop }}.example.com/`</span>, can lead to another website. Print hosts only from your own configuration.
 - **Attributes that load code**: `<script src>`, `<link rel="stylesheet" href>`, `<link rel="modulepreload" href>`, `<base href>`, `<object data>`, `<embed src>` and `<iframe src>`. An allowed scheme from another host still loads that host's script, styles or page into yours, and `<base>` moves every relative link of the page. Siluet checks only the scheme there, so print addresses into these attributes only from your own configuration, never from data entered by users.
 - **Which host a link points to**: open redirects, warnings before leaving the site and lists of allowed domains belong to the application. Check such addresses when they are saved.
 - **Character references written in the view** inside a URL attribute, such as `&#47;` for `/`, are not decoded when Siluet works out the part of a print. Write the characters themselves.
@@ -466,6 +477,7 @@ Syntax errors are reported when a view is compiled, with the file, line and colu
 | `Tag names cannot be printed or come from a directive. …` | the print or the `@` |
 | `A block must end in the same place of the HTML where it starts, …` | the `}` that closes the block |
 | `A block inside a tag cannot be followed by '='. …` | the `}` that closes the block |
+| `A directive inside a tag must be separated by whitespace from the attributes around it.` | the `@` of the directive, or the `}` that closes its block |
 | `A tag start '<' must be followed by the tag name in the same block and the same view.` | the `<`, or the `}` right after it |
 | `'@component' can only be used in text between tags, not inside a tag or a comment.` (also `@sections`) | the name of the directive |
 | `Invalid markup: '<!' must start a tag, a comment or <!DOCTYPE>. …` (also `<?`, `</` without a tag name and `<![CDATA[`) | the `<` |
@@ -474,10 +486,13 @@ Syntax errors are reported when a view is compiled, with the file, line and colu
 | `'</svg>' is ignored by the browser while <foreignobject> is open inside it. Close that element first.` (also `</math>` and the other elements that switch back to HTML) | the `<` of the end tag |
 | `<mglyph> is not supported in views.` (also `<malignmark>`) | the `<` of the tag |
 | `Values can't be printed inside a JavaScript comment.` (also `… a JavaScript regular expression.` and `… a CSS comment.`) | the print |
+| `Values can't be printed after a '/' that may be a division or a regular expression. …` | the print |
+| `'<!--' is not allowed in JavaScript.` | the `<` |
 | <span v-pre>`Values printed in url() must be quoted, e.g. url("{{ value }}").`</span> (also `Values can't be printed in @import.`) | the print |
 | `A value printed at the start of a URL can't be followed by ':'. …` | the `:` |
 | `Only &amp; can follow a value printed at the start of a URL; …` | the `&` |
 | `Character references such as &quot; can't be used next to printed values in JavaScript or CSS; …` | the print, or the `&` when the reference comes after the print |
+| `A value can't be printed right after '&', …` | the `&` |
 | `The 'json' filter can't be used inside a JavaScript string: …` (also `The 'json' filter can't be used in CSS.`) | the printed expression |
 | `Values can't be printed in 'srcdoc'. Use rawHTML for HTML you trust.` | the printed expression |
 | `Values can't be printed in 'values' of <animate>. Use rawHTML for values you trust.` (also `to`, `from`, `by` and `<set>`) | the printed expression |

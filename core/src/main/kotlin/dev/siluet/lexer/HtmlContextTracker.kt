@@ -35,7 +35,10 @@ internal class HtmlContextTracker(
                 } else if (current.isCss) {
                     current.copy(embedded = css.position)
                 } else if (current.isUrl) {
-                    current.copy(embedded = url.position)
+                    current.copy(
+                        embedded = url.position,
+                        urlScheme = url.scheme
+                    )
                 } else if (current.isUrlList) {
                     current.copy(embedded = urlList.position)
                 } else {
@@ -204,7 +207,7 @@ internal class HtmlContextTracker(
     }
 
     private fun isAttributeNameChar(c: Char): Boolean {
-        return !c.isHtmlWhitespace() && c != '"' && c != '\'' && c != '>' && c != '/' && c != '='
+        return !c.isHtmlWhitespace() && c !in "\"'>/={})"
     }
 
     private fun advanceAttributeValue(value: HtmlContext.AttributeValue, index: Int, c: Char): HtmlContext {
@@ -434,6 +437,12 @@ internal class HtmlContextTracker(
         } else if (c == '&' && (next.isAsciiLetter() || next == '#')) {
             if (printSeen) throw InvalidHtmlException(REFERENCES_NEXT_TO_PRINTS, index)
             referenceSeen = true
+        } else if (c == '&' && source.startsWith("{{", index + 1)) {
+            throw InvalidHtmlException(
+                "A value can't be printed right after '&', because it could complete a character reference such as '&#39;'. " +
+                        "Print the name and the value apart, e.g. '/list?a=1&' + {{ filter }}.",
+                index = index
+            )
         }
     }
 
@@ -454,12 +463,21 @@ internal class HtmlContextTracker(
     private fun peek(index: Int): Char = if (index < source.length) source[index] else '\u0000'
 
     private fun feedJs(index: Int, c: Char) {
-        val next = peek(index + 1)
+        val next = if (c == '$' && source.startsWith("{{", index + 1)) '\u0000' else peek(index + 1)
 
-        if (c == '{' && next == '{') {
-            js.print()
-        } else {
-            js.advance(c, next)
+        when (c) {
+            '{' if next == '{' -> {
+                js.print()
+            }
+            '<' if js.position == EmbeddedPosition.JS_CODE && source.startsWith("<!--", index) -> {
+                throw InvalidHtmlException(
+                    "'<!--' is not allowed in JavaScript.",
+                    index
+                )
+            }
+            else -> {
+                js.advance(c, next)
+            }
         }
     }
 

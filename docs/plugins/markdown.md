@@ -132,6 +132,8 @@ Use strict mode for documents where a gap or a visible `{deposit}` would be a re
 - **Attributes** on the page are only the ones the filter writes itself: `href`, `align` and `start` (the first number of a list), plus `src` and `alt` with images enabled.
 - **Addresses** with a scheme that is not in [`allowedUrlSchemes`](/reference/syntax#allowed-schemes), such as `javascript:`, become `about:invalid#siluet`, or fail the render in strict mode.
 - **Limits** on the length and nesting of the text and on the length of the result keep a hostile text from using up memory. They always apply; `renderTimeout` works in addition to them. While it reads the text, the filter also stops when the [`renderTimeout`](/guide/getting-started#render-limits) of the engine passes, though not in the middle of every step.
+- **Placement.** The result is [`SafeHTML`](/reference/extending#returning-html) for **element content**, as in <span v-pre>`<div>{{ page.terms | markdown }}</div>`</span>. Don't print it directly inside a tag, between attributes (<span v-pre>`<div {{ page.terms | markdown }}>`</span>): there any `SafeHTML` is inserted as raw attributes, without the [attribute-name checks](/reference/syntax#printing-values-in-tags-and-attributes) that keep a value from becoming a handler.
+- **`srcdoc`.** Don't pipe the result into an iframe's `srcdoc`, even through `rawHTML`. `srcdoc` holds a whole HTML page, so when the browser parses it, it decodes character references — `&lt;script&gt;` back to `<script>` — undoing the escaping that keeps Markdown safe in ordinary content. Render Markdown in element content instead.
 
 The filter doesn't judge what the text says: its author can still link to any website.
 

@@ -2,7 +2,7 @@
 
 Templates read the model through getters, and every getter is code that runs when a template reads it. Whatever object reaches a template, the template can walk the getters of that object, of the objects they return, and so on. Siluet therefore lets templates read only the classes you mark as template models, plus a short list of value types that are always safe.
 
-This page explains which objects a template may read, how to mark your models, how to hide single properties, how to allow types you cannot annotate, and which values a template may print.
+This page explains which objects a template may read, how to mark your models, how to hide single properties, how to allow types you cannot annotate, and which values a template may print. How printed values are kept from running as code in the page is described in [XSS Protection](/reference/xss).
 
 ---
 

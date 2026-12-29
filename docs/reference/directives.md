@@ -172,6 +172,8 @@ Inside the `@paginate` block, your alias object provides the following data:
 * `hasPrevious` / `hasNext`: Booleans indicating if navigation to surrounding pages is possible.
 * `previousPage` / `nextPage`: The exact page numbers for navigation (or null if unavailable).
 
+A page number below 1 shows the first page. A page number after the last page has no `items`, and `currentPage` is the last page.
+
 ## Custom Directives
 
 You can register your own directives in Kotlin, e.g. `@alert("warning", dismissible = true) { ... }`. They are called with the same syntax as the built-in ones and follow the same rules. Each one declares its parameters and whether it takes a block, and every call is checked when the view is loaded. See [Extending Siluet](/reference/extending#custom-directives).

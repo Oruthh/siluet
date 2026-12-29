@@ -267,7 +267,7 @@ internal class SiluetRenderer(
                 value
             }
             node.htmlContext.embedded == EmbeddedPosition.JS_STRING -> {
-                JavaScriptLiteral.escapeString(printable(value, node, session.renderContext))
+                escapeInJsString(printable(value, node, session.renderContext))
             }
             else -> try {
                 JavaScriptLiteral.of(value) {
@@ -553,7 +553,7 @@ internal class SiluetRenderer(
 
         val pageSize = (rawPageSize as? Number)?.toInt()?.coerceAtLeast(1) ?: 10
 
-        val currentPage = if (node.pageNumberExpression != null){
+        val requestedPage = if (node.pageNumberExpression != null){
             (session.evaluator.evaluate(node.pageNumberExpression) as? Number)?.toInt()
                 ?: throw RenderException(
                     "Page must be a integer",
@@ -566,17 +566,19 @@ internal class SiluetRenderer(
                 ?: 1
         }
 
+        val currentPage = requestedPage.coerceAtLeast(1)
+
         val paginationContext = when(rawCollection) {
             is PaginationSource<*> -> {
                 rawCollection.fetchPage(currentPage, pageSize)
             }
             is List<*> -> {
-                val offset = (currentPage - 1) * pageSize
+                val offset = ((currentPage - 1L) * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 val pagedSlice = rawCollection.drop(offset).take(pageSize)
                 PaginationContext.of(pagedSlice, currentPage, pageSize, rawCollection.size)
             }
             is Sequence<*> -> {
-                val offset = (currentPage - 1) * pageSize
+                val offset = ((currentPage - 1L) * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 val pagedSlice = rawCollection.drop(offset).take(pageSize).toList()
                 PaginationContext.of(pagedSlice, currentPage, pageSize)
             }
@@ -706,7 +708,7 @@ internal class SiluetRenderer(
         return when(node.htmlContext.embedded) {
             EmbeddedPosition.URL_START -> checkedStart(text, node)
             EmbeddedPosition.URL_PATH -> UrlEncoder.path(text, false)
-            EmbeddedPosition.URL_PATH_AFTER_SLASH -> UrlEncoder.path(text, true)
+            EmbeddedPosition.URL_PATH_AFTER_SLASH -> UrlEncoder.path(text, true).ifEmpty { "." }
             EmbeddedPosition.SRCSET_START -> srcset(text, node)
             EmbeddedPosition.PING_START -> text.split(' ', '\t', '\n', '\r', '\u000C').filter {
                 it.isNotEmpty()
@@ -788,6 +790,11 @@ internal class SiluetRenderer(
 
     private fun escapeComment(text: CharSequence): String {
         return HTMLEscape.escape(text).replace("-", "&#45;")
+    }
+
+    private fun escapeInJsString(text: CharSequence): String {
+        val escaped = JavaScriptLiteral.escapeString(text)
+        return if(escaped.startsWith('{')) "\\u007B" + escaped.substring(1) else escaped
     }
 
     companion object {

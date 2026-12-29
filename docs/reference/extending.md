@@ -239,6 +239,8 @@ filter<String>("icon") {
 
 In `<script>`, `<style>`, event handler and `style` attributes a `SafeHTML` result is encoded like text, because HTML that is safe between tags is not safe code. Only `rawHTML`, and `json` in JavaScript code, print as they are there. See [Printing Values in JavaScript and CSS](/reference/syntax#printing-values-in-javascript-and-css).
 
+Printed **directly inside a tag** — between its attributes, as in <span v-pre>`<button {{ attributes | myHtmlFilter }}>`</span> — a `SafeHTML` result is inserted as raw attributes, without the attribute-name checks that text goes through (see [Printing Values in Tags and Attributes](/reference/syntax#printing-values-in-tags-and-attributes)). The engine rejects the built-in `json` and `t` there, but it cannot tell a custom filter's trusted `SafeHTML` from an untrusted one, so a filter that returns `SafeHTML` is meant for element content and quoted attribute values. Keep untrusted data out of a result printed directly inside a tag.
+
 `SafeHTML` passes through filters that do not change it, such as `default`, but built-in text filters (`uppercase`, `truncate`...) reject it with `expected a String value, got SafeHTML`, because changing HTML as plain text would break it. Put such filters before the one that returns HTML.
 
 ### Long-Running Code {#long-running-code}

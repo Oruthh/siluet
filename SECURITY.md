@@ -28,7 +28,7 @@ Siluet is maintained in spare time, so responses are best effort. You can expect
 
 ## Scope
 
-Siluet treats the **data** passed to templates as untrusted: model values, values edited in a theme editor and translation parameters must never be able to inject markup or code into a page. A view should not be able to turn data into script execution either, even when it is written carelessly.
+Siluet treats the **data** passed to templates as untrusted: model values, values edited in a theme editor and translation parameters must never be able to inject markup or code into a page. An ordinary mistake in a view, such as a missing space or quote, should not turn data into script execution either. What Siluet protects and what is left to authors of views is described in [XSS Protection](https://siluet.dev/reference/xss).
 
 Reports about the following are in scope:
 
@@ -37,4 +37,8 @@ Reports about the following are in scope:
 - asset names that reach files outside a theme or of another theme,
 - renders that bypass the [render limits](https://siluet.dev/guide/getting-started#render-limits).
 
-Out of scope are vulnerabilities caused by code of the application that bypasses these protections on purpose, e.g. `rawHTML` or `asSafeHTML()` on untrusted text, `allow(...)` for classes that should not be readable, or a custom filter, directive, translation tag or asset loader that does not follow the rules in the documentation.
+Out of scope are:
+
+- code of the application that bypasses these protections on purpose, e.g. `rawHTML` or `asSafeHTML()` on untrusted text, `allow(...)` for classes that should not be readable, or a custom filter, directive, translation tag or asset loader that does not follow the rules in the documentation,
+- scripts written by the author of a view, who can run any code in the page anyway,
+- views that nobody would write by accident, e.g. a scheme spelled with character references (`javascript&colon;`). Such reports are still welcome as ordinary issues.

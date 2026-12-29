@@ -480,5 +480,6 @@ Encapsulated UI fragments accepting local arguments passed from parent sections.
 - [Localization](/reference/i18n): translations and locale files.
 - [Data Model](/reference/data-model): how templates read your model.
 - [Security](/reference/security): which objects templates may read, `@SiluetModel` and `@SiluetIgnore`.
+- [XSS Protection](/reference/xss): what Siluet does with values typed by users, and where authors of views have to be careful.
 - [Extending Siluet](/reference/extending): custom filters, directives, plugins and asset loaders.
 - [Error Handling](/reference/errors): exceptions and error messages.

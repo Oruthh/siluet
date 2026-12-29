@@ -74,7 +74,7 @@ By default, Siluet safely escapes all variables to prevent XSS (Cross-Site Scrip
 <div>{{ htmlContent | rawHTML }}</div>
 <!-- Renders: <div><b>Bold text</b></div> -->
 ```
-> **Warning:** Only use `rawHTML` on trusted content. Never use it on direct, unsanitized user input.
+> **Warning:** Only use `rawHTML` on trusted content. Never use it on direct, unsanitized user input. See [XSS Protection](/reference/xss#rawhtml).
 
 `rawHTML` prints the same values as <span v-pre>`{{ }}`</span>, only without escaping: text, numbers and the other [printable values](/reference/security#printing-values). An object fails the render with `SiluetSecurityException` instead of printing its `toString()`.
 

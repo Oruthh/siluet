@@ -144,6 +144,11 @@ internal class SiluetLexer(
                 when (context.embedded) {
                     EmbeddedPosition.JS_COMMENT -> throw LexerException("Values can't be printed inside a JavaScript comment.", location)
                     EmbeddedPosition.JS_REGEX -> throw LexerException("Values can't be printed inside a JavaScript regular expression.", location)
+                    EmbeddedPosition.JS_AMBIGUOUS -> throw LexerException(
+                        "Values can't be printed after a '/' that may be a division or a regular expression. " +
+                                "Put ';' before a regular expression, or parentheses around the value being divided, e.g. ({}) / 2.",
+                        location
+                    )
                     EmbeddedPosition.CSS_COMMENT -> throw LexerException("Values can't be printed inside a CSS comment.", location)
                     EmbeddedPosition.CSS_URL -> throw LexerException("Values printed in url() must be quoted, e.g. url(\"{{ value }}\").", location)
                     EmbeddedPosition.CSS_IMPORT -> throw LexerException("Values can't be printed in @import.", location)
@@ -230,6 +235,11 @@ internal class SiluetLexer(
                         )
                     )
                 }
+
+                if(htmlContext is HtmlContext.Tag && isGluedToAttributeName(cursor)) {
+                    throw LexerException(GLUED_BLOCK, SourceLocation(filePath, line, column))
+                }
+
                 flushTextToken(buffer, startLine, startColumn, startIndex, startContext, tokens)
                 val atLine = line
                 val atColumn = column
@@ -990,6 +1000,12 @@ internal class SiluetLexer(
             )
         }
         if(context is HtmlContext.Tag) {
+            val after = source.getOrNull(cursor + 1)
+            val nextDirective = after == '@' && !source.startsWith("@else", cursor + 1)
+            if(nextDirective || (after != null && joinsAttributeName(after))) {
+                throw LexerException(GLUED_BLOCK, location)
+            }
+
             var i = cursor + 1
             while(i < source.length && source[i].isHtmlWhitespace()) {
                 i++
@@ -1094,6 +1110,8 @@ internal class SiluetLexer(
     private companion object {
         const val GLUED_PRINT =
             "A value printed inside a tag must be separated from attribute names by whitespace, e.g. <input {{ attributes }}>."
+        const val GLUED_BLOCK =
+            "A directive inside a tag must be separated by whitespace from the attributes around it."
         const val TAG_NAME_PRINT =
             "Tag names cannot be printed or come from a directive. Write whole tags in the view, e.g. @if(big) { <h2>…</h2> } @else { <h3>…</h3> }."
         const val TAG_START_CUT =

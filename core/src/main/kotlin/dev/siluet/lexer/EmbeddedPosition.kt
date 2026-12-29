@@ -6,6 +6,7 @@ internal enum class EmbeddedPosition {
     JS_STRING,
     JS_COMMENT,
     JS_REGEX,
+    JS_AMBIGUOUS,
     CSS_VALUE,
     CSS_STRING,
     CSS_COMMENT,

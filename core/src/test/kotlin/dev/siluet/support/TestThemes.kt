@@ -41,7 +41,7 @@ internal fun testTheme(
     val json = Json { ignoreUnknownKeys = true }
 
     return SiluetTheme(
-        viewsLoader = SiluetViewsLoader(assetLoader = assetLoader, cache = cache, validator = ViewValidator(filters, directives)),
+        viewsLoader = SiluetViewsLoader(assetLoader = assetLoader, cache = cache, validator = ViewValidator(filters, directives, emptySet())),
         sectionsGroupsLoader = SiluetSectionsGroupLoader(assetLoader = assetLoader, json = json, cache = cache),
         templateLoader = SiluetTemplateLoader(assetLoader = assetLoader, json = json, cache = cache),
         translations = LocaleRegistry(defaultLocale = Locale.ENGLISH, assetLoader = assetLoader, strictMode = false, cache = cache, tags = emptyMap()),

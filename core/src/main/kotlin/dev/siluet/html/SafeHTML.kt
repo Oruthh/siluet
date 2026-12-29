@@ -11,6 +11,9 @@ import java.util.stream.IntStream
  * escaped. Built-in text filters such as `uppercase` or `truncate` do not accept it, because changing
  * HTML as plain text would break it.
  *
+ * Printed directly inside a tag, between its attributes, it is inserted as raw attributes without the
+ * attribute-name checks other values get, so put only fully trusted markup there.
+ *
  * Create it with [asSafeHTML].
  */
 class SafeHTML internal constructor(private val content: String) : CharSequence by content {

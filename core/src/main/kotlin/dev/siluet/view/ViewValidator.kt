@@ -29,7 +29,8 @@ import dev.siluet.parser.VariableNode
 
 internal class ViewValidator(
     private val filters: Map<String, DeclaredFilter>,
-    private val directives: Map<String, DeclaredDirective>
+    private val directives: Map<String, DeclaredDirective>,
+    private val allowedUrlSchemes: Set<String>
 ) {
     fun validate(nodes: List<SiluetNode>) {
         nodes.forEach(::validate)
@@ -151,6 +152,30 @@ internal class ViewValidator(
 
         if(usesJson && context.isCss) {
             throw ViewValidationException("The 'json' filter can't be used in CSS.", node.sourceLocation)
+        }
+
+        if(context is HtmlContext.Tag && !node.endsWithFilter(BuiltInFilter.RAW_HTML)) {
+            val safeHtml = node.filters.firstOrNull {
+                it.name == BuiltInFilter.JSON.filterName || it.name == BuiltInFilter.TRANSLATE.filterName
+            }
+            if (safeHtml != null) {
+                throw ViewValidationException(
+                    "The '${safeHtml.name}' filter returns SafeHTML, which would be printed as raw attributes in a tag " +
+                            "and bypass attribute checks. Print attribute names as text or a map, or use rawHTML for markup you trust.",
+                    node.sourceLocation,
+                )
+            }
+        }
+
+        if(context is HtmlContext.AttributeValue) {
+            val scheme = context.urlScheme
+            if(scheme != null && scheme !in allowedUrlSchemes) {
+                throw ViewValidationException(
+                    "URL scheme '$scheme' is not allowed in '${context.attributeName}'. " +
+                            "Allowed: ${allowedUrlSchemes.sorted().joinToString(", ")}.",
+                    node.sourceLocation,
+                )
+            }
         }
 
         if(context is HtmlContext.AttributeValue

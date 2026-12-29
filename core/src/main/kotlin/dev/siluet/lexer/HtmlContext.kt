@@ -58,6 +58,7 @@ internal sealed interface HtmlContext {
         val attributeName: String,
         val quote: Char?,
         override val embedded: EmbeddedPosition = EmbeddedPosition.NONE,
+        val urlScheme: String? = null
     ) : HtmlContext {
         override val directives: Boolean = false
         override val prints: Boolean = true

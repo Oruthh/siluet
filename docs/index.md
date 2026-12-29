@@ -33,8 +33,8 @@ features:
   - icon: 🛡️
     title: Safe by default
     details: Every printed value is encoded for where it is printed, HTML, JavaScript, CSS or URLs, objects are never printed through toString(), and templates can only read classes you mark with @SiluetModel.
-    link: /reference/security
-    linkText: Security
+    link: /reference/xss
+    linkText: XSS protection
   - icon: 🌍
     title: Built-in localization
     details: JSON dictionaries per locale with parameters, plurals and a fallback chain, printed with the t filter.

@@ -1,5 +1,7 @@
 package dev.siluet.lexer
 
+import dev.siluet.html.UrlEncoder
+
 internal class UrlScanner {
     private val literal = StringBuilder()
     private var printed = false
@@ -13,6 +15,9 @@ internal class UrlScanner {
             literal.trim().toString() == "/" -> EmbeddedPosition.URL_PATH_AFTER_SLASH
             else -> EmbeddedPosition.URL_PATH
         }
+
+    val scheme: String?
+        get() = UrlEncoder.schemeOf(literal)
 
     fun print() {
         applyPendingPrint()
