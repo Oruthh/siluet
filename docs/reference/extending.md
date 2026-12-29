@@ -1,6 +1,6 @@
 # Extending Siluet
 
-Siluet can be extended from your Kotlin code with custom filters, custom directives, value adapters, reusable plugins and asset loaders that read themes from anywhere. Filters, directives, value adapters and plugins are registered once, in the `Siluet { }` block, and are available in every theme. Asset loaders and render attributes are set per theme, in `siluet.theme { }`.
+Siluet can be extended from your Kotlin code with custom filters, custom directives, value adapters, reusable plugins and asset loaders that read themes from anywhere. Filters, directives, translation tags, value adapters and plugins are registered once, in the `Siluet { }` block, and are available in every theme. Asset loaders are set per theme, in `siluet.theme { }`. Render attributes and global objects can be set on several levels.
 
 ---
 
@@ -327,7 +327,7 @@ directive("tag") {
 }
 ```
 
-A directive is always called with parentheses, even without arguments, and positional arguments come before named ones. A named argument given twice, such as `@alert(type = "info", type = "error")`, fails when the view is parsed. A wrong argument fails the render with `Directive '<name>' failed:` and the reason, e.g. `Directive 'alert' failed: type must be "info", "warning" or "error", got 'danger'`; the block is not rendered then.
+A directive is always called with parentheses, even without arguments, and positional arguments come before named ones. A named argument given twice, such as `@alert("info", dismissible = true, dismissible = false)`, fails when the view is parsed. A wrong argument fails the render with `Directive '<name>' failed:` and the reason, e.g. `Directive 'alert' failed: type must be "info", "warning" or "error", got 'danger'`; the block is not rendered then.
 
 ### The block
 
@@ -386,7 +386,7 @@ Both forms produce the same declaration.
 As with filters, Siluet checks every directive call when it loads a view, in every branch, including `@if` blocks, loops and components that the current render skips:
 
 ```text
-Directive 'alert': unknown argument 'tpye', did you mean 'type'? at /theme/sections/hero.html:4:2
+Directive 'alert': unknown argument 'dismisible', did you mean 'dismissible'? at /theme/sections/hero.html:4:2
 Directive 'tag': missing argument 'name' at /theme/sections/hero.html:9:6
 Directive 'alert': too many arguments: expected at most 1, got 2 at /theme/sections/hero.html:4:2
 Directive 'alert': requires a block at /theme/sections/hero.html:4:2
@@ -482,7 +482,7 @@ val siluet = Siluet {
 
 ## Plugins
 
-A plugin bundles filters, directives, [translation tags](#translation-tags), [value adapters](#value-adapters) and [pages](/guide/pages) into a reusable module with its own configuration:
+A plugin bundles filters, directives, [translation tags](#translation-tags), [value adapters](#value-adapters), [global objects](#global-objects) and [pages](/guide/pages) into a reusable module with its own configuration:
 
 ```kotlin
 class ImagesConfig {
@@ -508,11 +508,11 @@ val siluet = Siluet {
 }
 ```
 
-Official plugins, such as [Money](/plugins/money), are published as separate artifacts with the same version as `siluet-core`; `siluet-bom` keeps them aligned.
+The official plugins, [Money](/plugins/money), [Markdown](/plugins/markdown) and [Ktor](/plugins/ktor), are published as separate artifacts with the same version as `siluet-core`; `siluet-bom` keeps them aligned.
 
 A plugin can also let templates read the types it brings: `builder.security { allow(SomeLibraryType::class) }` in `install()`. Types the plugin defines itself are simply annotated with `@SiluetModel`. Plugins cannot replace the security policy of the engine. See [Security](/reference/security#types-you-cannot-annotate-allow).
 
-A plugin can be installed only once, and the names, adapter pairs and page models it registers must not clash with built-in names, with the application's own filters, directives, translation tags, adapters and pages or with other plugins. A clash fails when the configuration is built, with a message that names both sides, e.g. `Filter 'money' is already registered by MoneyPlugin.`
+A plugin can be installed only once, and the names, adapter pairs and page models it registers must not clash with built-in names, with the application's own filters, directives, translation tags, adapters, global objects and pages or with other plugins. A clash fails when the configuration is built, with a message that names both sides, e.g. `Filter 'money' is already registered by MoneyPlugin.`
 
 ---
 
@@ -584,7 +584,7 @@ object ImagesPlugin : SiluetPlugin<ImagesConfig> {
 
         builder.filter<String>("image") {
             apply { value, context ->
-                val baseUrl = context.attributes[ImageAttributes.CdnBaseUrl] ?: config.defaultBaseUrl
+                val baseUrl = context.attributes[ImageAttributes.CdnBaseUrl] ?: config.baseUrl
                 "$baseUrl/$value"
             }
         }

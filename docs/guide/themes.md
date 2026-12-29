@@ -10,12 +10,13 @@ The engine holds everything that is the same for every theme. Each theme brings 
 
 | Shared by all themes (`Siluet { }`) | Separate for every theme (`theme { }`) |
 | :--- | :--- |
-| Filters, directives, translation tags and plugins | Asset loader |
+| Filters, directives, translation tags, value adapters and plugins | Asset loader |
 | Security policy | Compiled layouts, sections and components |
 | Render limits (`maxRenderedNodes`, `maxOutputSize`, `renderTimeout`, `maxLoopIterations`, `maxRenderDepth`), `strictMode`, `allowedUrlSchemes` | Parsed templates and section groups |
 | Cache limits (`cache { }`) | Translations |
 | `defaultLocale` for themes that set none | `defaultLocale`, overriding the engine's |
 | [Page types](/guide/pages) (`page<T>(...)`) | Templates of those pages |
+| [Global objects](/reference/extending#global-objects) for every theme | Global objects and [render attributes](/reference/extending#render-attributes) of the theme |
 
 ```kotlin
 val siluet = Siluet {
@@ -74,7 +75,7 @@ siluet.theme {
 }
 ```
 
-Each shop can write its theme in a different language first, so the theme above takes its `defaultLocale` from the stored theme. Without it, the theme would use the engine's `defaultLocale`.
+The main language can differ from shop to shop, so the theme above takes its `defaultLocale` from the stored theme. Without it, the theme would use the engine's `defaultLocale`.
 
 With [Ktor](/plugins/ktor#one-theme-per-tenant), the plugin keeps the themes for you: give it `themeKey` and `themeFactory` instead of writing the resolver above.
 

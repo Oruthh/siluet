@@ -7,6 +7,7 @@ import dev.siluet.lexer.HtmlContext
 import dev.siluet.lexer.Token
 import dev.siluet.lexer.TokenType
 import dev.siluet.schema.SectionSchema
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.util.IdentityHashMap
 
@@ -242,6 +243,14 @@ internal class SiluetParser(
         }
 
         consume(TokenType.RPAREN, "Expected ')' to close the '@paginate' arguments.")
+
+        if(pageNumberExpression == null) {
+            throw ParseException(
+                "Directive '@paginate' requires the page number, e.g. '@paginate(products as page by 10, page = currentPage)'.",
+                sourceLocation = sourceLocation
+            )
+        }
+
         consume(TokenType.LBRACE, "Directive '@paginate' requires a block, e.g. '@paginate(products as page by 10) { ... }'.", sourceLocation)
         val block = parseBlock("paginate", sourceLocation)
 
@@ -286,7 +295,14 @@ internal class SiluetParser(
             )
         }
 
-        sectionSchema = Json.decodeFromString<SectionSchema>(builder.toString()) //TODO proper errors
+        sectionSchema = try {
+            Json.decodeFromString<SectionSchema>(builder.toString())
+        } catch (e: SerializationException) {
+            throw ParseException(
+                "Invalid JSON in '@schema': ${e.message}",
+                sourceLocation = sourceLocation
+            )
+        }
     }
 
     private fun parseCustomDirective(

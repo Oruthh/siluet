@@ -13,6 +13,9 @@ import dev.siluet.SourceLocation
  * the property and tells what to do instead, including the filters that accept a value that cannot be printed;
  * [sourceLocation] points at the expression in the view.
  *
+ * Also thrown when a map printed inside a tag holds an attribute that must be written in the view, such as `onclick` or
+ * `href`, and by [dev.siluet.loader.FileSystemSiluetAssetLoader] for a file outside the theme directory.
+ *
  * @param message Message explaining which class or property is not readable or printable and what to do instead.
  * @property sourceLocation Location of the expression in the view, or `null` when thrown outside a render.
  * @see dev.siluet.security.SecurityConfig

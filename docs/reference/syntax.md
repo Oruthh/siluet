@@ -163,7 +163,7 @@ HTML escaping does not protect a value inside JavaScript or CSS: a `\` at the en
 | Where | Example | Printed as |
 | :--- | :--- | :--- |
 | JavaScript code: `<script>` of any `type`, JSON-LD included, `<script>` in SVG and event handler attributes (`on…`) | <span v-pre>`var id = {{ product.id }};`</span> | A JavaScript literal, the same as with the [`json`](/reference/filters#json) filter: `"text"`, `42`, `true`, `null`, `[…]`, `{…}` |
-| A JavaScript string or template literal | <span v-pre>`var a = "Hello {{ name }}";`</span> | The text without quotes; quotes, `\`, `<`, `>`, `&`, `` ` ``, `$`, line breaks and other control characters are written as `\uXXXX`. In a template literal a `$` right before the print is text: <span v-pre>`` `Total: ${{ total }}` ``</span> with `12` prints `` `Total: $12` ``. |
+| A JavaScript string or template literal | <span v-pre>`var a = "Hello {{ name }}";`</span> | The text without quotes; quotes, `\`, `<`, `>`, `&`, `` ` ``, `$`, line breaks and other control characters, and a `{` at the start of the value, are written as `\uXXXX`. In a template literal a `$` right before the print is text: <span v-pre>`` `Total: ${{ total }}` ``</span> with `12` prints `` `Total: $12` ``. |
 | A CSS value: `<style>`, `<style>` in SVG and `style` attributes | <span v-pre>`color: {{ block.color }};`</span> | Colors, numbers with units, names and `rgb()`, `rgba()`, `hsl()`, `hsla()`, `var()`, separated by spaces, commas or `/`. Any other value fails the render. |
 | A CSS string | <span v-pre>`font-family: "{{ block.font }}";`</span> | The text without quotes; punctuation such as quotes, `\`, `<`, `>`, `/` and `*` is written as `\HEX ` |
 
@@ -193,7 +193,7 @@ These prints fail when the view loads, even in a branch that does not run:
 | In `url(…)` without quotes or in the string of `@import` | See [Printing Values in URLs](#printing-values-in-urls); quoted URLs are encoded there |
 | With `json` in a JavaScript string or in CSS | `json` adds quotes of its own, which would end the string |
 | In `srcdoc` | Its value is a whole HTML page; use `rawHTML` for HTML you trust. The browser decodes character references when it parses that page, so content only escaped for text — a filter's `SafeHTML` such as [`markdown`](/plugins/markdown) — is **not** safe here; put only HTML you fully control in `srcdoc`. |
-| Right after `&` in an event handler or in `<script>` in SVG, e.g. <span v-pre>`'/list?a=1&{{ filter }}'`</span> | The value could complete a character reference such as `&#39;`, which the browser decodes before it runs the code. Print the name and the value apart: <span v-pre>`'/list?a=1&' + {{ filter }}`</span> |
+| Right after `&` in an event handler or in `<script>` in SVG, e.g. <span v-pre>`'/list?a=1&{{ filter }}'`</span> | The value could complete a character reference such as `&#39;`, which the browser decodes before it runs the code. End the string after `&` and add the value with `+`: <span v-pre>`'/list?a=1&' + {{ filter }}`</span> |
 | Next to a character reference such as `&quot;` or `&#39;` in the same event handler, `style` attribute or `<script>` and `<style>` in SVG | The browser decodes the reference before it runs the code, so Siluet cannot tell where a string starts; write the character itself, e.g. <span v-pre>`onclick="greet('{{ name }}')"`</span> |
 
 ::: warning Limits
@@ -251,6 +251,7 @@ val siluet = Siluet {
 | :--- | :--- |
 | At the start of a URL, followed by `:` (also after a tab or a line break), e.g. <span v-pre>`href="{{ proto }}://{{ host }}"`</span> | The scheme would be added after Siluet checked the value. Print the whole URL instead. |
 | At the start of a URL, followed by a character reference other than `&amp;`, e.g. <span v-pre>`href="{{ proto }}&#58;…"`</span> | The browser turns `&#58;` into `:` before it reads the URL. Write the character itself. |
+| After a scheme that is not [allowed](#allowed-schemes), e.g. <span v-pre>`href="javascript:show('{{ id }}')"`</span> or <span v-pre>`href="data:text/html,{{ text }}"`</span> | The browser decodes such an address before it runs or opens it, so URL encoding does not protect it. Use an event handler or a `<script>` instead of `javascript:`. The address without a print, such as `href="javascript:void(0)"`, is left as written. |
 | In `url(…)` without quotes, e.g. <span v-pre>`url({{ block.image }})`</span> | Write <span v-pre>`url("{{ block.image }}")`</span>, so the value cannot end the `url(` |
 | In the string of `@import` | It loads a whole stylesheet |
 | In `to`, `from`, `by` or `values` of SVG `<animate>` and `<set>` | An animation can set `href` of its parent to a `javascript:` address. Use `rawHTML` for values you trust. |
@@ -316,7 +317,7 @@ Arrays include primitive arrays such as `IntArray`. A `Sequence` (or an `Iterabl
 
 ## Directives
 
-A directive starts with `@` followed by its name and always takes parentheses, even without arguments, e.g. `@alert()`. Block directives wrap content in `{ }` after the parentheses. Only `@else` and `@schema` take a block without parentheses:
+A directive starts with `@` followed by its name and always takes parentheses, even without arguments, e.g. `@alert()`. Block directives wrap content in `{ }` after the parentheses. Only `@else` and `@schema` take a block without parentheses. `@schema` is reserved for describing the settings of a section to a theme editor, which is planned; for now its JSON is read but not used. JSON that cannot be read fails when the view is loaded.
 
 ```html
 @if(user) {
@@ -349,7 +350,7 @@ Siluet understands the structure of the HTML around your template code. Directiv
 | Text between tags | ✓ | ✓ | copied as written |
 | Inside a tag (`<div ...>`) | ✓ | ✓ | copied as written |
 | HTML comments (`<!-- ... -->`) | ✓ | ✓ | copied as written |
-| Attribute values (`"..."`, `'...'`, unquoted) | ✓ | – | copied verbatim |
+| Attribute values (`"..."`, `'...'`, unquoted) | ✓, only in quotes | – | copied verbatim |
 | `<style>` and `<script>` | ✓ | – | copied verbatim |
 | `<textarea>`, `<title>`, `<iframe>`, `<noscript>`, `<noembed>`, `<noframes>`, `<xmp>` | ✓ | ✓ | copied as written; tags and comments inside are text |
 
@@ -448,7 +449,7 @@ In attribute values, `<style>` and `<script>`, escapes are **not** processed: ev
 </script>
 ```
 
-This renders <span v-pre>`const template = "{{ name }}";`</span>. Prints inside a JavaScript comment fail when the view loads, so keep such notes outside the script.
+JavaScript reads the string as <span v-pre>`{{ name }}`</span>. In the page a `{` at the start of a printed value is written as `\u007B`, which means the same. Prints inside a JavaScript comment fail when the view loads, so keep such notes outside the script.
 
 ---
 
@@ -494,6 +495,9 @@ Syntax errors are reported when a view is compiled, with the file, line and colu
 | `Character references such as &quot; can't be used next to printed values in JavaScript or CSS; …` | the print, or the `&` when the reference comes after the print |
 | `A value can't be printed right after '&', …` | the `&` |
 | `The 'json' filter can't be used inside a JavaScript string: …` (also `The 'json' filter can't be used in CSS.`) | the printed expression |
+| `Invalid JSON in '@schema': …` | the `@schema` directive |
+| `The 'json' filter returns SafeHTML, which would be printed as raw attributes in a tag …` (also `The 't' filter …`) | the printed expression |
+| `URL scheme 'javascript' is not allowed in 'href'. …` | the printed expression |
 | `Values can't be printed in 'srcdoc'. Use rawHTML for HTML you trust.` | the printed expression |
 | `Values can't be printed in 'values' of <animate>. Use rawHTML for values you trust.` (also `to`, `from`, `by` and `<set>`) | the printed expression |
 

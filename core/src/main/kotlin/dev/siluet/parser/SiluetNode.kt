@@ -59,7 +59,7 @@ internal data class PaginateNode(
     val collectionExpression: ExpressionNode,
     val variableName: String,
     val pageSizeExpression: ExpressionNode,
-    val pageNumberExpression: ExpressionNode?,
+    val pageNumberExpression: ExpressionNode,
     val body: List<SiluetNode>,
     override val sourceLocation: SourceLocation,
 ) : SiluetNode

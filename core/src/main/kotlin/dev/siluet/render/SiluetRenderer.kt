@@ -553,39 +553,24 @@ internal class SiluetRenderer(
 
         val pageSize = (rawPageSize as? Number)?.toInt()?.coerceAtLeast(1) ?: 10
 
-        val requestedPage = if (node.pageNumberExpression != null){
-            (session.evaluator.evaluate(node.pageNumberExpression) as? Number)?.toInt()
-                ?: throw RenderException(
-                    "Page must be a integer",
-                    sourceLocation = node.pageNumberExpression.sourceLocation
-                )
-        } else {
-            //TODO are we sure that we want to left this?
-            (session.evaluationContext.variableOrNull("currentPage") as? Number)?.toInt()
-                ?: (session.evaluationContext.variableOrNull("pageNumber") as? Number)?.toInt()
-                ?: 1
-        }
+        val requestedPage = (session.evaluator.evaluate(node.pageNumberExpression) as? Number)?.toInt()
+            ?: throw RenderException(
+                "Page must be an integer",
+                sourceLocation = node.pageNumberExpression.sourceLocation
+            )
 
         val currentPage = requestedPage.coerceAtLeast(1)
 
         val paginationContext = when(rawCollection) {
-            is PaginationSource<*> -> {
-                rawCollection.fetchPage(currentPage, pageSize)
-            }
-            is List<*> -> {
-                val offset = ((currentPage - 1L) * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                val pagedSlice = rawCollection.drop(offset).take(pageSize)
-                PaginationContext.of(pagedSlice, currentPage, pageSize, rawCollection.size)
-            }
-            is Sequence<*> -> {
-                val offset = ((currentPage - 1L) * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                val pagedSlice = rawCollection.drop(offset).take(pageSize).toList()
-                PaginationContext.of(pagedSlice, currentPage, pageSize)
-            }
-            else -> {
-                //TODO maybe we should throw a exception instead of passing empty list?
-                PaginationContext.of(emptyList(), currentPage, pageSize, 0)
-            }
+            null -> PaginationContext.of(emptyList(), currentPage, pageSize, 0)
+            is PaginationSource<*> -> rawCollection.fetchPage(currentPage, pageSize)
+            is Collection<*> -> paginate(rawCollection, currentPage, pageSize)
+            is Array<*> -> paginate(rawCollection.asList(), currentPage, pageSize)
+            else -> throw RenderException(
+                "Value of type '${rawCollection.javaClass.name}' cannot be used in @paginate. " +
+                        "Pass a list, another collection or an array, or a PaginationSource that loads one page.",
+                sourceLocation = node.sourceLocation
+            )
         }
 
         session.evaluationContext.pushScope()
@@ -667,8 +652,13 @@ internal class SiluetRenderer(
             is Array<*> -> value.asIterable()
             is Map<*, *> -> value.entries
             is Sequence<*> -> value.asIterable()
-            else -> throw IllegalArgumentException("Value of type '${value::class.simpleName}' cannot be iterated in @for")
+            else -> throw IllegalArgumentException("Value of type '${value.javaClass.name}' cannot be iterated in @for")
         }
+    }
+
+    private fun paginate(items: Collection<*>, currentPage: Int, pageSize: Int): PaginationContext<*> {
+        val offset = ((currentPage - 1L) * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return PaginationContext.of(items.drop(offset).take(pageSize), currentPage, pageSize, items.size)
     }
 
     private fun printableName(value: Any, location: SourceLocation): String {

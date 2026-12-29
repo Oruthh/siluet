@@ -51,7 +51,7 @@ class SiluetParserErrorLocationTest {
 
     @Test
     fun `paginate without a block points at the directive name`() {
-        assertError("@paginate(items as p by 2) x", "Directive '@paginate' requires a block", line = 1, column = 2)
+        assertError("@paginate(items as p by 2, page = 1) x", "Directive '@paginate' requires a block", line = 1, column = 2)
     }
 
     @Test
@@ -67,6 +67,15 @@ class SiluetParserErrorLocationTest {
             """@component("card", title = a, "oops")""",
             "'@component' takes the component name followed by named arguments only",
             line = 1, column = 31
+        )
+    }
+
+    @Test
+    fun `paginate without the page number points at the directive name`() {
+        assertError(
+            "<div>\n  @paginate(items as p by 2) {x}\n</div>",
+            "Directive '@paginate' requires the page number",
+            line = 2, column = 4
         )
     }
 

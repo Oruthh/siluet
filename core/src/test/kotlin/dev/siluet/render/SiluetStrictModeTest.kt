@@ -103,7 +103,7 @@ class SiluetStrictModeTest {
 
     @Test
     fun `argument not passed to a component is undefined inside it`() {
-        val exception = renderError("""@paginate(products as page by 1) {@component("scope-page")}""")
+        val exception = renderError("""@paginate(products as page by 1, page = 1) {@component("scope-page")}""")
 
         assertEquals("Undefined variable 'page'", exception.message)
         assertTrue(
@@ -178,10 +178,10 @@ class SiluetStrictModeTest {
     }
 
     @Test
-    fun `pagination works without page variables in the model`() {
+    fun `pagination works with a page number written in the view`() {
         assertEquals(
             "<i>1/2</i>",
-            render("""@paginate(products as page by 1) {<i>{{ page.currentPage }}/{{ page.totalPages }}</i>}""")
+            render("""@paginate(products as page by 1, page = 1) {<i>{{ page.currentPage }}/{{ page.totalPages }}</i>}""")
         )
     }
 

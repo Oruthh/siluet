@@ -55,7 +55,7 @@ internal class ViewValidator(
             is PaginateNode -> {
                 validateExpression(node.collectionExpression)
                 validateExpression(node.pageSizeExpression)
-                node.pageNumberExpression?.let(::validateExpression)
+                validateExpression(node.pageNumberExpression)
                 validate(node.body)
             }
             is ComponentNode -> {

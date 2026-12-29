@@ -107,6 +107,10 @@ class SiluetTheme internal constructor(
      * @throws IllegalArgumentException If no page is registered for the class of [model] or any of its superclasses.
      * @throws SiluetTemplateNotFoundException If this theme has no template for the page.
      * @throws SiluetViewException If rendering fails at a position in an HTML view.
+     * @throws dev.siluet.exception.SiluetSecurityException If a template reads or prints an object it may not.
+     * @throws dev.siluet.exception.SiluetLocaleException If a locale file the render needs is invalid.
+     * @throws dev.siluet.exception.SiluetLocaleNotFoundException If the render needs a translation and no locale file of
+     * the fallback chain exists.
      * @throws SiluetBlueprintException If the template or a section group it uses is invalid, names an invalid
      * layout or section, or names a layout that does not exist.
      */
@@ -149,6 +153,10 @@ class SiluetTheme internal constructor(
      * or render attributes.
      * @return The fully rendered HTML string.
      * @throws SiluetViewException If rendering fails at a position in an HTML view.
+     * @throws dev.siluet.exception.SiluetSecurityException If a template reads or prints an object it may not.
+     * @throws dev.siluet.exception.SiluetLocaleException If a locale file the render needs is invalid.
+     * @throws dev.siluet.exception.SiluetLocaleNotFoundException If the render needs a translation and no locale file of
+     * the fallback chain exists.
      * @throws SiluetBlueprintException If the template or a section group it uses is invalid, names an invalid
      * layout or section, or names a layout that does not exist.
      * @throws SiluetTemplateNotFoundException If the template does not exist or [templateName] is not a valid name.

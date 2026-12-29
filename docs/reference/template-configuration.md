@@ -57,7 +57,7 @@ Sections are the primary building blocks of your UI. A section can define its ow
 
 * **`name`** *(String, required)*: The name of the HTML file in the `sections/` directory to render.
 
-* **`properties`** *(Object, optional)*: Values passed to the section's view: text, numbers, booleans, lists and objects. See section 4, Properties and Data Types.
+* **`properties`** *(Object, optional)*: Values passed to the section's view: text, numbers, booleans, lists and objects. See [Properties and Data Types](#_4-properties-and-data-types).
 
 * **`blocks`** *(Object, optional)*: A dictionary of child blocks nested within this section.
 

@@ -11,7 +11,7 @@ package dev.siluet.html
  */
 object HTMLEscape {
     /**
-     * Returns [input] as text that is safe to put into HTML content and attribute values.
+     * Returns [input] as text that is safe to put into HTML content and quoted attribute values.
      *
      * - `null` gives an empty string.
      * - [SafeHTML] is returned as it is, without escaping, the same way it is printed in a template.

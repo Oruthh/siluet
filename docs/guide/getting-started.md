@@ -4,7 +4,7 @@ Siluet is a component and section-driven templating engine for Kotlin. It separa
 
 ### Project Structure Overview
 
-Siluet resolves templates using an asset loader. While the built-in loader fetches from your project resources (e.g., `src/main/resources/theme/`), you can easily implement a custom loader to fetch templates from anywhere—such as a database, network API, or external file system.
+Siluet resolves templates using an asset loader. Two loaders are built in: one reads a theme from your project resources (e.g., `src/main/resources/theme/`), the other from a [directory on disk](/reference/extending#themes-on-disk). To read themes from anywhere else, such as a database or a network API, implement a [custom loader](/reference/extending#custom-asset-loaders).
 
 Here is an example of a simple storefront setup using the resource loader:
 
@@ -261,6 +261,8 @@ A variable or property that exists but holds `null` is allowed: it prints nothin
 
 A translation key is reported only when no locale file of the [fallback chain](/reference/i18n#fallback-chain) defines it, including the default locale's. A key missing only from, say, `pt-BR.json` is taken from `pt.json` or `en.json` without an error. See [Missing Keys in Strict Mode](/reference/i18n#missing-keys-in-strict-mode).
 
+Strict mode also fails on values that are otherwise left out or replaced: a [translation parameter](/reference/i18n#parameters) that is not passed, an address with a scheme that is [not allowed](/reference/syntax#allowed-schemes) and an [invalid attribute name](/reference/syntax#printing-values-in-tags-and-attributes) printed inside a tag.
+
 The `default` filter does not hide a variable that does not exist, because that is usually a typo. Components see only the arguments passed to them, so in strict mode every argument a component uses must be passed, e.g. `@component("productCard", item = product, showBadge = false)`.
 
 A `Siluet` instance and its themes are thread-safe. Create them once (e.g., at application startup) and share them across requests, so that compiled templates are reused from the cache. See [Themes & Caching](/guide/themes) for serving several themes from one engine and for picking up changed files at runtime.
@@ -306,7 +308,7 @@ Here we configure a "Features Grid" section with custom `properties` (a numeric 
 }
 ```
 
-*(For a deep dive into configuration options, see the **Template Configuration Reference**).*
+For all options, see [Template Configuration](/reference/template-configuration).
 
 ### B. Layout Skeleton (`layouts/shop.html`)
 
@@ -473,6 +475,7 @@ Encapsulated UI fragments accepting local arguments passed from parent sections.
 
 ## 3. Next Steps
 
+- [Pages](/guide/pages): register each page with the class of its model.
 - [Themes & Caching](/guide/themes): one engine for many themes, cache limits and reloading changed assets.
 - [Template Syntax](/reference/syntax): expressions, escaping and where template syntax is active.
 - [Directives](/reference/directives) and [Built-in Filters](/reference/filters): everything you can use in views.
@@ -483,3 +486,4 @@ Encapsulated UI fragments accepting local arguments passed from parent sections.
 - [XSS Protection](/reference/xss): what Siluet does with values typed by users, and where authors of views have to be careful.
 - [Extending Siluet](/reference/extending): custom filters, directives, plugins and asset loaders.
 - [Error Handling](/reference/errors): exceptions and error messages.
+- Official plugins: [Money](/plugins/money), [Markdown](/plugins/markdown) and [Ktor](/plugins/ktor).

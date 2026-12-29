@@ -43,7 +43,7 @@ class SiluetUnclosedBlockTest {
 
     @Test
     fun `unclosed paginate block is reported at the paginate`() {
-        assertUnclosed("@paginate(items as p by 2) {\n  x", name = "paginate", line = 1, column = 2)
+        assertUnclosed("@paginate(items as p by 2, page = 1) {\n  x", name = "paginate", line = 1, column = 2)
     }
 
     @Test

@@ -144,6 +144,7 @@ These types can be read without any configuration:
 | `Boolean`, `Char` | nothing to read, but never forbidden |
 | `java.time` and `kotlin.time` values | their getters, e.g. `date.year`, `date.dayOfWeek` |
 | `Locale`, `UUID`, `Currency` | their getters, e.g. `currency.currencyCode` |
+| Entries of a map in `@for` | `key` and `value` |
 | Any enum | `name` and `ordinal`; its own getters need `@SiluetModel` on the enum |
 | Siluet's own objects | `$localization`, `section`, `block`, pagination |
 | [Global objects](/reference/extending#global-objects) you register | the same rules as the model: `$shop.name` needs `@SiluetModel` on the class of `$shop` or `allow(...)` |
@@ -153,11 +154,11 @@ Atomic numbers such as `AtomicInteger` are not included: their getters, e.g. `an
 ### Collections, Arrays and Maps
 
 - **Lists, sets, other collections and arrays** can be iterated with `@for` and have `size` and `empty`, computed by Siluet: <span v-pre>`{{ cart.items.size }}`</span>, `@if(cart.items.empty)`. They expose no other properties.
-- **Maps** are read by key: <span v-pre>`{{ settings.theme }}`</span> returns `settings["theme"]`.
-- **Elements and values** are checked when their properties are read: a list of unannotated objects can be iterated, but reading `item.name` fails.
+- **Maps** are read by key: <span v-pre>`{{ settings.theme }}`</span> returns `settings["theme"]`. `@for` iterates them over their entries.
+- **Elements and values** are checked when their properties are read: a list of unannotated objects can be iterated, but reading `item.name` fails. The same applies to the values of a map: in [`@for`](/reference/directives#for), `entry.key` and `entry.value` are always readable, but `entry.value.name` is checked.
 
 ::: warning
-Keys of a `Map` in the model are always readable. Do not put data that templates must not see into maps passed to the model.
+All keys and values of a `Map` in the model are readable: by key, with `@for` and with the [`json`](/reference/filters#json) filter. Only objects among the values stay protected. Do not put data that templates must not see into maps passed to the model.
 :::
 
 ---

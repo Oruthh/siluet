@@ -4,8 +4,9 @@ import kotlin.reflect.KType
 import kotlin.reflect.typeOf
 
 /**
- * Declares the parameters of a filter: the base of [dev.siluet.filter.SiluetFilter] and
- * [dev.siluet.filter.FilterBuilder].
+ * Declares the parameters of a filter or directive: the base of [dev.siluet.filter.SiluetFilter],
+ * [dev.siluet.filter.FilterBuilder], [dev.siluet.directive.SiluetDirective] and
+ * [dev.siluet.directive.DirectiveBuilder].
  *
  * Each call declares one parameter and returns its typed key, in declaration order. A parameter is either
  * positional (`truncate(80)`) or named (`money(display = "code")`), never both; it is required, or optional with a
@@ -189,12 +190,12 @@ abstract class ParamDeclarations internal constructor() {
     }
 
     /**
-     * Declares that the filter takes named arguments it doesn't declare, each converted to [T] like a parameter:
+     * Declares that the filter or directive takes named arguments it doesn't declare, each converted to [T] like a parameter:
      * `namedRest<Any?>("params")` for the placeholders of a translation, `namedRest<String>("values")` for
      * replacements by name.
      *
-     * Without it, a named argument that is not declared fails when the view is loaded. A filter declares at most one
-     * rest; declared named parameters never go into it. Use `Any?` to take every value as it is, `null` included.
+     * Without it, a named argument that is not declared fails when the view is loaded. At most one rest can be
+     * declared; declared named parameters never go into it. Use `Any?` to take every value as it is, `null` included.
      *
      * @param name Name used in the signature and in docs; templates never write it.
      * @param options Optional details, e.g. `{ description = "..." }`.

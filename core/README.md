@@ -1,126 +1,109 @@
 # Module core
 
-Core execution engine and foundational abstractions for the **Siluet** templating system.
+The engine of [Siluet](https://siluet.dev/): it compiles HTML views and JSON templates into a syntax tree, caches them per theme and renders pages from them.
 
-The `:core` module provides compilation, AST parsing, runtime evaluation, security sandboxing, and caching primitives for dynamic HTML rendering.
-
-**Key Features**
-
-- **Orchestrated Templates:** Render composite pages configured via JSON definitions (`templates/<name>.json`), binding layouts, dynamic sections, and section groups.
-
-- **Template Model Security:** Templates read only classes annotated with `@SiluetModel`, types allowed with `security { allow(...) }` and safe value types; `@SiluetIgnore` hides single properties.
-
-- **Extensible Architecture:** First-class support for custom pipe filters (`Filter`), tag/block directives (`Directive`), value adapters that map application types to the types filters understand (`ValueAdapter`), and modular extensions (`SiluetPlugin`).
-
-- **Themes & Caching:** One engine serves one or many themes (`SiluetTheme`), e.g. one per tenant. Each theme has its own asset loader, translations and a bounded, thread-safe cache of compiled views, templates and section groups, with per-theme and engine-wide limits, LRU and idle eviction (`CacheConfig`).
-
-- **Pluggable Asset Loading:** Storage-agnostic asset resolution (`SiluetAssetLoader`) supporting classpath resources (`ResourceSiluetAssetLoader`), local filesystems, or remote stores.
-
-- **Pagination & Context Primitives:** Native data structures (`PaginationContext`, `PaginationSource`) and execution state (`RenderContext`) with locale and timezone awareness and typed render attributes (`RenderAttributeKey`, `RenderAttributes`) for per-theme and per-request settings of filters, directives and plugins.
+This is the API reference. Guides and the template syntax are described in the [documentation](https://siluet.dev/).
 
 **Quick Start**
 
-**1. Engine Initialization**
+**1. Engine**
 
-Configure an engine instance using the `Siluet` companion factory. Everything configured here is shared by all themes:
+Create the engine once with `Siluet { }`. Everything configured here is shared by all themes:
 
 ```kotlin
 import dev.siluet.Siluet
+import dev.siluet.directive.DirectiveBodyUsage
 import dev.siluet.loader.ResourceSiluetAssetLoader
 import java.time.ZoneId
 import java.util.Locale
-import kotlin.time.Duration.Companion.minutes
+
+enum class AlertType { INFO, WARNING, ERROR }
 
 val siluet = Siluet {
-    // Guard against runaway iterations
-    maxLoopIterations = 1_000
+    defaultLocale = Locale.ENGLISH
 
-    // Limit the theme caches
-    cache {
-        maxEntriesPerTheme = 500
-        maxTotalEntries = 50_000
-        evictIdleThemesAfter = 30.minutes
-    }
-
-    // Register custom filters
+    // {{ title | shout(mark = "?") }}
     filter<String>("shout") {
         val mark = named("mark", default = "!")
         apply { value, _ -> value.uppercase() + args[mark] }
     }
 
-    // Register custom directives
-    directive("alert") { args, namedArgs, body, _, out ->
-        val level = args.firstOrNull() ?: "info"
-        val content = body?.invoke() ?: ""
-        out.append("""<div class="alert alert-$level">$content</div>""")
+    // @alert("warning") { ... }
+    directive("alert") {
+        body = DirectiveBodyUsage.REQUIRED
+        val type = positional("type", default = AlertType.INFO)
+        apply { body, _, out ->
+            out.append("""<div class="alert alert-${args[type].name.lowercase()}">""")
+            out.append(body!!())
+            out.append("</div>")
+        }
     }
 }
 ```
 
 **2. Theme**
 
+A theme reads its templates, views and translations through an asset loader:
+
 ```kotlin
-// Specify where templates, layouts, components and translations are loaded from
 val theme = siluet.theme {
-    assetLoader = ResourceSiluetAssetLoader(prefix = "theme")
+    assetLoader = ResourceSiluetAssetLoader("theme")
 }
 ```
 
 **3. Rendering**
 
 ```kotlin
-// Render an orchestrated template defined in theme/templates/home.json
-val pageHtml = theme.render("home", viewModel) {
+// renders theme/templates/home.json
+val html = theme.render("home", model) {
     locale = Locale.US
     zoneId = ZoneId.of("America/New_York")
 }
 ```
 
-A `Siluet` instance and its themes are thread-safe and are meant to be shared: create them once and reuse them for all renders. After an asset changes at runtime, call `theme.invalidate(SiluetAssetType.SECTION, "hero")` or `theme.clearCache()`.
+The engine and its themes are thread-safe: create them once and reuse them for all renders. After an asset changes at runtime, call `theme.invalidate(SiluetAssetType.SECTION, "hero")` or `theme.clearCache()`.
 
-**Architecture & Concepts**
+**Template Models**
 
-**Compilation & Caching**
-
-1. **Source Loading:** The theme's `SiluetAssetLoader` locates the raw markup or JSON definition.
-2. **Lexing & Parsing:** The raw source is transformed into an abstract syntax tree.
-3. **Caching:** The compiled view is stored in the theme's bounded cache (LRU eviction, per-theme and engine-wide limits set via `cache { }`) to eliminate parsing overhead on subsequent renders. Parsed JSON templates, section groups and translations are cached the same way. An evicted entry is compiled again on next use.
-4. **Evaluation:** `RenderContext` and the reflection-based property accessor bind model data to the AST, outputting the final string.
-
-```text
-Template Source ──▶ Lexer & Parser ──▶ Compiled view (AST) ──▶ Theme cache
-                                             │
-Model Data + RenderContext ──────────────────┴─────────────▶ Rendered Output
-```
-
-**Template Model Security**
-
-Template expressions read properties via getters, and templates may read only classes marked as template models. Reading any other object throws a `SiluetSecurityException` that points at the expression in the view:
+Templates read only classes marked as template models. Reading any other object fails the render with a `SiluetSecurityException` that points at the expression in the view:
 
 ```kotlin
 @SiluetModel
 data class AccountView(val login: String, @SiluetIgnore val email: String)
 
-val engine = Siluet {
+val siluet = Siluet {
     security {
         allow(MonetaryAmount::class) // a library type that cannot be annotated
     }
 }
 ```
 
-**Package Overview**
+**How a Page Is Rendered**
 
-| Package | Primary Role |
+1. The `SiluetAssetLoader` of the theme loads the JSON template, its layout and its sections.
+2. Views are parsed into a syntax tree and checked: unknown filters, wrong arguments and values printed in unsafe places fail here.
+3. The result is kept in the cache of the theme, limited per theme and for the whole engine (`cache { }`).
+4. The tree is rendered with the model and the `RenderContext`. Every printed value is encoded for the place it stands in: HTML, JavaScript, CSS or a URL.
+
+**Packages**
+
+| Package | What it holds |
 | :--- | :--- |
-| [`dev.siluet`](dev.siluet/index.html) | Root entry point (`Siluet`, `SiluetConfig`) and source locations. |
-| [`dev.siluet.theme`](dev.siluet.theme/index.html) | Themes (`SiluetTheme`) and their configuration (`SiluetThemeConfig`): rendering, cache invalidation and statistics. |
-| [`dev.siluet.cache`](dev.siluet.cache/index.html) | Cache limits (`CacheConfig`) and cache statistics (`SiluetCacheStats`). |
-| [`dev.siluet.filter`](dev.siluet.filter/index.html) | Expression pipe transformation contract (`Filter`). |
-| [`dev.siluet.directive`](dev.siluet.directive/index.html) | Statement/block directive contract (`Directive`). |
-| [`dev.siluet.render`](dev.siluet.render/index.html) | Render context (`RenderContext`) with locale and time zone. |
-| [`dev.siluet.reflect`](dev.siluet.reflect/index.html) | Property resolution (`PropertyAccessor`, `PropertyLookup`). |
-| [`dev.siluet.security`](dev.siluet.security/index.html) | Which objects templates may read: `SecurityConfig` for `Siluet { security { allow(...) } }`. |
-| [`dev.siluet.security.annotation`](dev.siluet.security.annotation/index.html) | Template model annotations: `@SiluetModel`, `@SiluetIgnore`. |
-| [`dev.siluet.loader`](dev.siluet.loader/index.html) | Asset discovery contracts (`SiluetAssetLoader`), classpath loader (`ResourceSiluetAssetLoader`) and asset kinds (`SiluetAssetType`). |
-| [`dev.siluet.pagination`](dev.siluet.pagination/index.html) | Paginated data wrappers (`PaginationContext`) and page fetching abstractions (`PaginationSource`). |
-| [`dev.siluet.plugin`](dev.siluet.plugin/index.html) | Modular plugin contract (`SiluetPlugin`) for bundling filters, directives, and configuration. |
+| [`dev.siluet`](dev.siluet/index.html) | The engine (`Siluet`), its configuration (`SiluetConfig`) and `SourceLocation`. |
+| [`dev.siluet.theme`](dev.siluet.theme/index.html) | Themes: `SiluetTheme` and `SiluetThemeConfig`. |
+| [`dev.siluet.page`](dev.siluet.page/index.html) | Page types registered with the class of their model (`SiluetPage`). |
+| [`dev.siluet.loader`](dev.siluet.loader/index.html) | Asset loaders: `SiluetAssetLoader`, `ResourceSiluetAssetLoader`, `FileSystemSiluetAssetLoader`. |
+| [`dev.siluet.cache`](dev.siluet.cache/index.html) | Cache limits (`CacheConfig`) and statistics (`SiluetCacheStats`). |
+| [`dev.siluet.render`](dev.siluet.render/index.html) | `RenderContext` with locale and time zone, and `SiluetPrintable`. |
+| [`dev.siluet.render.attribute`](dev.siluet.render.attribute/index.html) | Render attributes: settings per theme or render for filters and directives. |
+| [`dev.siluet.filter`](dev.siluet.filter/index.html) | Custom filters: `SiluetFilter` and `FilterBuilder`. |
+| [`dev.siluet.directive`](dev.siluet.directive/index.html) | Custom directives: `SiluetDirective` and `DirectiveBuilder`. |
+| [`dev.siluet.declaration`](dev.siluet.declaration/index.html) | Parameters and signatures shared by filters and directives. |
+| [`dev.siluet.locale`](dev.siluet.locale/index.html) | Translation tags: `SiluetTranslationTag` and `TranslationTagBuilder`. |
+| [`dev.siluet.adapter`](dev.siluet.adapter/index.html) | Value adapters, which convert application types for filters. |
+| [`dev.siluet.plugin`](dev.siluet.plugin/index.html) | `SiluetPlugin`, a reusable bundle of the above. |
+| [`dev.siluet.html`](dev.siluet.html/index.html) | `HTMLEscape` and `SafeHTML` for filters and directives that write markup. |
+| [`dev.siluet.security`](dev.siluet.security/index.html) | `SecurityConfig` for `security { allow(...) }`. |
+| [`dev.siluet.security.annotation`](dev.siluet.security.annotation/index.html) | `@SiluetModel` and `@SiluetIgnore`. |
+| [`dev.siluet.pagination`](dev.siluet.pagination/index.html) | Pages of a list for `@paginate`: `PaginationContext` and `PaginationSource`. |
+| [`dev.siluet.exception`](dev.siluet.exception/index.html) | Exceptions thrown when a page cannot be rendered. |

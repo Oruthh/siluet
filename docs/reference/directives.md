@@ -40,7 +40,18 @@ Iterates over collections or iterables. This is commonly used for rendering list
 </ul>
 ```
 
-**Supported sources:** collections and any `Iterable`, arrays, maps (iterated over their entries) and Kotlin `Sequence`. A `null` value renders nothing.
+**Supported sources:** collections and any `Iterable`, arrays of objects such as `Array<String>`, maps and Kotlin `Sequence`. A `null` value renders nothing. Any other value, including a primitive array such as `IntArray`, fails the render; convert a primitive array with `toList()`.
+
+A map is iterated over its entries, each with a `key` and a `value`:
+
+```html
+@for(entry in product.attributes) {
+    <dt>{{ entry.key }}</dt>
+    <dd>{{ entry.value }}</dd>
+}
+```
+
+When the values are objects, their properties follow the usual [security rules](/reference/security#collections-arrays-and-maps): `entry.value.name` needs `@SiluetModel` on the class of the value.
 
 Lazy sources such as a `Sequence`, a stream or a database cursor are traversed exactly once, so single-use sequences are safe to pass to the model.
 
@@ -132,6 +143,18 @@ The mapped alias (in this case, `page`) exposes a rich context object, giving yo
 
 **Syntax:** `@paginate(list as alias by pageSize, page = currentPageNumber)`
 
+`page` is required and must be a number, so convert a query parameter such as `?p=2` in your application, and use `1` when it is missing. A view without `page = …` fails when it is loaded.
+
+To paginate several lists on one page, give each of them its own page number:
+
+```html
+@paginate(products as page by 12, page = productsPage) { ... }
+
+@paginate(reviews as page by 10, page = reviewsPage) { ... }
+```
+
+A link such as `?reviews=2` replaces the whole query of the address, so include the page of the other list in it: <span v-pre>`href="?products={{ productsPage }}&reviews={{ page.nextPage }}"`</span>.
+
 ```html
 <div class="reviews-section">
     <!-- Paginates the 'allReviews' list, taking 10 items for the 'currentPage' -->
@@ -173,6 +196,38 @@ Inside the `@paginate` block, your alias object provides the following data:
 * `previousPage` / `nextPage`: The exact page numbers for navigation (or null if unavailable).
 
 A page number below 1 shows the first page. A page number after the last page has no `items`, and `currentPage` is the last page.
+
+#### Loading Only One Page
+
+With a list, all items are loaded and the directive picks the ones to show. To read only the current page, e.g. from a database, pass a `PaginationSource` instead. Siluet calls it with the page number, at least 1, and the page size:
+
+```kotlin
+class ReviewSource(private val reviews: ReviewRepository) : PaginationSource<ReviewView> {
+    override fun fetchPage(page: Int, pageSize: Int): PaginationContext<ReviewView> {
+        val items = reviews.find(offset = (page - 1L) * pageSize, limit = pageSize)
+        return PaginationContext.of(items, page, pageSize, totalItems = reviews.count())
+    }
+}
+
+theme.render("reviews", mapOf("allReviews" to ReviewSource(reviews), "currentPage" to 2))
+```
+
+The template stays the same. Always pass `totalItems`: without it, the items of the page are taken for all items and there are no links to other pages.
+
+#### Supported Sources
+
+| Value | Result |
+| :--- | :--- |
+| `List`, `Set` and any other `Collection`, arrays of objects | The items of the requested page |
+| `PaginationSource` | The page it returns |
+| `null` | A page without items |
+| Anything else, e.g. a `Sequence`, a map or a number | The render fails |
+
+A `Sequence` does not know how many items it has, so the number of pages cannot be computed. Convert it with `toList()`, or pass a `PaginationSource` when there are too many items to load:
+
+```text
+Value of type 'kotlin.sequences.GeneratorSequence' cannot be used in @paginate. Pass a list, another collection or an array, or a PaginationSource that loads one page. at /theme/sections/reviews.html:3:6
+```
 
 ## Custom Directives
 

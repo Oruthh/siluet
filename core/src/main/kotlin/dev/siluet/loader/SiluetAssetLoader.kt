@@ -34,6 +34,7 @@ import java.util.Locale
  * ```
  *
  * @see ResourceSiluetAssetLoader
+ * @see FileSystemSiluetAssetLoader
  */
 interface SiluetAssetLoader {
     /**
@@ -96,7 +97,7 @@ interface SiluetAssetLoader {
      *
      * Typically maps to a JSON dictionary named by the locale's BCP 47 language tag
      * ([Locale.toLanguageTag]), e.g. `locales/pt-BR.json`, `locales/zh-Hant.json` or `locales/pl.json`,
-     * containing the translations used by the `t` filter and `t:` properties.
+     * containing the translations used by the `t` filter.
      *
      * Return only the file for this exact locale and `null` when it does not exist; do not fall back to
      * another locale (e.g. from `pt-BR` to `pt`). The theme asks for every locale of its fallback chain

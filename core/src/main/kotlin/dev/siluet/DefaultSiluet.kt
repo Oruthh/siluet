@@ -27,6 +27,9 @@ import java.util.Locale
 import kotlin.reflect.KClass
 import kotlin.time.TimeSource
 
+/**
+ * The [Siluet] engine created by `Siluet { }`. Use the factory instead of creating this class yourself.
+ */
 class DefaultSiluet(
     config: SiluetConfig,
 ) : Siluet {

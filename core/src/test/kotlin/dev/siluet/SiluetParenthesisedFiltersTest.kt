@@ -201,7 +201,7 @@ class SiluetParenthesisedFiltersTest {
     fun `parenthesised filter as the collection of @paginate`() {
         assertEquals(
             "<i>3</i><i>2</i>",
-            render("@paginate((items | reversed) as page by 2) {@for(item in page.items) {<i>{{ item }}</i>}}", mapOf("items" to listOf(1, 2, 3)))
+            render("@paginate((items | reversed) as page by 2, page = 1) {@for(item in page.items) {<i>{{ item }}</i>}}", mapOf("items" to listOf(1, 2, 3)))
         )
     }
 

@@ -7,9 +7,9 @@ import kotlin.reflect.KClass
  *
  * Templates read only classes annotated with [dev.siluet.security.annotation.SiluetModel], the types allowed here
  * and a set of always-readable value types: [String], numbers, [Boolean], `java.time` and `kotlin.time` values,
- * [java.util.Locale], [java.util.UUID], [java.util.Currency], `name` / `ordinal` of enums and Siluet's own template
- * objects. Every call of `security { }` adds to the same settings, so the application and installed plugins can each
- * allow their own types.
+ * [java.util.Locale], [java.util.UUID], [java.util.Currency], `key` / `value` of map entries, `name` / `ordinal` of
+ * enums and Siluet's own template objects. Every call of `security { }` adds to the same settings, so the application and
+ * installed plugins can each allow their own types.
  *
  * ### Example:
  * ```kotlin

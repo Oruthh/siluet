@@ -163,7 +163,7 @@ The planned building blocks:
 - [x] Basic directives (`@if`, `@else`, `@for`, `@sections`, `@component`, `@paginate`)
 - [x] HTML-aware template syntax (inline CSS and JavaScript, JSON-LD, attribute values)
 - [x] Basic text filters (`rawHTML`, `default`, `lowercase`, `uppercase`, `capitalize`, `truncate`)
-- [x] Basic data filters (`date`, `number`, `percent`)
+- [x] Basic data filters (`date`, `number`, `percent`, `json`, `url`, `urlComponent`)
 - [x] Localization: `t` filter with parameters, plural and select messages, locale fallback chain
 - [x] Dynamic section and block properties in templates (`section.properties`, `block.properties`)
 - [x] Kotlin API reference (KDoc)
@@ -177,6 +177,7 @@ The planned building blocks:
 - [x] Filters inside parenthesised expressions (filter arguments, directive arguments, conditions)
 - [x] Global objects registered on the engine, theme or render (`$shop`, `$user`)
 - [x] File system asset loader with themes confined to their directory
+- [x] Official Money plugin (`siluet-money`)
 - [x] Official Ktor integration (`siluet-ktor`)
 - [x] Official Markdown plugin (`siluet-markdown`)
 - [ ] HTML output beautifier and whitespace management
@@ -199,6 +200,8 @@ To build and preview the complete site locally, run from the project root:
 This task installs the NPM dependencies, builds the VitePress site, generates the Dokka API reference, assembles both into `build/site/` and serves it at `http://localhost:3080`.
 
 ## Security
+
+What Siluet does with values typed by users, and where authors of views have to be careful, is described in [XSS Protection](https://siluet.dev/reference/xss.html). Which objects templates may read is described in [Security](https://siluet.dev/reference/security.html).
 
 Please do not report security vulnerabilities in public issues. See [SECURITY.md](SECURITY.md) for how to report them privately.
 

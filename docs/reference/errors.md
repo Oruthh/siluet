@@ -10,19 +10,19 @@ All rendering errors share the base class `SiluetException`, so a single `catch`
 
 ```text
 SiluetException
-├── SiluetViewException               sourceLocation   HTML views: layouts, sections, components
-│   └── SiluetLimitExceededException  limitType        a render limit was exceeded
-├── SiluetBlueprintException          sourceName       JSON blueprints: templates, section groups
-├── SiluetLocaleException             sourceName, key  locale files with translations
-├── SiluetSecurityException           sourceLocation   a template reads or prints an object it may not
-└── SiluetAssetNotFoundException        assetType, name  an asset requested by your application does not exist
-    ├── SiluetTemplateNotFoundException templateName  the template being rendered does not exist
-    └── SiluetLocaleNotFoundException   locale        no locale file for the requested locale
+├── SiluetViewException                  sourceLocation   HTML views: layouts, sections, components
+│   └── SiluetLimitExceededException     limitType        a render limit was exceeded
+├── SiluetBlueprintException             sourceName       JSON blueprints: templates, section groups
+├── SiluetLocaleException                sourceName, key  locale files with translations
+├── SiluetSecurityException              sourceLocation   a template reads or prints an object it may not
+└── SiluetAssetNotFoundException         assetType, name  an asset requested by your application does not exist
+    ├── SiluetTemplateNotFoundException  templateName     the template being rendered does not exist
+    └── SiluetLocaleNotFoundException    locale           no locale file for the requested locale
 ```
 
 | Exception | Thrown when | Location |
 | :--- | :--- | :--- |
-| `SiluetViewException` | Syntax errors in an HTML view, including an unclosed `<style>` / `<script>`, attribute value, tag or comment; filter and expression errors, a missing component or section view, undefined variables, properties, translation keys and translation parameters in [strict mode](/guide/getting-started#strict-mode), a plural translation argument that is not a number, a select translation argument that is not text, an enum or a boolean, an unknown section group name in `@sections("...")`, an [invalid component or section group name](/reference/template-configuration#asset-names) in `@component` or `@sections`, also one that comes from data, an interrupted render thread, an [expression or blocks nested too deeply](/guide/getting-started#render-limits), a value printed in an [attribute value without quotes](/reference/syntax#printing-values-in-tags-and-attributes) or next to an attribute name, a value other than text, a map or `SafeHTML` printed inside a tag, an invalid attribute name printed inside a tag in strict mode, a tag name that is printed or comes from a directive, a block that does not end in the same place of the HTML where it starts, `@component` or `@sections` inside a tag or a comment, a value printed in a JavaScript comment or regular expression, in a CSS comment, in `url()` without quotes, in `@import`, in `srcdoc` or in a value of an SVG `<animate>` or `<set>`, a value at the start of a URL followed by `:` or by a character reference other than `&amp;`, a URL with a scheme that is not allowed or an invalid `srcset` candidate in strict mode, the `json` filter in a JavaScript string or in CSS, `rawHTML` after `t` with parameters, a [translation tag](/reference/i18n#translation-tags) that throws, a character reference next to a value printed in JavaScript or CSS, a value printed in CSS that is not a [CSS value](/reference/syntax#printing-values-in-javascript-and-css), `NaN` or infinity printed in JavaScript, and [markup a browser could read differently](/reference/syntax#syntax-errors), such as `<![CDATA[`, `<!--` inside `<script>` or tags inside `<style>` in SVG | `sourceLocation`: file, line and column in the HTML view |
+| `SiluetViewException` | An error at a position in an HTML view, see [Errors in Views](#errors-in-views) | `sourceLocation`: file, line and column in the HTML view |
 | `SiluetLimitExceededException` | A [render limit](/guide/getting-started#render-limits) was exceeded: `maxRenderedNodes`, `maxOutputSize`, `renderTimeout`, `maxLoopIterations` or `maxRenderDepth`. It is a `SiluetViewException`, so a `catch` of that class handles it too | `sourceLocation` like `SiluetViewException`; `limitType`: which limit |
 | `SiluetBlueprintException` | An invalid template or section group, e.g. JSON that cannot be read or is nested too deeply, a typo or duplicate in `sectionsOrder` / `blocksOrder`, a [property key starting with `$`](/reference/template-configuration#reserved-keys), an [invalid layout or section name](/reference/template-configuration#asset-names), or a layout that does not exist | `sourceName`: the JSON file. JSON errors have no line and column. |
 | `SiluetLocaleException` | An invalid [locale file](/reference/i18n#valid-locale-files): JSON that cannot be read or is nested too deeply, not a JSON object, a `null` or array value, keys that collide after flattening, a key segment starting with `$`, invalid parameter syntax in a translation, an unknown, unclosed or wrongly nested [translation tag](/reference/i18n#translation-tags), or an invalid plural or select object | `sourceName`: the locale file; `key`: the flattened key, or `null` when the whole file is invalid |
@@ -61,6 +61,18 @@ Invalid component name '../admin/secret': use letters, digits, '_' and '-', with
 Could not find locale 'pt-BR'
 ```
 
+### Errors in Views {#errors-in-views}
+
+`SiluetViewException` covers everything that can go wrong at a position in a layout, section or component:
+
+- **Syntax:** errors in expressions and directives, HTML that is never closed, [blocks](/reference/syntax#printing-values-in-tags-and-attributes) that end in another place of the HTML than they start, invalid JSON in `@schema`, directives glued to attribute names, tag names that are printed, and [markup a browser could read differently](/reference/syntax#syntax-errors), such as `<![CDATA[` or `<!--` inside `<script>`. The full list is in [Syntax Errors](/reference/syntax#syntax-errors).
+- **Prints in unsafe places:** in [tags and attributes](/reference/syntax#printing-values-in-tags-and-attributes), e.g. an attribute value without quotes, `json` or `t` directly inside a tag, or `srcdoc`; in [JavaScript and CSS](/reference/syntax#printing-values-in-javascript-and-css), e.g. a comment, a regular expression, after an ambiguous `/`, right after `&` in an event handler, or `json` in a string; in [URLs](/reference/syntax#printing-values-in-urls), e.g. after a scheme that is not allowed; and `rawHTML` after `t` with parameters.
+- **Values that don't fit their place:** a value in CSS that is not a [CSS value](/reference/syntax#printing-values-in-javascript-and-css), `NaN` or infinity in JavaScript, a value other than text, a map or `SafeHTML` inside a tag, and a value that [`@for`](/reference/directives#for) cannot iterate or [`@paginate`](/reference/directives#paginate) cannot split into pages.
+- **Filters, directives, translation tags and global objects:** unknown names, wrong arguments and exceptions they throw, including a plural or select argument of `t` of the wrong type.
+- **Missing or invalid views:** a component or section view that does not exist, an unknown section group, and an [invalid name](/reference/template-configuration#asset-names) in `@component` or `@sections`, also one that comes from data.
+- **[Strict mode](/guide/getting-started#strict-mode):** undefined variables, properties, translation keys and parameters, an address with a scheme that is not allowed, an invalid `srcset` candidate, and an invalid attribute name inside a tag.
+- **Nesting and interruption:** [expressions or blocks nested too deeply](/guide/getting-started#render-limits) and an interrupted render thread.
+
 Errors raised by a filter, built-in or custom, always start with `Filter '<name>' failed:`, where `<name>` is the name used in the template, followed by the reason:
 
 ```text
@@ -87,7 +99,7 @@ Directive 'alert' failed: type must be "info", "warning" or "error", got 'danger
 Calls of [custom directives](/reference/extending#custom-directives) are checked when a view is loaded in the same way as calls of filters, together with the block: an unknown directive, an unknown, missing or surplus argument, a missing block or a block the directive doesn't take fail with `Directive '<name>':` and the reason:
 
 ```text
-Directive 'alert': unknown argument 'tpye', did you mean 'type'? at /theme/sections/hero.html:12:4
+Directive 'alert': unknown argument 'dismisible', did you mean 'dismissible'? at /theme/sections/hero.html:12:4
 Directive 'alert': requires a block at /theme/sections/hero.html:12:4
 Directive 'alret' is not registered at /theme/sections/hero.html:12:4
 ```

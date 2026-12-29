@@ -18,7 +18,8 @@ import kotlin.reflect.KClass
  * - annotated with [SiluetModel],
  * - one of [allowedTypes] (registered with `Siluet { security { allow(...) } }`), or
  * - always readable: [String], [CharSequence], numbers of `java.lang` and `java.math`, [Boolean], [Char], `java.time`
- *   and `kotlin.time` values, [Locale], [UUID], [Currency], [SafeHTML], [Unit], and `name` / `ordinal` of any enum.
+ *   and `kotlin.time` values, [Locale], [UUID], [Currency], [SafeHTML], [Unit], `key` / `value` of any
+ *   [Map.Entry], and `name` / `ordinal` of any enum.
  *
  * Access is decided by the types that declare the getter, not by the runtime class of the object: a subclass or a
  * proxy keeps the readable getters it inherits or overrides, while the getters it adds stay forbidden. An object
@@ -142,7 +143,8 @@ internal class ModelSecurityPolicy(
             SafeHTML::class.java,
             Unit::class.java,
             java.lang.Boolean::class.java,
-            java.lang.Character::class.java
+            java.lang.Character::class.java,
+            java.util.Map.Entry::class.java
         )
 
         val NUMBER_PACKAGES = setOf(

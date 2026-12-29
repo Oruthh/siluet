@@ -32,8 +32,8 @@ import kotlin.time.TimeSource
 /**
  * DSL configuration for instantiating a [Siluet] template engine.
  *
- * Provides options for cache limits, reflection security, iteration guardrails, custom directives,
- * filters, value adapters, and third-party plugins. Everything configured here is shared by all themes created with
+ * Provides options for cache limits, template model security, render limits, custom filters and directives,
+ * translation tags, value adapters, global objects, pages and plugins. Everything configured here is shared by all themes created with
  * [Siluet.theme]; the asset loader is configured per theme in [dev.siluet.theme.SiluetThemeConfig].
  * The [defaultLocale] set here is used by every theme that does not set its own.
  *
@@ -213,7 +213,9 @@ class SiluetConfig {
      * - uses a variable that does not exist (`{{ prodcut }}`),
      * - reads a property or map key that does not exist (`{{ product.prise }}`),
      * - reads a property of `null` (`{{ user.address.city }}` while `user.address` is `null`),
-     * - uses a translation key that is missing in the locale file, through the `t` filter.
+     * - uses a translation key that no locale file of the fallback chain defines, or leaves out a parameter of a
+     *   translation, through the `t` filter,
+     * - prints an address with a scheme that is not in [allowedUrlSchemes], or an invalid attribute name inside a tag.
      *
      * A variable or property that exists but holds `null` is allowed: it prints nothing, the
      * `default` filter replaces it and `@if` treats it as false, so optional data can be guarded with
@@ -230,6 +232,9 @@ class SiluetConfig {
      * URL schemes allowed at the start of a URL printed in a URL attribute, such as `href` or `src`, in a quoted CSS
      * `url("…")` and by the `url` filter. Relative URLs (`/path`, `path`, `?query`, `#id`, `//host`) are always allowed.
      * A URL with another scheme is replaced with `about:invalid#siluet`, or fails the render in [strictMode].
+     *
+     * A value printed after a scheme written in the view, as in `href="javascript:show('{{ id }}')"`, fails when the view
+     * is loaded if that scheme is not in the set.
      *
      * Setting it replaces the default set. Names are matched in any case. `javascript` and `vbscript` cannot be allowed.
      *
@@ -681,7 +686,7 @@ class SiluetConfig {
     /**
      * Installs and configures a [SiluetPlugin].
      *
-     * Plugins encapsulate bundles of filters, directives, translation tags, value adapters and pages. Everything
+     * Plugins encapsulate bundles of filters, directives, translation tags, value adapters, global objects and pages. Everything
      * registered while the plugin is installed belongs to that plugin, which is named in the error when
      * another registration uses the same name, adapter pair or page model class. A plugin may install other plugins.
      *
@@ -698,7 +703,7 @@ class SiluetConfig {
      * @return This [SiluetConfig] instance for method chaining.
      * @throws IllegalArgumentException if a plugin of the same class is already installed, or if
      * the plugin registers a built-in or already registered filter or directive name, or an already registered
-     * translation tag, adapter pair, page template or page model class.
+     * translation tag, adapter pair, global object, page template or page model class.
      */
     fun <TConfig : Any> install(
         plugin: SiluetPlugin<TConfig>,

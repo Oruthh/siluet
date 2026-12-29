@@ -8,7 +8,6 @@ package dev.siluet.reflect
  * property extraction mechanics—such as Java Bean getters, Kotlin properties, [Map] lookups, or
  * reflection-free code generation—from the core template runtime.
  *
- * @see CachedReflectionPropertyAccessor
  * @see dev.siluet.security.SecurityConfig
  */
 interface PropertyAccessor {

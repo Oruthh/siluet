@@ -47,7 +47,7 @@ class SiluetComponentScopeTest {
     fun `pagination variable of the caller is not visible in the component`() {
         assertEquals(
             "[-]",
-            render("""@paginate(products as page by 1) {@component("scope-page")}""")
+            render("""@paginate(products as page by 1, page = 1) {@component("scope-page")}""")
         )
     }
 
